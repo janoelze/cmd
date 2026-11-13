@@ -1,0 +1,21 @@
+{
+  "name": "cmd-plugin-nowplaying",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The cover and track your Mac is playing, with its controls.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": { "cmd": "^1.0.0" },
+  "cmd": {
+    "id": "cmd.nowplaying",
+    "title": "Now Playing",
+    "icon": "music-note",
+    "main": "dist/main.js",
+    "view": "dist/view.js",
+    "styles": "dist/view.css",
+    "permissions": ["shell"],
+    "contributes": {
+      "windows": [{ "name": "nowplaying", "title": "Now Playing", "icon": "music-note", "role": "widget", "description": "The cover and track your Mac is playing, with its controls.", "legacyKind": "nowplaying" }]
+    }
+  }
+}

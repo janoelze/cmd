@@ -1,28 +1,31 @@
-// Reads Now Playing through the MediaRemote adapter (native/mediaremote): macOS only lets
-// its own processes read MediaRemote since 15.4, /usr/bin/perl among them, so the adapter
-// is a library perl loads (run.pl). `stream` prints a JSON line per change, the first the
-// whole state and the rest only what changed (null: a key went away); NowPlayingStream
-// keeps the whole and restarts the stream if it dies.
+// Reads Now Playing through the MediaRemote adapter (native/mediaremote in this plugin's folder):
+// macOS only lets its own processes read MediaRemote since 15.4, /usr/bin/perl among them, so the
+// adapter is a library perl loads (run.pl). `stream` prints a JSON line per change, the first the
+// whole state and the rest only what changed (null: a key went away); NowPlayingStream keeps the
+// whole and restarts the stream if it dies.
 
-import { spawn, execFile, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import { EventEmitter } from "node:events";
-import { lineSplitter, type NowPlaying, type NowPlayingCommand } from "@cmd/protocol";
-import { logger } from "@cmd/protocol/node";
+import type { Log } from "@cmd/api";
+import type { Control, NowPlaying, NowPlayingCommand } from "../nowplaying.ts";
 
-const log = logger("nowplaying");
-const NATIVE = path.resolve(import.meta.dirname, "../../native");
-const LIB = path.join(NATIVE, "build/libmediaremote.dylib");
-const SCRIPT = path.join(NATIVE, "mediaremote/run.pl");
 const PERL = "/usr/bin/perl";
 /** The adapter's MRACommand ids (MediaRemoteAdapter.h). */
 const COMMAND_IDS: Record<NowPlayingCommand, number> = { toggle: 2, next: 4, previous: 5, back15: 12, forward15: 13 };
 /** A stream that dies is started again after this, doubling up to RETRY_MAX. */
 const RETRY_MS = 1000;
 const RETRY_MAX = 60_000;
+/** The longest line read (a cover is a few MB of base64). */
+const MAX_LINE = 32 * 1024 * 1024;
 
-export const nowPlayingAvailable = () => process.platform === "darwin" && fs.existsSync(LIB) && fs.existsSync(SCRIPT);
+/** Where the adapter is, in the plugin's folder: the library postinstall builds and the script perl runs. */
+export function adapterPaths(pluginDir: string): { lib: string; script: string } {
+  return { lib: path.join(pluginDir, "native/build/libmediaremote.dylib"), script: path.join(pluginDir, "native/mediaremote/run.pl") };
+}
+
+const available = (p: { lib: string; script: string }) => process.platform === "darwin" && fs.existsSync(p.lib) && fs.existsSync(p.script);
 
 type Raw = Record<string, unknown>;
 
@@ -49,14 +52,37 @@ export function fromRaw(r: Raw): NowPlaying | null {
   };
 }
 
+/** Calls `fn` with each whole line of a stream's text; a line past `max` is dropped. */
+function lines(fn: (line: string) => void, max: number): (chunk: string) => void {
+  let buf = "";
+  return (chunk) => {
+    buf += chunk;
+    let i: number;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (line) fn(line);
+    }
+    if (buf.length > max) buf = "";
+  };
+}
+
 /** The stream, running while anyone wants it (start/stop); "changed" with each new state. */
 export class NowPlayingStream extends EventEmitter<{ changed: [NowPlaying | null] }> {
+  #paths: { lib: string; script: string };
+  #log: Log;
   #child: ChildProcess | null = null;
   #raw: Raw = {};
   #state: NowPlaying | null = null;
   #wanted = false;
   #retry: NodeJS.Timeout | null = null;
   #backoff = RETRY_MS;
+
+  constructor(pluginDir: string, log: Log) {
+    super();
+    this.#paths = adapterPaths(pluginDir);
+    this.#log = log;
+  }
 
   get state(): NowPlaying | null {
     return this.#state;
@@ -75,23 +101,23 @@ export class NowPlayingStream extends EventEmitter<{ changed: [NowPlaying | null
   }
 
   #spawn(): void {
-    if (!nowPlayingAvailable()) return void log.info("adapter not built; Now Playing stays empty");
+    if (!available(this.#paths)) return void this.#log.info("adapter not built; Now Playing stays empty");
     const env = { ...process.env, MEDIAREMOTEADAPTER_OPTION_micros: "", MEDIAREMOTEADAPTER_OPTION_debounce: "100" };
-    const child = spawn(PERL, [SCRIPT, LIB, "stream"], { stdio: ["ignore", "pipe", "pipe"], env });
+    const child = spawn(PERL, [this.#paths.script, this.#paths.lib, "stream"], { stdio: ["ignore", "pipe", "pipe"], env });
     this.#child = child;
     const started = Date.now();
     child.stdout!.setEncoding("utf8");
-    child.stdout!.on("data", lineSplitter((line) => this.#line(line), { max: 32 * 1024 * 1024 }));
+    child.stdout!.on("data", lines((line) => this.#line(line), MAX_LINE));
     child.stderr!.setEncoding("utf8");
-    child.stderr!.on("data", (d: string) => log.warn("adapter:", d.trim().slice(0, 500)));
-    child.on("error", (err) => log.warn("adapter failed to start", { err: err.message }));
+    child.stderr!.on("data", (d: string) => this.#log.warn("adapter:", d.trim().slice(0, 500)));
+    child.on("error", (err) => this.#log.warn("adapter failed to start", { err: err.message }));
     child.on("exit", (code, signal) => {
       if (this.#child !== child) return;
       this.#child = null;
       if (!this.#wanted) return;
       // A stream that ran a while starts again quickly; one that dies at once backs off.
       this.#backoff = Date.now() - started > 30_000 ? RETRY_MS : Math.min(RETRY_MAX, this.#backoff * 2);
-      log.warn(`adapter exited (${signal ?? code}); again in ${this.#backoff} ms`);
+      this.#log.warn(`adapter exited (${signal ?? code}); again in ${this.#backoff} ms`);
       this.#retry = setTimeout(() => ((this.#retry = null), this.#wanted && this.#spawn()), this.#backoff);
       this.#retry.unref();
     });
@@ -111,12 +137,12 @@ export class NowPlayingStream extends EventEmitter<{ changed: [NowPlaying | null
     this.#state = fromRaw(this.#raw);
     this.emit("changed", this.#state);
   }
-}
 
-/** Send a command (or a seek, in seconds) to what is playing; a short perl run each. */
-export function sendNowPlaying(o: { command?: NowPlayingCommand; seek?: number }): Promise<void> {
-  if (!nowPlayingAvailable()) return Promise.resolve();
-  const args = o.seek !== undefined ? ["seek", String(Math.max(0, Math.round(o.seek * 1e6)))] : o.command ? ["send", String(COMMAND_IDS[o.command])] : null;
-  if (!args) return Promise.resolve();
-  return new Promise((resolve) => execFile(PERL, [SCRIPT, LIB, ...args], { timeout: 5000 }, (err) => (err && log.warn("adapter command failed", { args, err: err.message }), resolve())));
+  /** Send a command (or a seek, in seconds) to what is playing; a short perl run each. */
+  control(o: Control): Promise<void> {
+    if (!available(this.#paths)) return Promise.resolve();
+    const args = o.seek !== undefined ? ["seek", String(Math.max(0, Math.round(o.seek * 1e6)))] : o.command && o.command in COMMAND_IDS ? ["send", String(COMMAND_IDS[o.command])] : null;
+    if (!args) return Promise.resolve();
+    return new Promise((resolve) => execFile(PERL, [this.#paths.script, this.#paths.lib, ...args], { timeout: 5000 }, (err) => (err && this.#log.warn("adapter command failed", { args, err: err.message }), resolve())));
+  }
 }

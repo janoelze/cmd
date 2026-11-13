@@ -212,17 +212,6 @@
       "commands": []
     },
     {
-      "id": "nowplaying",
-      "title": "Now Playing",
-      "description": "The cover and track your Mac is playing, with its controls.",
-      "icon": "music-note",
-      "kind": "core",
-      "widgets": [
-        "Now Playing"
-      ],
-      "commands": []
-    },
-    {
       "id": "resources",
       "title": "Resources",
       "description": "What each terminal uses: CPU and memory of everything running in it.",
@@ -252,6 +241,17 @@
       "kind": "core",
       "widgets": [
         "Jam"
+      ],
+      "commands": []
+    },
+    {
+      "id": "cmd.nowplaying",
+      "title": "Now Playing",
+      "description": "The cover and track your Mac is playing, with its controls.",
+      "icon": "music-note",
+      "kind": "included",
+      "widgets": [
+        "Now Playing"
       ],
       "commands": []
     },

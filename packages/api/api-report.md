@@ -630,6 +630,7 @@ const TOKENS: {…}  // out, since 1.0.0
   readonly "--chart-4": string
   readonly "--chart-5": string
   readonly "--chart-6": string
+  readonly "--chart-seq-0": string
   readonly "--code-bg": string
   readonly "--control-h": string
   readonly "--control-h-sm": string

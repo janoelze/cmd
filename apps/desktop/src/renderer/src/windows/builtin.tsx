@@ -26,4 +26,3 @@ import "./operator/register.tsx";
 import "./notifications/register.tsx";
 import "./resources/register.tsx";
 import "./events/register.tsx";
-import "./nowplaying/register.tsx";

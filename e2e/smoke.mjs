@@ -1893,6 +1893,12 @@ await scenario("magic", async () => {
     const running = await until(async () => (await call("window.list")).find((x) => x.id === timer?.id)?.state?.endsAt, Boolean);
     check(!!running && (await timerTile.locator(".ui-dial-caption").textContent().catch(() => ""))?.startsWith("ends "), `the Timer, a built-in plugin, draws its dial and starts (${running})`);
     if (timer) await call("window.close", { id: timer.id });
+    // Now Playing too (plugins/nowplaying): its view draws what its core half reads (here: whatever this Mac plays, or nothing).
+    const np = await call("window.open", { kind: "nowplaying" });
+    const npTile = win.locator(`.tile[data-pane="${np?.id}"] [data-plugin="cmd.nowplaying"]`);
+    const drawn = await npTile.locator(".np, .ui-viewstate").first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    check(np?.kind === "nowplaying" && drawn, `Now Playing, a built-in plugin, opens under its old kind and draws (${np?.kind}, ${drawn})`);
+    if (np) await call("window.close", { id: np.id });
 
     // Built-in widgets: Live Diff shows a repository's changes; Agent Activity opens from the library too.
     const repo = path.join(home, "diff-repo");

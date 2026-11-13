@@ -1,13 +1,13 @@
-/* Now Playing (NowPlayingView.tsx). Small: the cover fills what's left above the track,
+/* Now Playing (view/NowPlaying.tsx), scoped to the plugin's windows. Small: the cover fills what's left above the track,
    which reads from the left. With room (the container query): one centred column, the
    cover 80% of the width up to a size, leaving room under it for the track and controls.
    Really short (too little room for a cover worth seeing): a thumbnail in front of the title
    at the top, the player at the bottom. */
-.np {
+[data-plugin="cmd.nowplaying"] .np {
   container: np / size;
   height: 100%;
 }
-.np-body {
+[data-plugin="cmd.nowplaying"] .np-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -16,21 +16,21 @@
   box-sizing: border-box;
 }
 /* The cover and the title under it (or beside it, really short). */
-.np-head {
+[data-plugin="cmd.nowplaying"] .np-head {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
-.np-art {
+[data-plugin="cmd.nowplaying"] .np-art {
   flex: 1;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.np-art img {
+[data-plugin="cmd.nowplaying"] .np-art img {
   max-width: 100%;
   max-height: 100%;
   aspect-ratio: 1;
@@ -38,7 +38,7 @@
   border-radius: var(--radius);
 }
 /* No cover: its box, in the TimeBar's track colour, with a note. */
-.np-nocover {
+[data-plugin="cmd.nowplaying"] .np-nocover {
   height: 100%;
   max-width: 100%;
   aspect-ratio: 1;
@@ -49,10 +49,14 @@
   background: var(--chart-seq-0);
   color: var(--text-dim);
 }
-.np-nocover-sm {
+[data-plugin="cmd.nowplaying"] .np-nocover-lg,
+[data-plugin="cmd.nowplaying"] .np-nocover-sm {
+  display: flex;
+}
+[data-plugin="cmd.nowplaying"] .np-nocover-sm {
   display: none;
 }
-.np-meta {
+[data-plugin="cmd.nowplaying"] .np-meta {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -60,7 +64,7 @@
 }
 /* The title: at least --text-lg; when it fits with room, as large as fills about the column
    (a character is about 0.6em wide), up to 80% of --text-display. */
-.np-title {
+[data-plugin="cmd.nowplaying"] .np-title {
   font-size: clamp(var(--text-lg), calc(100cqw / (var(--chars) * 0.6)), calc(var(--text-display) * 0.8));
   font-weight: 600;
   line-height: 1.25;
@@ -70,51 +74,51 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.np-progress {
+[data-plugin="cmd.nowplaying"] .np-progress {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
 }
-.np-controls {
+[data-plugin="cmd.nowplaying"] .np-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 @container np (min-width: 340px) and (min-height: 440px) {
-  .np-body {
+  [data-plugin="cmd.nowplaying"] .np-body {
     --np-column: min(80cqw, 360px);
     justify-content: center;
     align-items: center;
     gap: var(--space-4);
   }
-  .np-head {
+  [data-plugin="cmd.nowplaying"] .np-head {
     flex: none;
     align-items: center;
     gap: var(--space-4);
   }
-  .np-art {
+  [data-plugin="cmd.nowplaying"] .np-art {
     flex: none;
     width: min(var(--np-column), calc(100cqh - 200px));
     aspect-ratio: 1;
   }
-  .np-art img {
+  [data-plugin="cmd.nowplaying"] .np-art img {
     width: 100%;
     height: 100%;
   }
-  .np-meta,
-  .np-progress {
+  [data-plugin="cmd.nowplaying"] .np-meta,
+  [data-plugin="cmd.nowplaying"] .np-progress {
     width: var(--np-column);
   }
-  .np-title {
+  [data-plugin="cmd.nowplaying"] .np-title {
     max-width: 100%;
     font-size: clamp(var(--text-lg), calc(var(--np-column) / (var(--chars) * 0.6)), calc(var(--text-display) * 0.8));
   }
-  .np-meta {
+  [data-plugin="cmd.nowplaying"] .np-meta {
     align-items: center;
     text-align: center;
   }
-  .np-controls {
+  [data-plugin="cmd.nowplaying"] .np-controls {
     justify-content: center;
     gap: var(--space-6);
   }
@@ -122,33 +126,33 @@
 
 @container np (max-height: 280px) {
   /* The title row at the top, the player at the bottom, the room between them. */
-  .np-head {
+  [data-plugin="cmd.nowplaying"] .np-head {
     flex: none;
     margin-bottom: auto;
     flex-direction: row;
     align-items: center;
   }
-  .np-art {
+  [data-plugin="cmd.nowplaying"] .np-art {
     flex: none;
     width: 44px;
     height: 44px;
   }
-  .np-art img,
-  .np-nocover {
+  [data-plugin="cmd.nowplaying"] .np-art img,
+  [data-plugin="cmd.nowplaying"] .np-nocover {
     width: 100%;
     height: 100%;
     border-radius: var(--radius-sm);
   }
-  .np-nocover-lg {
+  [data-plugin="cmd.nowplaying"] .np-nocover-lg {
     display: none;
   }
-  .np-nocover-sm {
-    display: revert;
+  [data-plugin="cmd.nowplaying"] .np-nocover-sm {
+    display: flex;
   }
-  .np-meta {
+  [data-plugin="cmd.nowplaying"] .np-meta {
     flex: 1;
   }
-  .np-title {
+  [data-plugin="cmd.nowplaying"] .np-title {
     font-size: var(--text-lg);
   }
 }

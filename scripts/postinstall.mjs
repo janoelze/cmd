@@ -27,11 +27,11 @@ try {
   console.warn("postinstall: could not build procinfo (agent detection falls back to process names):", err.message);
 }
 
-// Build the MediaRemote adapter the Now Playing widget reads through /usr/bin/perl
-// (packages/core/native/mediaremote/run.pl, core nowplaying/adapter.ts).
+// Build the MediaRemote adapter the Now Playing plugin reads through /usr/bin/perl
+// (plugins/nowplaying/native/mediaremote/run.pl, its src/core/adapter.ts).
 if (process.platform === "darwin") {
   try {
-    const dir = path.resolve("packages/core/native");
+    const dir = path.resolve("plugins/nowplaying/native");
     const src = path.join(dir, "mediaremote");
     const files = ["adapter", "private", "utility"].flatMap((d) => fs.readdirSync(path.join(src, d)).filter((f) => f.endsWith(".m")).map((f) => path.join(src, d, f)));
     fs.mkdirSync(path.join(dir, "build"), { recursive: true });

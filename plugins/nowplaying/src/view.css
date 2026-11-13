@@ -1,0 +1,158 @@
+/* Now Playing (view/NowPlaying.tsx), scoped to the plugin's windows. Small: the cover fills what's left above the track,
+   which reads from the left. With room (the container query): one centred column, the
+   cover 80% of the width up to a size, leaving room under it for the track and controls.
+   Really short (too little room for a cover worth seeing): a thumbnail in front of the title
+   at the top, the player at the bottom. */
+[data-plugin="cmd.nowplaying"] .np {
+  container: np / size;
+  height: 100%;
+}
+[data-plugin="cmd.nowplaying"] .np-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-4);
+  box-sizing: border-box;
+}
+/* The cover and the title under it (or beside it, really short). */
+[data-plugin="cmd.nowplaying"] .np-head {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+[data-plugin="cmd.nowplaying"] .np-art {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+[data-plugin="cmd.nowplaying"] .np-art img {
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+/* No cover: its box, in the TimeBar's track colour, with a note. */
+[data-plugin="cmd.nowplaying"] .np-nocover {
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  background: var(--chart-seq-0);
+  color: var(--text-dim);
+}
+[data-plugin="cmd.nowplaying"] .np-nocover-lg,
+[data-plugin="cmd.nowplaying"] .np-nocover-sm {
+  display: flex;
+}
+[data-plugin="cmd.nowplaying"] .np-nocover-sm {
+  display: none;
+}
+[data-plugin="cmd.nowplaying"] .np-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* The title: at least --text-lg; when it fits with room, as large as fills about the column
+   (a character is about 0.6em wide), up to 80% of --text-display. */
+[data-plugin="cmd.nowplaying"] .np-title {
+  font-size: clamp(var(--text-lg), calc(100cqw / (var(--chars) * 0.6)), calc(var(--text-display) * 0.8));
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-plugin="cmd.nowplaying"] .np-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+[data-plugin="cmd.nowplaying"] .np-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@container np (min-width: 340px) and (min-height: 440px) {
+  [data-plugin="cmd.nowplaying"] .np-body {
+    --np-column: min(80cqw, 360px);
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  [data-plugin="cmd.nowplaying"] .np-head {
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  [data-plugin="cmd.nowplaying"] .np-art {
+    flex: none;
+    width: min(var(--np-column), calc(100cqh - 200px));
+    aspect-ratio: 1;
+  }
+  [data-plugin="cmd.nowplaying"] .np-art img {
+    width: 100%;
+    height: 100%;
+  }
+  [data-plugin="cmd.nowplaying"] .np-meta,
+  [data-plugin="cmd.nowplaying"] .np-progress {
+    width: var(--np-column);
+  }
+  [data-plugin="cmd.nowplaying"] .np-title {
+    max-width: 100%;
+    font-size: clamp(var(--text-lg), calc(var(--np-column) / (var(--chars) * 0.6)), calc(var(--text-display) * 0.8));
+  }
+  [data-plugin="cmd.nowplaying"] .np-meta {
+    align-items: center;
+    text-align: center;
+  }
+  [data-plugin="cmd.nowplaying"] .np-controls {
+    justify-content: center;
+    gap: var(--space-6);
+  }
+}
+
+@container np (max-height: 280px) {
+  /* The title row at the top, the player at the bottom, the room between them. */
+  [data-plugin="cmd.nowplaying"] .np-head {
+    flex: none;
+    margin-bottom: auto;
+    flex-direction: row;
+    align-items: center;
+  }
+  [data-plugin="cmd.nowplaying"] .np-art {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  [data-plugin="cmd.nowplaying"] .np-art img,
+  [data-plugin="cmd.nowplaying"] .np-nocover {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-sm);
+  }
+  [data-plugin="cmd.nowplaying"] .np-nocover-lg {
+    display: none;
+  }
+  [data-plugin="cmd.nowplaying"] .np-nocover-sm {
+    display: flex;
+  }
+  [data-plugin="cmd.nowplaying"] .np-meta {
+    flex: 1;
+  }
+  [data-plugin="cmd.nowplaying"] .np-title {
+    font-size: var(--text-lg);
+  }
+}

@@ -1,43 +1,57 @@
-// Now Playing, a built-in widget: the cover, track and position of whatever the Mac is
-// playing (core nowplaying/, read through the MediaRemote adapter), with play/pause,
-// skips and a scrubber. The position moves on here from the last report, so the bar
-// runs without the core sending every second. Small, it reads left to right; with room, it
-// centres like an iPod: the cover at most of the width, the track and controls under it;
-// really small, the cover is a thumbnail in front of the title.
+// The Now Playing window: the cover, track and position of whatever the Mac is playing (read by
+// the core half), with play/pause, skips and a scrubber. The position moves on here from the last
+// report, so the bar runs without the core sending every second. Small, it reads left to right;
+// with room, it centres like an iPod: the cover at most of the width, the track and controls under
+// it; really small, the cover is a thumbnail in front of the title (view.css).
 
-import { Icon, IconButton, Inline, Text, TimeBar, View, formatTime } from "@cmd/ui";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { nowPlayingPosition, type NowPlaying, type NowPlayingCommand } from "@cmd/protocol";
-import { cmd } from "../../lib/bridge.ts";
-import { useWidgetStatus } from "../../lib/widgets.ts";
-import type { WindowViewProps } from "../registry.ts";
-import "./nowplaying.css";
+import { useRpcEvent, useView, useWindow } from "@cmd/api/react";
+import { Icon, IconButton, Inline, Text, TimeBar, View } from "@cmd/api/ui";
+import { nowPlayingPosition, type Control, type NowPlaying } from "../nowplaying.ts";
 
-export function NowPlayingView({ win }: WindowViewProps) {
+/** "1:05", "1:02:03". */
+export function formatTime(s: number): string {
+  const t = Math.max(0, Number.isFinite(s) ? s : 0);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = Math.round(t % 60) === 60 ? 59 : Math.floor(t % 60);
+  const ss = String(sec).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+export function NowPlayingView() {
+  const cmd = useView();
+  const win = useWindow();
   const [np, setNp] = useState<NowPlaying | null | undefined>(undefined);
+  useRpcEvent("changed", (n) => setNp(n as NowPlaying | null));
   useEffect(() => {
     let live = true;
-    const off = cmd.onEvent((e) => e.type === "nowPlaying.changed" && setNp(e.nowPlaying));
-    void cmd.call("nowPlaying.get", {}).then((n) => live && setNp((cur) => (cur === undefined ? n : cur)));
-    return () => ((live = false), off());
-  }, []);
-  useWidgetStatus(win.id, np ? `${np.title}${np.artist ? ` · ${np.artist}` : ""}` : null);
-  const control = (p: { command?: NowPlayingCommand; seek?: number }) => void cmd.call("nowPlaying.control", p);
+    void cmd.rpc.call<NowPlaying | null>("get").then((n) => live && setNp((cur) => (cur === undefined ? n : cur)));
+    return () => void (live = false);
+  }, [cmd]);
+  const label = np ? `${np.title}${np.artist ? ` · ${np.artist}` : ""}` : null;
+  useEffect(() => win.setStatus(label ? { label } : null), [win, label]);
+  useEffect(() => () => win.setStatus(null), [win]);
+  const control = (p: Control) => void cmd.rpc.call("control", { ...p });
   return <NowPlayingCard np={np} onControl={control} />;
 }
 
-/** In place of a cover the player didn't send: the cover's box with a note, a large one and the thumbnail's (nowplaying.css shows the one that fits). */
+/** In place of a cover the player didn't send: the cover's box with a note, a large one and the thumbnail's (view.css shows the one that fits). */
 function NoCover() {
   return (
     <div className="np-nocover">
-      <Icon name="music-note" size={40} weight="light" className="np-nocover-lg" />
-      <Icon name="music-note" size={18} className="np-nocover-sm" />
+      <span className="np-nocover-lg">
+        <Icon name="music-note" size={40} weight="light" />
+      </span>
+      <span className="np-nocover-sm">
+        <Icon name="music-note" size={18} />
+      </span>
     </div>
   );
 }
 
-/** The widget, drawn (NowPlayingView.story.tsx shows it playing, paused and empty). */
-export function NowPlayingCard({ np, onControl }: { np: NowPlaying | null | undefined; onControl: (p: { command?: NowPlayingCommand; seek?: number }) => void }) {
+/** The widget, drawn. */
+export function NowPlayingCard({ np, onControl }: { np: NowPlaying | null | undefined; onControl: (p: Control) => void }) {
   // The times tick each second; the bar runs on by itself from where the last report put it.
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -57,7 +71,7 @@ export function NowPlayingCard({ np, onControl }: { np: NowPlaying | null | unde
           <div className="np-head">
             <div className="np-art">{np.artwork ? <img src={np.artwork} alt="" draggable={false} /> : <NoCover />}</div>
             <div className="np-meta">
-              {/* Its length sets how large it can be (nowplaying.css): a short title grows a little with the window. */}
+              {/* Its length sets how large it can be (view.css): a short title grows a little with the window. */}
               <div className="np-title" style={{ "--chars": Math.max(8, np.title.length) } as CSSProperties}>{np.title}</div>
               <Text tone="dim" truncate>{[np.artist, np.album].filter(Boolean).join(" · ") || " "}</Text>
             </div>

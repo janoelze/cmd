@@ -13,6 +13,7 @@ over installed); only `cmd plugin link` stands in for one, to develop it.
 
 | Plugin | What it is |
 | --- | --- |
+| `nowplaying/` (cmd.nowplaying) | The Now Playing widget: reads what the Mac plays through its MediaRemote adapter (`native/`, built by postinstall) in the core half; its window and stylesheet in the view half. |
 | `timer/` (cmd.timer) | The Timer widget: its state and alarms (core half), its window (view half). |
 
 ## Layout and build

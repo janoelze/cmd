@@ -47,6 +47,7 @@ export const TOKENS = {
   "--chart-4": "A chart's fourth series.",
   "--chart-5": "A chart's fifth series.",
   "--chart-6": "A chart's sixth series.",
+  "--chart-seq-0": "The empty part of a bar or meter (a TimeBar's track, a heatmap's empty cell); a box in its place.",
   // type
   "--font-ui": "The interface font.",
   "--font-mono": "The code font (the person's choice).",

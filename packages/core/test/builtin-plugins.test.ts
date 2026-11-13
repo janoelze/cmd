@@ -1,7 +1,7 @@
 // The built-in plugins (plugins/<name>/ in the repo, as they ship) in a core: they load as
 // "builtin", their window types keep the kinds they had as part of cmd (legacyKind), they are
 // listed with cmd's own widgets, and each does from the core half what it did before it moved:
-// the Timer rings on time.
+// the Timer rings on time, Now Playing answers from its core half.
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppNotification } from "@cmd/protocol";
@@ -50,6 +50,17 @@ describe("built-in plugins", () => {
     const p = await core.call("plugins.link", { path: dir });
     expect(p).toMatchObject({ state: "failed", error: expect.stringMatching(/legacyKind, which only plugins that come with cmd may/) });
     expect(core.windowTypes.get("browser")?.plugin).toBeUndefined();
+  });
+});
+
+describe("Now Playing", () => {
+  it("is a built-in plugin under its old kind, and answers what is playing from its core half", async () => {
+    const { core } = await started();
+    expect(core.plugins.list().find((p) => p.id === "cmd.nowplaying")).toMatchObject({ source: "builtin", state: "active", contributes: { windows: [{ kind: "nowplaying" }] } });
+    expect(core.windowTypes.get("nowplaying")).toMatchObject({ plugin: "cmd.nowplaying", builtin: true, title: "Now Playing", icon: "music-note" });
+    // No window open: the adapter isn't running, so nothing is known to play.
+    expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "get", from: "view" })).toBeNull();
+    expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "control", params: { command: "nope" }, from: "view" })).toBeNull();
   });
 });
 

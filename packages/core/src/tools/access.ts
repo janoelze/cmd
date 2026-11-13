@@ -157,8 +157,6 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "quick.resolve": "never",
   "stats.catalog": "never",
   "stats.query": "read",
-  "nowPlaying.get": "never",
-  "nowPlaying.control": "never",
   "stats.queryMany": "never",
   "stats.rebuild": "never",
   "operator.get": "never",

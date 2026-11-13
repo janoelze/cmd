@@ -12,6 +12,7 @@ out-dev/
 # API keys for development builds (packages/core/src/dev-keys.ts)
 .env
 packages/core/native/build/
+plugins/*/native/build/
 .runtime/
 apps/desktop/native/build/
 # cropped by website/shots.mjs on deploy

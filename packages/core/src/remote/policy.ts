@@ -177,8 +177,6 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "quick.resolve": "never",
   "stats.catalog": "never", // stats name commands and hosts; remote gets them with per-class filtering (docs/49)
   "stats.query": "never",
-  "nowPlaying.get": "never",
-  "nowPlaying.control": "never",
   "stats.queryMany": "never",
   "stats.rebuild": "never",
   "operator.get": "never", // the Operator is the Mac's for now (docs/51)
@@ -568,7 +566,6 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "plugins.event": // to the Mac's app, where plugins' views run
     case "window.typesChanged":
     case "stats.changed":
-    case "nowPlaying.changed":
     case "operator.changed":
     case "tool.acting": // approvals are answered on this Mac
     case "browser.request": // to the Mac's app windows only
