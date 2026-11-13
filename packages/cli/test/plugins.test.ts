@@ -101,3 +101,12 @@ describe("cmd plugin pack", () => {
     }
   });
 });
+
+describe("cmd plugin ls", () => {
+  it("says an incompatible plugin needs a newer or an older cmd, in the Library's words", async () => {
+    const { row } = await import("../src/plugins.ts");
+    const p = { id: "jan.pomodoro", title: "Pomodoro", version: "1.0.0", source: "installed", state: "incompatible", api: "^2.0.0" } as never;
+    expect(row(p, "1.0.0")).toContain("Needs a newer cmd");
+    expect(row({ ...(p as object), api: "^0.9.0" } as never, "1.0.0")).toContain("Made for an older cmd");
+  });
+});

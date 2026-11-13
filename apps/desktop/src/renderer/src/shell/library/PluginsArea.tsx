@@ -5,7 +5,7 @@
 // with the reason). Offline, it lists what the index last held and says so.
 
 import { Badge, Button, Callout, EmptyState, IconButton, Presence, SectionHeading, Spinner, Switch } from "@cmd/ui";
-import { PLUGIN_PERMISSIONS, blockedBy, satisfiesApi, wantsNewerApi, type PluginInfo, type RegistryEntry } from "@cmd/protocol";
+import { PLUGIN_PERMISSIONS, apiMismatch, blockedBy, satisfiesApi, wantsNewerApi, type PluginInfo, type RegistryEntry } from "@cmd/protocol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { InstallDialog } from "./InstallDialog.tsx";
 import { PluginIcon } from "./PluginIcon.tsx";
@@ -144,7 +144,6 @@ function trouble(p: PluginInfo, api: string): { tone: "danger" | "warning"; labe
 }
 
 /** A plugin made for another plugin API: updating cmd helps, or only the plugin's author can. */
-const apiMismatch = (range: string, api: string) => (wantsNewerApi(range, api) ? "Needs a newer cmd" : "Made for an older cmd");
 
 function Row({ icon, title, meta, badges, children, end, dim, flag }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; badges?: ReactNode; children?: ReactNode; end?: ReactNode; dim?: boolean; flag?: "danger" | "warning" }) {
   return (

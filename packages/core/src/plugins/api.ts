@@ -1,7 +1,8 @@
 // The plugin API (@cmd/api's PluginContext) over the core's services: the one place that
 // maps one onto the other, so the core can change underneath without plugins noticing.
-// Nothing else in the core imports @cmd/api. Each namespace is a thin call into a service
-// or into a method as the core calls it (CoreContext.call), and every shape a plugin sees
+// The rest of the core takes only API_VERSION from @cmd/api (the loader also maps plugins'
+// imports of it). Each namespace is a thin call into a service or into a method as the core
+// calls it (CoreContext.call), and every shape a plugin sees
 // (Window, Agent, Terminal, Workspace) is made here from the protocol's (the to* functions).
 //
 // Plugin code runs through the runtime's guard (listeners: a throw turns the plugin off) or
@@ -9,10 +10,9 @@
 // registers goes into its Scope, undone when it stops.
 
 import { API_VERSION, APP_EVENTS, APP_SETTINGS, type Agent, type AppEvents, type AppEventType, type Caller, type Change, type Json, type Plugin, type PluginContext, type Terminal, type Window, type WindowTypeProvider, type Workspace, type OpenTarget as ApiOpenTarget } from "@cmd/api";
-import { isSettingKey, pluginCommandId, pluginKind, pluginSettingKey, type Agent as CoreAgent, type AgentKind, type AppWindow, type DataEvent, type Pane, type PluginManifest, type Workspace as CoreWorkspace } from "@cmd/protocol";
+import { isSettingKey, pluginCommandId, pluginKind, pluginSettingKey, workspaceBranch, type Agent as CoreAgent, type AgentKind, type AppWindow, type DataEvent, type Pane, type PluginManifest, type Workspace as CoreWorkspace } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import type { CoreContext } from "../kernel/context.ts";
-import { placeOf } from "../lib/checkout.ts";
 import { terminalWindow } from "../windows/manager.ts";
 import type { OpenTarget } from "../windows/types.ts";
 import type { Disposable, Scope } from "./scope.ts";
@@ -69,7 +69,8 @@ export const toAgent = (a: CoreAgent): Agent => ({
 
 export const toTerminal = (p: Pane): Terminal => ({ id: p.id, workspace: p.workspaceId, title: p.title, cwd: p.cwd, foreground: p.foreground, agent: p.agentId, exitCode: p.exitCode });
 
-export const toWorkspace = (w: CoreWorkspace): Workspace => ({ id: w.id, name: w.name, root: w.root, home: w.home, open: w.closedAt === null, branch: w.home ? null : (placeOf(w.root)?.branch ?? null) });
+/** A workspace as plugins see it; its branch from its terminals, as the view half's (workspaceBranch). */
+export const toWorkspace = (w: CoreWorkspace, panes: Iterable<Pane>): Workspace => ({ id: w.id, name: w.name, root: w.root, home: w.home, open: w.closedAt === null, branch: workspaceBranch(w, panes) });
 
 export const toOpenTarget = (t: OpenTarget): ApiOpenTarget => (t.type === "path" ? { type: "path", path: t.path, isDir: t.isDir, ext: t.ext } : { type: "url", url: t.url, scheme: t.scheme });
 
@@ -161,9 +162,9 @@ export class EventHub {
     // Workspaces: a change of the one you were last in is "you went to another".
     let current = currentWorkspace(this.#core).id;
     sub(workspaces, "updated", (w: CoreWorkspace) => {
-      this.#emit("workspaces", { type: "updated", value: toWorkspace(w) });
+      this.#emit("workspaces", { type: "updated", value: toWorkspace(w, panes.list()) });
       const now = currentWorkspace(this.#core);
-      if (now.id !== current) (current = now.id), this.#emit("workspace.changed", { workspace: toWorkspace(now) });
+      if (now.id !== current) (current = now.id), this.#emit("workspace.changed", { workspace: toWorkspace(now, panes.list()) });
     });
     sub(workspaces, "removed", (id: string) => this.#emit("workspaces", { type: "removed", id }));
     // Commands: their run in the log, once it ended (shell integration).
@@ -261,8 +262,8 @@ export function createPluginContext(rt: PluginRuntime, deps: ApiDeps, log = logg
     },
 
     workspaces: {
-      list: async () => core.workspaces.list().map(toWorkspace),
-      current: async () => toWorkspace(currentWorkspace(core)),
+      list: async () => core.workspaces.list().map((w) => toWorkspace(w, core.panes.list())),
+      current: async () => toWorkspace(currentWorkspace(core), core.panes.list()),
       onDidChange: (fn) => listen("workspaces", "workspaces.onDidChange", fn),
     },
 

@@ -2675,7 +2675,7 @@ const HELLO = path.join(root, "apps/desktop/test/fixtures/plugins/hello");
 const pluginInfo = (id) => win.evaluate((id) => window.cmd.call("plugins.list", {}).then((l) => l.plugins.find((p) => p.id === id) ?? null), id);
 const windowsOf = (kind) => win.evaluate((kind) => window.cmd.call("window.list", {}).then((l) => l.filter((w) => w.kind === kind)), kind);
 
-// Plugins (docs/06, SPEC): the test plugin, linked as a plugin author does, in every place the
+// Plugins (docs/61): the test plugin, linked as a plugin author does, in every place the
 // app shows it: the Library's widgets, its two windows (plain DOM and React with the kit) and
 // their state, its commands in the Plugins menu (one run by the view half, one by the core half,
 // which counts in its storage and tells the view), its setting in Settings → Plugins reaching the

@@ -51,6 +51,9 @@ export function wantsNewerApi(range: string, version: string): boolean {
   return !!v && !!b && cmp(v, b[0]) < 0;
 }
 
+/** What the Library and `cmd plugin ls` say of a plugin whose range doesn't take this cmd's API. */
+export const apiMismatch = (range: string, api: string) => (wantsNewerApi(range, api) ? "Needs a newer cmd" : "Made for an older cmd");
+
 // ── icons ────────────────────────────────────────────────
 
 /**

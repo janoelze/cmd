@@ -220,6 +220,7 @@ interface ToastOptions  // since 1.0.0
     label: string
     run: () => void
   duration?: number  // since 1.0.0
+  icon?: IconName  // since 1.0.0
   tone?: "neutral" | "accent" | "success" | "warning" | "danger"  // since 1.0.0
 type Unmount = Disposable | (() => void) | void  // since 1.0.0
 interface ViewContext  // since 1.0.0
@@ -576,13 +577,7 @@ interface TimeBarProps  // since 1.0.0
   playing?: boolean  // since 1.0.0
   rate?: number  // since 1.0.0
   time: number  // since 1.0.0
-interface ToastOptions  // since 1.0.0
-  action?: {…}  // since 1.0.0
-    label: string
-    run: () => void
-  duration?: number  // since 1.0.0
-  icon?: IconLike  // since 1.0.0
-  tone?: Tone  // since 1.0.0
+re-export ToastOptions from "@cmd/api/view"
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger"  // since 1.0.0
 component Toolbar(props: ToolbarProps)  // since 1.0.0
 component ToolbarButton(props: ToolbarButtonProps)  // since 1.0.0

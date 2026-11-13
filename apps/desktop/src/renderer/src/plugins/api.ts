@@ -10,7 +10,7 @@ import type { Agent as ApiAgent, Disposable, Json, OpenOptions, Terminal as ApiT
 import type { Command as ApiCommand, CommandContext as ApiCommandContext, MenuEntry as ApiMenuEntry, Placement, ToastOptions, ViewContext, WindowHandle, WindowStatus as ApiWindowStatus, WindowViewProvider } from "@cmd/api/view";
 import { API_VERSION } from "@cmd/api/view";
 import { APP_SETTINGS } from "@cmd/api";
-import { pluginCommandId, pluginSettingKey, windowKindOf, type Agent, type AppWindow, type Method, type Pane, type Params, type PluginInfo, type Result, type Settings, type Workspace, type WorkspaceId } from "@cmd/protocol";
+import { pluginCommandId, pluginSettingKey, windowKindOf, workspaceBranch, type Agent, type AppWindow, type Method, type Pane, type Params, type PluginInfo, type Result, type Settings, type Workspace, type WorkspaceId } from "@cmd/protocol";
 import { isIconName } from "@cmd/ui";
 import type { MenuEntry } from "../lib/context.ts";
 import type { WindowStatus } from "../lib/windowActions.ts";
@@ -74,14 +74,7 @@ export function apiTerminal(p: Pane): ApiTerminal {
 }
 
 export function apiWorkspace(w: Workspace, panes: Iterable<Pane> = []): ApiWorkspace {
-  // A workspace knows its repository, not its branch: a terminal at its top says which.
-  let branch: string | null = null;
-  for (const p of panes)
-    if (w.git && p.workspaceId === w.id && p.git?.top === w.git.top) {
-      branch = p.git.branch;
-      break;
-    }
-  return { id: w.id, name: w.name, root: w.root, home: w.home, open: w.closedAt === null, branch };
+  return { id: w.id, name: w.name, root: w.root, home: w.home, open: w.closedAt === null, branch: workspaceBranch(w, panes) };
 }
 
 /** Agents animate a spinner in front of their title: what the board shows is without it (lib/model.ts cleanTitle). */

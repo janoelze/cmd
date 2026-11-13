@@ -307,6 +307,12 @@ describe("the ViewContext", () => {
     expect(ctx.settings.get("greeting")).toBe("Hello");
     expect(ctx.workspaces.current()).toEqual({ id: "w1", name: "blog", root: "/src/blog", home: false, open: true, branch: null });
     expect(ctx.windows.list()).toEqual([{ id: "x1", kind: pluginKind("test.hello", "hello"), title: "Hi", workspace: "w1", state: {} }]);
+    // registerView draws a window under the kind the core gave its type (a built-in plugin's legacyKind too).
+    const legacy = createViewContext({ ...info, id: "cmd.old", contributes: { ...info.contributes, windows: [{ ...info.contributes.windows[0]!, kind: "old" }] } }, app.host);
+    legacy.ctx.windows.registerView("hello", { mount: () => {} });
+    expect(app.views.has("old")).toBe(true);
+    legacy.dispose();
+    expect(app.views.has("old")).toBe(false);
     // windows.open takes its own windows by their short name, as the core half does, and cmd's kinds as they are.
     expect((await ctx.windows.open({ kind: "panel" })).kind).toBe(pluginKind("test.hello", "panel"));
     expect((await ctx.windows.open({ kind: "browser" })).kind).toBe("browser");

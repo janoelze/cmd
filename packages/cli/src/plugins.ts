@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { API_VERSION } from "@cmd/api";
-import { parsePluginManifest, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, satisfiesApi, type PluginInfo, type PluginManifest, type RegistryEntry } from "@cmd/protocol";
+import { apiMismatch, parsePluginManifest, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, satisfiesApi, type PluginInfo, type PluginManifest, type RegistryEntry } from "@cmd/protocol";
 import type { Connection } from "@cmd/protocol/node";
 import { referencedFiles } from "@cmd/core/plugins/archive";
 
@@ -27,10 +27,12 @@ export const PLUGINS_HELP = `  plugin [ls] [--json]                plugins and w
   plugin new NAME                     a new plugin's folder, ready to build (NAME or you.name)
   plugin pack [DIR] [--out FILE]      its release .tgz, sha256 and community index entry`;
 
-const STATE = { active: "on", disabled: "off", failed: "failed", incompatible: "needs another cmd", blocked: "blocked" } as const;
+const STATE = { active: "on", disabled: "off", failed: "failed", incompatible: "", blocked: "blocked" } as const;
 
-function row(p: PluginInfo): string {
-  return `  ${p.id.padEnd(28)} ${p.version.padEnd(9)} ${STATE[p.state].padEnd(18)} ${p.title}${p.source === "installed" ? "" : `  (${p.source})`}${p.error ? `\n${"".padEnd(30)}${p.error}` : ""}${p.update ? `\n${"".padEnd(30)}${p.update.version} is out: cmd plugin update ${p.id}` : ""}`;
+/** A plugin's line in `cmd plugin ls`; an incompatible one in the Library's words. */
+export function row(p: PluginInfo, api = API_VERSION): string {
+  const state = p.state === "incompatible" ? apiMismatch(p.api, api) : STATE[p.state];
+  return `  ${p.id.padEnd(28)} ${p.version.padEnd(9)} ${state.padEnd(22)} ${p.title}${p.source === "installed" ? "" : `  (${p.source})`}${p.error ? `\n${"".padEnd(30)}${p.error}` : ""}${p.update ? `\n${"".padEnd(30)}${p.update.version} is out: cmd plugin update ${p.id}` : ""}`;
 }
 
 /** What `validate` says about a folder: its problems, or what it is. 0 when it is a valid plugin. */

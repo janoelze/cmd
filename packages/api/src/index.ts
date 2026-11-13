@@ -70,7 +70,7 @@ export interface Workspace {
   home: boolean;
   /** Open in the switcher; false: closed and kept as a recent one. @since 1.0.0 */
   open: boolean;
-  /** The checked-out branch of the repository its root is in; null outside one or when detached. @since 1.0.0 */
+  /** The branch checked out at its repository's top, as its terminals there say; null outside a repository, when detached, or while none of its terminals is there. @since 1.0.0 */
   branch: string | null;
 }
 
@@ -379,7 +379,7 @@ export interface PluginContext {
     delete(key: string): Promise<void>;
     /** @since 1.0.0 */
     keys(): Promise<string[]>;
-    /** Keys and tokens, kept out of storage and settings, encrypted. @since 1.0.0 */
+    /** Keys and tokens, kept apart from storage and settings in a file only you (your macOS user) can read; not encrypted. @since 1.0.0 */
     readonly secrets: {
       /** @since 1.0.0 */
       get(key: string): Promise<string | undefined>;

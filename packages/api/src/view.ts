@@ -5,6 +5,7 @@
 // @cmd/api/ui); the stable promise for a plugin's own CSS is the tokens (@cmd/api/tokens).
 // The container carries data-plugin="<id>", so a plugin's stylesheet scopes itself by it.
 
+import type { IconName } from "./icons.gen.ts";
 import type { Agent, AgentId, AppSettings, Disposable, Json, Listen, OpenOptions, Plugin, Terminal, Window, WindowId, Workspace } from "./index.ts";
 
 export type { Agent, AgentId, AgentState, Change, Disposable, Json, Listen, OpenOptions, Terminal, TerminalId, Window, WindowId, Workspace, WorkspaceId } from "./index.ts";
@@ -145,6 +146,8 @@ export interface ToastOptions {
   action?: { label: string; run: () => void };
   /** ms; 0 keeps it until dismissed. Default 4000. @since 1.0.0 */
   duration?: number;
+  /** @since 1.0.0 */
+  icon?: IconName;
 }
 
 /**

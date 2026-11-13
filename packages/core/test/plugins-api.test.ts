@@ -5,7 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Change, PluginContext, Window } from "@cmd/api";
-import { pluginKind, type AppNotification } from "@cmd/protocol";
+import { pluginKind, type AppNotification, type Pane } from "@cmd/protocol";
+import { toWorkspace } from "../src/plugins/api.ts";
 import type { Connection } from "../src/kernel/connection.ts";
 import { rig, startPlugins, tempDir, tick, writePlugin, type Rig } from "./plugin-fixtures.ts";
 
@@ -256,3 +257,13 @@ describe("PluginContext", () => {
 function byPlugin(): string {
   return r.core.plugins.info(ID).state;
 }
+
+describe("the API's shapes", () => {
+  it("a workspace's branch comes from its terminals at its repository's top, as in the view half (workspaceBranch)", () => {
+    const w = { id: "w1", name: "blog", root: "/nowhere/blog", home: false, icon: null, order: 0, closedAt: null, createdAt: 0, lastActiveAt: 0, view: {}, git: { project: "/nowhere/blog", top: "/nowhere/blog", linked: false } };
+    const pane = (workspaceId: string, top: string, branch: string) => ({ workspaceId, git: { project: top, top, linked: false, branch } }) as Pane;
+    expect(toWorkspace(w, [pane("w2", "/nowhere/blog", "other"), pane("w1", "/nowhere/blog/sub", "x"), pane("w1", "/nowhere/blog", "main")]).branch).toBe("main");
+    expect(toWorkspace(w, []).branch).toBeNull();
+    expect(toWorkspace({ ...w, git: null }, [pane("w1", "/nowhere/blog", "main")]).branch).toBeNull();
+  });
+});

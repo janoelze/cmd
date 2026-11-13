@@ -1,6 +1,6 @@
 // Workspaces (docs/11-workspaces.md): constants and helpers shared by core, CLI and UI.
 
-import type { GitPlace, Workspace } from "./model.ts";
+import type { GitPlace, Pane, Workspace } from "./model.ts";
 import { ICON_NAMES } from "./icons.gen.ts";
 
 /** The workspace that always exists, rooted at the home folder; it catches everything without a better workspace. */
@@ -28,4 +28,15 @@ export function placeAgainst(
   }
   if (workspace?.git && git.top === workspace.git.top) return null;
   return { git, sameProject: workspace?.git?.project === git.project };
+}
+
+/**
+ * A workspace's branch: a workspace knows its repository, not its branch (that changes without
+ * it), so a terminal of it at the repository's top says which. Null outside a repository, or
+ * when no terminal is there. The plugin API's Workspace.branch, in both halves.
+ */
+export function workspaceBranch(w: Pick<Workspace, "id" | "git">, panes: Iterable<Pick<Pane, "workspaceId" | "git">>): string | null {
+  if (!w.git) return null;
+  for (const p of panes) if (p.workspaceId === w.id && p.git?.top === w.git.top) return p.git.branch;
+  return null;
 }

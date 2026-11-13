@@ -7,9 +7,11 @@
 import type { ReactElement, ReactNode, RefObject } from "react";
 import * as Kit from "@cmd/ui";
 import type { IconName } from "./icons.gen.ts";
+import type { ToastOptions } from "./view.ts";
 import { bind } from "./ui-bind.ts";
 
 export * from "./ui-window.ts";
+export type { ToastOptions } from "./view.ts";
 
 export type { IconName };
 /** An icon by name, or any element as a mark of its own. @since 1.0.0 */
@@ -584,16 +586,5 @@ export interface DialogProps {
 /** A sheet over the app window. @since 1.0.0 */
 export const Dialog = bind<DialogProps>()(Kit.Dialog);
 
-/** @since 1.0.0 */
-export interface ToastOptions {
-  /** @since 1.0.0 */
-  tone?: Tone;
-  /** A button in it ("Undo"). @since 1.0.0 */
-  action?: { label: string; run: () => void };
-  /** ms; 0 keeps it until dismissed. Default 4000. @since 1.0.0 */
-  duration?: number;
-  /** @since 1.0.0 */
-  icon?: IconLike;
-}
 /** A brief message at the bottom of the app window; returns its id. @since 1.0.0 */
 export const toast: (message: ReactNode, options?: ToastOptions) => number = Kit.toast;
