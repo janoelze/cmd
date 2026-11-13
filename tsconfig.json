@@ -10,7 +10,9 @@
     "apps/relay/src/**/*.ts",
     "apps/relay/test/**/*.ts",
     "test/**/*.ts",
-    "scripts/phone-origin/**/*.ts"
+    "scripts/phone-origin/**/*.ts",
+    "scripts/api-report.ts",
+    "scripts/api-report/**/*.ts"
   ],
   // Example widgets are Deno code (deno check covers them: cmd widget check).
   // @cmd/ui is React (TSX) with its own tsconfig (pnpm --filter @cmd/ui typecheck); so is @cmd/api's
