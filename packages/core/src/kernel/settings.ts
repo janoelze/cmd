@@ -18,7 +18,6 @@ import {
   parseJsoncObject,
   resolveSettings,
   SETTINGS_TEMPLATE,
-  validateDef,
   validateSetting,
   type Def,
   type SettingKey,
@@ -104,7 +103,7 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
     for (const [k, d] of this.#contributed) {
       settings[k] = d.default;
       if (!Object.hasOwn(this.#raw, k)) continue;
-      const r = validateDef(k, d, this.#raw[k]);
+      const r = validateSetting(k, this.#raw[k], d);
       if ("error" in r) errors.push(r.error);
       else (settings[k] = r.value), overrides.push(k);
     }
@@ -144,7 +143,7 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
   set(key: string, value: unknown): SettingsSnapshot {
     const def = this.#contributed.get(key);
     if (def) {
-      const r = validateDef(key, def, value);
+      const r = validateSetting(key, value, def);
       if ("error" in r) throw new Error(r.error);
       return this.#write(key, r.value);
     }

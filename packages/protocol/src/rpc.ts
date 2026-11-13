@@ -87,10 +87,7 @@ export interface Placement {
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
 export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods {
-  /**
-   * What a client asks first: which protocol the core speaks and what it can do (CoreHello).
-   * `client: "app"`: the connection is the app's (a plugin's rpc handler hears from "view").
-   */
+  /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). The app says `client: "app"` (plugins' rpc Caller). */
   "core.hello": { params: { client?: "app" }; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */
   "core.info": { params: {}; result: CoreInfo };
@@ -594,4 +591,9 @@ export interface RpcNotification {
 export type RpcMessage = RpcRequest | RpcResponse | RpcNotification;
 
 /** Env vars injected into every pane. */
-export const ENV = { socket: "CMD_SOCKET", paneId: "CMD_PANE_ID", agentId: "CMD_AGENT_ID", parentId: "CMD_PARENT_ID" } as const;
+export const ENV = {
+  socket: "CMD_SOCKET",
+  paneId: "CMD_PANE_ID",
+  agentId: "CMD_AGENT_ID",
+  parentId: "CMD_PARENT_ID",
+} as const;

@@ -3,8 +3,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import type { Agent, AgentState, GitPlace, Pane, Workspace } from "@cmd/protocol";
-import { APPLIES_LABEL, placeAgainst, currentKey, currentSecretKey, ENV, isSecretKey, SECRETS, type SecretDef, type SecretKey, SETTINGS_SCHEMA, isSettingKey, parseSettingValue, type SettingDef, type SettingKey } from "@cmd/protocol";
+import type { AgentState, Workspace } from "@cmd/protocol";
+import { APPLIES_LABEL, currentKey, currentSecretKey, ENV, isSecretKey, SECRETS, type SecretDef, type SecretKey, SETTINGS_SCHEMA, isSettingKey, parseSettingValue, type SettingDef, type SettingKey } from "@cmd/protocol";
 import { defaultSocketPath, type Connection } from "@cmd/protocol/node";
 import { connectWaiting } from "./boot.ts";
 import { AGENTS_HELP, agentsCommand, pickAgent } from "./agents.ts";
@@ -18,6 +18,7 @@ import { hook } from "./hook.ts";
 import { TOOLS_HELP, toolsCommand } from "./tools.ts";
 import { QUICK_HELP, quickCommand } from "./quick.ts";
 import { PLUGINS_HELP, pluginLocal, pluginsCommand } from "./plugins.ts";
+import { printTree, short, tilde } from "./tree.ts";
 
 const HELP = `cmd — terminal + agent workbench
 
@@ -118,7 +119,8 @@ const { values: opt, positionals: pos } = parseArgs({
     all: { type: "boolean" },
     "new-window": { type: "boolean", short: "n" },
     "git-root": { type: "boolean" },
-    clear: { type: "boolean" }, yes: { type: "boolean" }, refresh: { type: "boolean" },
+    clear: { type: "boolean" }, yes: { type: "boolean" },
+    refresh: { type: "boolean" },
     scope: { type: "string" },
     raw: { type: "boolean" },
     follow: { type: "boolean", short: "f" },
@@ -200,12 +202,17 @@ async function run({ client, closed }: Connection): Promise<number> {
       if (targets.some((t) => t.agent === "codex" && t.state === "installed")) console.log("\nCodex runs a new hook only once you approve it: run /hooks in Codex.");
       return 0;
     }
-    case "agents": return agentsCommand(client, closed, pos, opt);
-    case "journal": return journalCommand(client, pos, opt, callerPaneId);
-    case "data": return dataCommand(client, pos, opt);
-    case "stats": return statsCommand(client, pos, opt);
+    case "agents":
+      return agentsCommand(client, closed, pos, opt);
+    case "journal":
+      return journalCommand(client, pos, opt, callerPaneId);
+    case "data":
+      return dataCommand(client, pos, opt);
+    case "stats":
+      return statsCommand(client, pos, opt);
     case "quick": return quickCommand(client, pos, opt, callerPaneId); // Quick Commands (docs/58)
-    case "plugin": return pluginsCommand(client, pos, opt); // plugins (protocol plugins.ts)
+    case "plugin": // plugins (protocol plugins.ts)
+      return pluginsCommand(client, pos, opt);
     case "identify": {
       const paneId = process.env[ENV.paneId];
       if (!paneId) return fail("not inside a cmd pane");
@@ -550,34 +557,6 @@ async function findWorkspace(client: Connection["client"], ref: string | undefin
   throw new Error(`no such workspace: ${ref}`);
 }
 
-const tilde = (p: string) => (process.env.HOME && (p === process.env.HOME || p.startsWith(process.env.HOME + "/")) ? "~" + p.slice(process.env.HOME.length) : p);
-
-/** Where an agent or terminal is, where that differs from its workspace (docs/35): "on <branch>" for a worktree of its project, "in <project>" elsewhere. */
-function whereText(git: GitPlace | null | undefined, cwd: string, workspace: Workspace | undefined): string {
-  const at = placeAgainst(git, cwd, workspace);
-  if (!at) return "";
-  if ("folder" in at) return `  in ${tilde(at.folder)}`;
-  const branch = at.git.linked && at.git.branch ? ` on ${at.git.branch}` : "";
-  return at.sameProject && branch ? `  ${branch.trim()}` : `  in ${tilde(at.git.top)}${branch}`;
-}
-
-function printTree(panes: Pane[], agents: Agent[], workspaces: Map<string, Workspace>): void {
-  const byParent = new Map<string | null, Agent[]>();
-  for (const a of agents) byParent.set(a.parentId, [...(byParent.get(a.parentId) ?? []), a]);
-  const line = (a: Agent, indent: string) => {
-    const name = a.name ? ` ${a.name}` : "";
-    const where = a.depth === 0 ? whereText(a.git, a.cwd, workspaces.get(a.workspaceId)) : "";
-    const detail = a.detail ? `  — ${a.detail}` : "";
-    console.log(`${indent}${short(a.id)} ${a.kind}${name} [${a.state}]${a.paneId ? ` pane ${short(a.paneId)}` : " (virtual)"}${where}${detail}`);
-    for (const c of byParent.get(a.id) ?? []) line(c, indent + "  ");
-  };
-  const roots = agents.filter((a) => !a.parentId || !agents.some((p) => p.id === a.parentId));
-  for (const r of roots) line(r, "");
-  for (const p of panes) if (!p.agentId) console.log(`${short(p.id)} ${p.foreground} — ${p.title}${whereText(p.git, p.cwd, workspaces.get(p.workspaceId)) || `  ${tilde(p.cwd)}`}`);
-  if (!panes.length && !agents.length) console.log("(nothing running)");
-}
-
-const short = (id: string) => id.slice(0, 8);
 const oneLine = (s: string) => s.replace(/\s+/g, " ").slice(0, 100);
 
 function out(v: unknown): number {

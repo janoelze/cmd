@@ -534,18 +534,19 @@ export function isSettingKey(key: string): key is SettingKey {
   return Object.hasOwn(SETTINGS_SCHEMA, key);
 }
 
-/** Returns the coerced value, or an error message. */
-export const validateSetting = (key: string, value: unknown) => (isSettingKey(key) ? validateDef(key, SETTINGS_SCHEMA[key], value) : { error: `unknown setting "${key}"` });
-
-/** A value against a setting's definition (cmd's own, or one a plugin contributes): the coerced value, or an error message. */
-export function validateDef(key: string, d: Def, value: unknown): { value: unknown } | { error: string } {
+/** Returns the coerced value, or an error message; `def`: the definition of a key that isn't cmd's own (a plugin's). */
+export function validateSetting(key: string, value: unknown, def?: Def): { value: unknown } | { error: string } {
+  if (!def && !isSettingKey(key)) return { error: `unknown setting "${key}"` };
+  const d: Def = def ?? SETTINGS_SCHEMA[key as SettingKey];
   switch (d.type) {
     case "string":
       return typeof value === "string" ? { value } : { error: `${key}: expected a string` };
     case "boolean":
       return typeof value === "boolean" ? { value } : { error: `${key}: expected true or false` };
     case "enum":
-      return d.options.includes(value as string) ? { value } : { error: `${key}: expected one of ${d.options.join(", ")}` };
+      return d.options.includes(value as string)
+        ? { value }
+        : { error: `${key}: expected one of ${d.options.join(", ")}` };
     case "number": {
       if (typeof value !== "number" || !Number.isFinite(value)) return { error: `${key}: expected a number` };
       if (d.min !== undefined && value < d.min) return { error: `${key}: must be ≥ ${d.min}` };

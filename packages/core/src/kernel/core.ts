@@ -61,7 +61,8 @@ import { createSettings, type SettingsService } from "./settings.ts";
 import { Store } from "./store.ts";
 import { createUsage, type UsageStats } from "./usage.ts";
 
-export { SOCKET_PATH_MAX, widgetsSocketPath } from "./server.ts"; export type { Methods };
+export { SOCKET_PATH_MAX, widgetsSocketPath } from "./server.ts";
+export type { Methods };
 
 const log = logger("core");
 

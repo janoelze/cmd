@@ -17,7 +17,6 @@
 // Callers wait for that, not for activate: they get the plugin's state while it may still
 // be starting (start, at startup, waits for nothing).
 
-import fs from "node:fs";
 import path from "node:path";
 import { blockedBy, parsePluginCommandId, pluginKind, PLUGINS_ENV, RpcError, satisfiesApi, type PluginInfo, type PluginManifest, type PluginState, type RegistryBlock } from "@cmd/protocol";
 import { claimCrashes, logger } from "@cmd/protocol/node";
@@ -27,6 +26,7 @@ import { contribute, contributedKind, pluginUrl, resolveIcon } from "./contribut
 import { discover, readPlugin, type Found, type PluginRoots } from "./discover.ts";
 import { importPlugin, thrownFrom } from "./loader.ts";
 import { Scope } from "./scope.ts";
+import { LinkedWatcher } from "./watch.ts";
 import { PluginPrefs, pluginSecrets, PluginStorage } from "./state.ts";
 import type { WidgetSecrets } from "../widgets/secrets.ts";
 
@@ -36,8 +36,6 @@ const log = logger("plugins");
 const ACTIVATE_WAIT_MS = 3000;
 /** How long a deactivate may take before the plugin is let go anyway. */
 const DEACTIVATE_WAIT_MS = 2000;
-/** Linked plugins reload this long after their files stop changing. */
-const RELOAD_DEBOUNCE_MS = 300;
 
 const EMPTY = { windows: [], commands: [], settings: [], themes: [] };
 
@@ -90,7 +88,7 @@ export class PluginHost {
   #hub: EventHub | null = null;
   #blocked: RegistryBlock[] = [];
   #updates = new Map<string, string>();
-  #watchers = new Map<string, { close(): void }>();
+  #watcher = new LinkedWatcher();
   #undo: (() => void)[] = [];
   /** Each plugin's queue: one load, stop or reload at a time, in order. */
   #queues = new Map<string, Promise<unknown>>();
@@ -175,7 +173,7 @@ export class PluginHost {
           if (had && f && had.found.dir === f.dir && had.found.raw === f.raw) return null;
           if (had) await this.#stop(had);
           if (had && had.found.dir !== f?.dir) {
-            this.#unwatch(id);
+            this.#watcher.unwatch(id);
             this.#gone.add(had.found.dir);
           }
           if (!f) {
@@ -186,7 +184,12 @@ export class PluginHost {
           this.#recs.set(id, rec);
           this.#gone.delete(f.dir);
           this.#load(rec);
-          this.#watch(rec);
+          if (this.watchLinked && f.source === "linked")
+            this.#watcher.watch(id, f.dir, () => {
+              if (!this.#recs.has(id)) return;
+              log.info(`${id}: files changed, reloading`);
+              this.reload(id).catch((err: unknown) => log.warn(`${id}: reload failed`, err));
+            });
           return rec.run;
         }),
       ),
@@ -325,7 +328,7 @@ export class PluginHost {
     if (this.#disposed) return;
     this.#disposed = true;
     for (const rec of this.#recs.values()) void this.#stop(rec);
-    for (const id of [...this.#watchers.keys()]) this.#unwatch(id);
+    this.#watcher.close();
     this.#hub?.dispose();
     for (const u of this.#undo) u();
     this.#undo = [];
@@ -519,34 +522,6 @@ export class PluginHost {
   #deps() {
     this.#hub ??= new EventHub(this.#core);
     return { core: this.#core, hub: this.#hub, storage: this.#storage, secrets: this.#secrets };
-  }
-
-  // ── linked plugins' files ──────────────────────────────
-
-  #watch(rec: Rec): void {
-    if (!this.watchLinked || rec.found.source !== "linked" || this.#watchers.has(rec.id)) return;
-    const id = rec.id;
-    let timer: NodeJS.Timeout | undefined;
-    try {
-      const w = fs.watch(rec.found.dir, { recursive: true, persistent: false }, (_e, name) => {
-        if (name && /(^|\/)(node_modules|\.git)(\/|$)/.test(String(name))) return;
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (!this.#recs.has(id)) return;
-          log.info(`${id}: files changed, reloading`);
-          this.reload(id).catch((err: unknown) => log.warn(`${id}: reload failed`, err));
-        }, RELOAD_DEBOUNCE_MS);
-      });
-      w.on("error", (err) => (log.warn(`${id}: stopped watching its folder`, err), this.#unwatch(id)));
-      this.#watchers.set(id, { close: () => (clearTimeout(timer), w.close()) });
-    } catch (err) {
-      log.warn(`${id}: can't watch its folder, reload it with cmd plugin reload`, err);
-    }
-  }
-
-  #unwatch(id: string): void {
-    this.#watchers.get(id)?.close();
-    this.#watchers.delete(id);
   }
 
   // ── what clients hear ──────────────────────────────────
