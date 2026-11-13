@@ -10,11 +10,13 @@ npm run watch          # builds dist/ and keeps it current
 cmd plugin link .      # cmd loads it from this folder and reloads it as dist/ changes
 ```
 
-Open the Widget Library to add its widget; Say Hello is in the command palette; Greeting is in Settings → Plugins.
+Open the Library (⇧⌘L) to add its widget; Say Hello is in the command palette; Greeting is in Settings → Plugins.
 
 - `package.json`'s `cmd` block says what the plugin adds (windows, commands, settings, themes) and what it does (`permissions`, shown before anyone installs it). `cmd plugin validate` checks it.
-- `src/main.ts` runs in cmd's background process; `src/view.tsx` draws in the app. Both get the plugin API as `cmd`.
+- `src/main.ts` runs in cmd's background process; `src/view.tsx` draws in the app. Both get the plugin API as `cmd`. `build.mjs` is the bundle format: one ES module per half, with cmd's own modules left out.
 - `engines.cmd` is the plugin API versions it works with, not cmd's version.
+- `files` lists what `cmd plugin pack` ships: add your icon and theme files if you have any.
+- The full guide is in cmd's repository: `packages/api/README.md`.
 
 ## Release
 

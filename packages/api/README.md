@@ -1,0 +1,435 @@
+# Writing a cmd plugin
+
+A plugin adds windows, widgets, commands, settings and themes to [cmd](https://github.com/janoelze/cmd). It is a folder with a `package.json` and up to two bundles: a **core half** that runs in cmd's background process, and a **view half** that draws in the app. Both get the plugin API, `@cmd/api`, as the argument to `activate(cmd)`.
+
+Plugins are trusted code: they run with cmd's full access to the Mac, with no sandbox ([the trust model](#the-trust-model)). The design is in [docs/61](../../docs/61-plugins.md).
+
+## Quick start
+
+```sh
+cmd plugin new pomodoro        # a folder `pomodoro/`, id "<your user name>.pomodoro" (or: cmd plugin new jan.pomodoro)
+cd pomodoro
+npm install
+npm run watch                  # builds dist/ and keeps it current
+cmd plugin link .              # cmd loads it from this folder and reloads it as dist/ changes
+```
+
+The scaffold is a widget that says hello: a window type (`panel`, a widget), a command (Say Hello) and a setting (Greeting). Open it from the Library (⇧⌘L), run Say Hello from the command palette or the Plugins menu, change Greeting in Settings → Plugins.
+
+What `cmd plugin new` writes:
+
+```
+package.json     the manifest: id, what it adds, what it says it does
+build.mjs        the esbuild config (the bundle format lives here alone)
+src/main.ts      the core half
+src/view.tsx     the view half
+tsconfig.json    editor types: `paths` point @cmd/api at the cmd that made the folder
+```
+
+`@cmd/api` isn't on npm yet; its types come from the running cmd through `tsconfig.json`. If you move cmd, run `cmd plugin new` elsewhere and copy its `tsconfig.json` over yours.
+
+## The manifest
+
+A plugin's `package.json` is its manifest. The standard fields are checked; everything cmd-specific is in the `cmd` block. `cmd plugin validate` reports every problem at once, each with where it is; **unknown fields in the `cmd` block are errors**, so a typo can't silently do nothing.
+
+### package.json
+
+| Field | |
+|---|---|
+| `name` | Required. A valid npm package name. |
+| `version` | Required. `1.2.3` (no prereleases). |
+| `engines.cmd` | Required. The **plugin API** versions it works with: `"^1.0.0"`. Not cmd's version. npm range syntax without prereleases (`^`, `~`, `>=1.0.0 <2`, `1.x`, `\|\|`, `*`). Outside the range, the plugin is listed as incompatible and doesn't load. |
+| `description`, `license`, `homepage` | Optional strings. `description` is the Library's line. |
+| `author` | Optional: a string, or `{ "name": … }`. |
+| `repository` | Optional, not read by cmd; `cmd plugin pack` uses it to write the index entry. |
+| `files` | Optional: what `cmd plugin pack` ships (see [Packaging](#packaging)). |
+| `scripts` | Never run by cmd, install scripts included. |
+
+### The `cmd` block
+
+| Field | |
+|---|---|
+| `id` | Required. `<publisher>.<name>`, each lowercase letters, digits and inner dashes: `jan.pomodoro`. Your publisher part is yours; use the same one for all your plugins. |
+| `title` | Required. What the Library shows. |
+| `icon` | A [Phosphor](https://phosphoricons.com) icon name (`"timer"`), or an `.svg` or `.png` in the package (`"icon.svg"`; no `..`, no dot-files). Leave it out and cmd draws one from the id. |
+| `main` | The core half: a path in the folder ending in `.js`, `.mjs`, `.ts` or `.mts`. Optional. |
+| `view` | The view half: a path ending in `.js` or `.mjs`. Optional, but required when you contribute windows. |
+| `styles` | A stylesheet loaded with the view half: a path ending in `.css`. Optional. |
+| `permissions` | What the plugin says it does, shown before install: any of `network`, `files`, `shell`, `terminals`, `agents`, `secrets`. Disclosure only: nothing enforces it. |
+| `contributes` | `windows`, `commands`, `settings`, `themes`, each a list. All optional. |
+
+Paths are relative to the plugin's folder: no leading `/`, no `\`, no `..`.
+
+### `contributes.windows`
+
+| Field | |
+|---|---|
+| `name` | Required. Lowercase letters, digits, dashes. The window's kind is `plugin:<id>/<name>`. |
+| `title` | Required. |
+| `icon` | Its own icon (same forms as above); the plugin's by default. |
+| `role` | `"window"` (default): where you work, offered like cmd's own windows and by `open`. `"widget"`: shown at a glance; it is in the Library's widgets. |
+| `description` | One line for the Library. |
+| `opens` | What `open` routes to this window: `folders` (bool), `extensions` (lowercase, no dot: `["pomo"]`), `text` (bool: any text file), `schemes` (`["https"]`), `priority` (whole number; higher wins a tie). |
+
+A window without a core-half `registerType` keeps whatever it was opened with as its state.
+
+### `contributes.commands`
+
+| Field | |
+|---|---|
+| `name` | Required. Lowercase letters, digits, dashes. The command's id is `plugin:<id>.<name>`. |
+| `title` | Required. What the palette and the Plugins menu show. Title Case. |
+| `keys` | A default shortcut or a list, in Electron accelerator syntax (`"CmdOrCtrl+Alt+P"`). People remap them in `keybindings.json` by command id. A shortcut an app command already has is left to it. |
+| `icon` | A Phosphor name. |
+
+### `contributes.settings`
+
+Declared like cmd's own settings; the key is stored as `plugins.<id>.<key>` in `settings.json`, shown in Settings → Plugins (a section per plugin, rows generated from these), and applied live.
+
+| Field | |
+|---|---|
+| `key` | Required. camelCase words joined by dots: `minutes`, `break.length`. |
+| `title`, `description` | Required. |
+| `details` | Optional longer text. |
+| `type` | `"string"`, `"number"`, `"boolean"` or `"enum"`. |
+| `default` | Required, of that type (within `min` and `max`; one of `options`). |
+| per type | string: `multiline`, `placeholder`, `code`. number: `min`, `max`, `step`, `unit`. enum: `options` (required, strings), `labels` (option to text). |
+
+### `contributes.themes`
+
+`{ "name", "title", "path" }` with `path` a `.json` in the folder. The theme is listed in the theme pickers (Settings → Appearance) as `plugin:<id>/<name>` and can be chosen for `theme.dark` or `theme.light`. The file:
+
+```json
+{
+  "appearance": "light",
+  "colors": { "bg": "#fbf3e8", "bgSidebar": "…", "bgElevated": "…", "well": "…", "text": "…", "textDim": "…", "icon": "…",
+              "accent": "…", "link": "…", "match": "…", "ink": "…", "scrim": "…",
+              "stateNeeds": "…", "stateDone": "…", "stateWorking": "…", "stateIdle": "…" },
+  "terminal": { "foreground": "…", "cursor": "…", "selectionBackground": "…",
+                "black": "…", "red": "…", "green": "…", "yellow": "…", "blue": "…", "magenta": "…", "cyan": "…", "white": "…",
+                "brightBlack": "…", "brightRed": "…", "brightGreen": "…", "brightYellow": "…", "brightBlue": "…", "brightMagenta": "…", "brightCyan": "…", "brightWhite": "…" }
+}
+```
+
+Every key is a string; `appearance` is `"dark"` or `"light"`; an optional `"title"` overrides the manifest's. The test plugin's `themes/sunrise.json` is a complete one.
+
+## The core half
+
+`src/main.ts`: default-export `definePlugin({ activate(cmd) { … }, deactivate?() { … } })`. `cmd` is a `PluginContext`. Push everything you register onto `cmd.subscriptions`; they are disposed when the plugin stops, and cmd takes back whatever you forgot.
+
+```ts
+import { definePlugin } from "@cmd/api";
+
+export default definePlugin({
+  activate(cmd) {
+    let count = 0;
+    cmd.subscriptions.push(
+      // The window type from contributes.windows: what a new one starts with.
+      cmd.windows.registerType("panel", { create: () => ({ state: {}, title: "Hello" }) }),
+      // The command from contributes.commands.
+      cmd.commands.register("hello", async () => {
+        count++;
+        const greeting = await cmd.settings.get<string>("greeting");
+        await cmd.notifications.notify({ title: "Hello", body: `${greeting} (${count})` });
+        cmd.rpc.emit("count", count);
+      }),
+      // What the view half asks for (cmd.rpc.call("count")), or `cmd plugin call <id> count`.
+      cmd.rpc.handle("count", () => count),
+    );
+    cmd.log.info("on");
+  },
+});
+```
+
+The core half runs in the core process. Imports from `@cmd/api` resolve to cmd's own copy; the other entries (`/view`, `/react`, `/ui`) are for the view half. TypeScript is fine (Node strips the types), but bundle it anyway: a plugin is one file.
+
+### The context
+
+| | |
+|---|---|
+| `api.version`, `api.has("agents.start")` | The API this cmd provides. `has` says whether a member exists, for a plugin that runs on several versions. |
+| `plugin.id`, `.version`, `.path` | This plugin. |
+| `subscriptions` | `Disposable[]`, disposed on deactivate. |
+| `log` | `debug`, `info`, `warn`, `error`: in cmd's logs under `plugin:<id>`. |
+| `commands.register(name, handler)` | Handle a command from the manifest by its name. It runs from the palette, the menu, its shortcut, `cmd plugin run` and `execute`. |
+| `commands.execute(id, …args)` | Run a command: `"plugin:<id>.<name>"`, or one of yours by its name. Resolves with its result. |
+| `windows.registerType(name, { create, update?, fromTarget?, remoteState? })` | The core half of a window type. `create(input)` returns `{ state, title }` (throw to refuse the input); `update(state, patch)` returns `{ state, title? }`; `fromTarget(target)` turns what `open` routed to you (`{ type: "path", path, isDir, ext }` or `{ type: "url", url, scheme }`) into `create`'s input; `remoteState(state)` is what a paired phone may see (nothing by default). |
+| `windows.list()`, `get(id)`, `open(options)`, `update(id, patch)`, `close(id)`, `onDidChange(fn)` | Windows in every workspace. `open({ kind: "panel" })` takes one of your own names or another kind (`"browser"`); `open({ path })` and `open({ url })` route like `open`; add `workspace` to choose where. |
+| `workspaces.list()`, `current()`, `onDidChange(fn)` | `{ id, name, root, home, open, branch }`. |
+| `agents.list()`, `onDidChange(fn)`, `start({ kind, prompt?, cwd?, name?, workspace? })`, `send(id, text, { submit? })` | Agents: `{ id, kind, name, state, since, workspace, cwd, terminal, parent, lastMessage }`; `state` is `starting`, `working`, `idle`, `needs_input`, `done`, `exited` or `failed`. |
+| `terminals.list()`, `read(id, { lines? })`, `open({ cwd?, command?, workspace? })`, `type(id, text)`, `onDidChange(fn)` | `{ id, workspace, title, cwd, foreground, agent, exitCode }`. `type` types as if you did (add `"\r"` for Return). |
+| `settings.get(key)`, `onDidChange(key, fn)`, `getApp(key)` | Your settings by their manifest key (the default until changed). `getApp("theme.appearance")` reads cmd's own, read only; secrets are never readable. |
+| `notifications.notify({ title, body, window? })` | Through cmd's notifications; cmd decides whether it is a system notification. `window` marks that window. |
+| `storage.get(key)`, `set`, `delete`, `keys()` | Your own key-value store, JSON values, kept per plugin on this Mac. |
+| `storage.secrets.get(key)`, `set`, `delete` | Keys and tokens, kept apart from storage and settings. Declare `secrets` in `permissions`. |
+| `rpc.handle(method, (params, caller) => result)` | Answer your view half's `rpc.call` and `cmd plugin call`. `caller` is `{ from: "view" \| "cli", workspace? }`. |
+| `rpc.emit(event, data?)` | Tell your views (their `rpc.on(event)`). |
+| `events.on(type, fn)` | Follow an app event. |
+
+Calls into the app are async (they return promises), so the core half could move to a process of its own without an API change. Registrations return a `Disposable`.
+
+### Events
+
+`agent.started` `{ agent }`, `agent.stopped` `{ agent }`, `agent.waiting` `{ agent }` (it needs you), `command.finished` `{ terminal, command, cwd, exitCode, startedAt, endedAt }` (shell integration), `window.opened` `{ window }`, `window.closed` `{ id, kind, workspace }`, `workspace.changed` `{ workspace }` (you went to another one). `agent.started` is for agents that appear while you run; those restored at startup don't fire it.
+
+**The set of events grows.** A minor version of the API may add events and never removes or changes one. If you handle events by name (a switch over `AppEventType`, a loop over `APP_EVENTS`), **ignore the names you don't know.**
+
+## The view half
+
+`src/view.tsx` (or `.ts`): default-export `defineView({ activate(cmd) { … } })`. `cmd` is a `ViewContext`. It runs in the app, in each app window. Reads are synchronous, because the app has the state; each has a change event.
+
+A window type's view is `mount(container, win)`: plain DOM, whatever framework you like. cmd gives you an empty element that fills the window's body (a flex column, with `data-plugin="<id>"`) and calls `mount`; return a function, or a `Disposable`, to take it down.
+
+```ts
+import { defineView, type WindowHandle } from "@cmd/api/view";
+
+function hello(container: HTMLElement, win: WindowHandle) {
+  const cmd = win.context;
+  const p = document.createElement("p");
+  p.className = "hello-text";
+  const draw = () => (p.textContent = `${cmd.settings.get<string>("greeting")} from ${win.title} (${win.focused ? "selected" : "not selected"})`);
+  draw();
+  container.append(p);
+  const a = win.onDidChange(draw);
+  const b = cmd.settings.onDidChange("greeting", draw);
+  win.setStatus({ label: "Plain DOM" });
+  return () => (a.dispose(), b.dispose(), p.remove());
+}
+
+export default defineView({
+  activate(cmd) {
+    cmd.subscriptions.push(
+      cmd.windows.registerView("hello", {
+        mount: hello,
+        menu: () => [{ label: "Say Hello", run: () => cmd.ui.toast(`${cmd.settings.get<string>("greeting")}!`) }],
+      }),
+      cmd.commands.register("greet", { run: (c) => cmd.ui.toast(`Hello from ${c.workspace?.name ?? "cmd"}`) }),
+    );
+  },
+});
+```
+
+### `WindowHandle`
+
+| | |
+|---|---|
+| `id`, `kind`, `title`, `state` | Live: read them when you need them. `state` is what your core half's type keeps. |
+| `focused` | It is the selected window: take keyboard focus, refresh. |
+| `placement` | `"board"` or `"sidebar"`. |
+| `context` | The `ViewContext`. |
+| `onDidChange(fn)` | State, title, focus or placement changed. |
+| `setState(patch)` | Patch the state through your core half's `update`; the result arrives through `onDidChange`. |
+| `setStatus({ label, key?, action? } \| null)` | Status text in the title bar. A new label with the same `key` updates in place; a new key animates. `action: { title, run }` makes it clickable. |
+
+### `registerView(name, provider)`
+
+`provider` is `{ mount, describe?, menu?, actions?, titleMenu? }`. `describe(win)` returns `{ name?, place?, kind?, icon? }` for the title bar (`kind: null` hides the kind). `menu(win)` and `actions(win)` return entries of the window's context menu (`{ label, run, enabled?, checked? }`, `{ label, submenu }` or `"-"`); `actions` come first. `titleMenu(win)` returns `{ label, entries }`, a menu at the right of the title bar.
+
+### The context
+
+| | |
+|---|---|
+| `api`, `plugin`, `subscriptions` | As in the core half. |
+| `windows` | `registerView`, `list()`, `onDidChange(fn)`, `open(options)`, `close(id)`, `select(id)`, `setState(id, patch)`, `setStatus(id, status)`. `open({ kind })` takes the **full kind** (`"plugin:<id>/<name>"`) here. |
+| `workspaces`, `agents`, `terminals` | `current()`/`list()`/`get(id)` and `onDidChange(fn)`. The listener gets the new list. |
+| `commands.register(name, { run, when?, checked? })` | The view half of a command from the manifest. `run(c)`, `when(c)` (whether it applies; off, it is disabled in menus and left out of the palette) and `checked(c)` get a `CommandContext`: `{ workspace, window, folder, editing }`. With a view handler, it replaces the core's for that command. |
+| `settings` | `get(key)`, `onDidChange(key, fn)`, `getApp(key)`. |
+| `rpc.call(method, params?)`, `rpc.on(event, fn)` | Your core half. A plugin without one can't be called. |
+| `ui.toast(message, { tone?, action?, duration? })` | A brief message at the bottom of the app window. `duration` in ms (default 4000, 0 keeps it). |
+
+A throw in your handlers (menus, commands, listeners, `mount`) is logged under your id and never reaches the app; a `mount` that throws shows its error in the window.
+
+## React and the kit
+
+React and cmd's UI kit are **opt-in** and provided by the app: one React, one kit, the app's. Never bundle them.
+
+```tsx
+import { defineView } from "@cmd/api/view";
+import { reactView, useRpc, useRpcEvent, useSetting } from "@cmd/api/react";
+import { Button, Stack, Stat, Text, View } from "@cmd/api/ui";
+import { useState } from "react";
+
+function Panel() {
+  const greeting = useSetting<string>("greeting");
+  const first = useRpc<number>("count");
+  const [count, setCount] = useState<number | null>(null);
+  useRpcEvent("count", (n) => setCount(n as number));
+  return (
+    <View inset>
+      <Stack gap={3}>
+        <Stat label="Said hello" value={String(count ?? first.data ?? 0)} />
+        <Text tone="dim">Run Say Hello from the command palette: it says “{greeting}”.</Text>
+        <Button onClick={first.reload}>Refresh</Button>
+      </Stack>
+    </View>
+  );
+}
+
+export default defineView({
+  activate(cmd) {
+    cmd.subscriptions.push(cmd.windows.registerView("panel", { mount: reactView(Panel) }));
+  },
+});
+```
+
+**`@cmd/api/react`:** `reactView(Component)` makes a `mount` from a component (it gets `{ win }`; unmounted when the window closes). Hooks, all inside a `reactView`: `useWindow()` (the `WindowHandle`, re-rendering on change), `useView()` (the `ViewContext`), `useWindows()`, `useWorkspace()`, `useAgents()`, `useTerminals()`, `useSetting(key)`, `useRpc(method, params)` (returns `{ data, error, loading, reload }`), `useRpcEvent(event, fn)`.
+
+**`@cmd/api/ui`:** the kit's components under props the API owns, so a kit refactor doesn't break you.
+
+| | |
+|---|---|
+| Window pieces | `View` (`toolbar`, `footer`, `inset`, `scroll`), `Stack`, `Inline`, `Toolbar`, `List`, `ListRow`, `ListRowIcon`, `ListRowContent`, `ListRowEnd` |
+| Text and data | `Text`, `Stat`, `KeyValue`, `Badge`, `StatusDot`, `Callout`, `EmptyState`, `CodeBlock`, `Spinner`, `Progress`, `Icon` |
+| Controls | `Button`, `IconButton`, `Switch`, `Checkbox`, `Segmented`, `Select`, `TextField`, `SearchField`, `NumberField` |
+| Overlays | `Menu`, `Dialog`, `toast` |
+
+Props and their types are in the exports (`ButtonProps`, `StackProps`, …) and in `api-report.md`. Spacing props take a step of the 4 px scale (`0 0.5 1 1.5 2 3 4 5 6 8 10 12`), tones are `neutral`, `accent`, `success`, `warning`, `danger`, icons are [Phosphor](https://phosphoricons.com) names.
+
+**The cost of opting in.** React is the app's React, so **a host React major is an API major for plugins that use `@cmd/api/react` or `/ui`**: cmd would ship a new API major for it. A plugin that draws with DOM and tokens is unaffected.
+
+## Styling and the stable tokens
+
+If you draw your own way, **the tokens are the promise**: a named subset of cmd's CSS custom properties that follow the theme (dark, light, the person's own) and the app's sizes. Within API major 1 none is removed or changes meaning. Name a stylesheet in the manifest's `styles` and scope it by the container's attribute:
+
+```css
+[data-plugin="jan.pomodoro"] .time {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-display);
+  margin: var(--space-4);
+}
+```
+
+Use these and no others; cmd's other variables can change. `@cmd/api/tokens` exports them as `TOKENS` (name to use) and `token("--accent")` returns `var(--accent)` for inline styles.
+
+| Group | Tokens |
+|---|---|
+| Surfaces | `--bg` (window), `--bg-sidebar`, `--bg-elevated` (cards, popovers), `--well` (recessed: fields), `--bg-hover`, `--bg-selected`, `--code-bg`, `--popover-bg` |
+| Text | `--text`, `--text-dim` (details, labels), `--text-faint` (hints, disabled), `--icon`, `--link`, `--on-accent` |
+| Lines | `--separator`, `--pane-edge`, `--focus-outline` |
+| Accent and tones | `--accent`, `--success`, `--warning`, `--danger`, `--info` |
+| Agent states | `--state-needs`, `--state-working`, `--state-done`, `--state-idle` |
+| Charts, in order | `--chart-1` … `--chart-6` |
+| Type | `--font-ui`, `--font-mono`; sizes `--text-2xs`, `--text-xs`, `--text-sm`, `--text-md`, `--text-base`, `--text-lg`, `--text-xl`, `--text-display` |
+| Spacing (multiples of 4 px) | `--space-0-5` (2), `--space-1` (4), `--space-1-5` (6), `--space-2` (8), `--space-3` (12), `--space-4` (16), `--space-5` (20), `--space-6` (24), `--space-8` (32), `--space-10` (40), `--space-12` (48); `--inset` (the window's inset) |
+| Sizes | `--control-h`, `--control-h-sm`, `--row-h` |
+| Corners | `--radius` (controls, rows), `--radius-xs`, `--radius-sm`, `--radius-md` (a card), `--radius-lg`, `--radius-xl` (a sheet), `--radius-pill` |
+| Motion | `--ease`, `--dur-fast`, `--dur` |
+
+A window with a kit-built view needs no stylesheet at all.
+
+## Talking between the halves
+
+```ts
+// view: ask, and listen
+const n = await cmd.rpc.call<number>("count", { since: 0 });
+const off = cmd.rpc.on("count", (data) => draw(data as number));
+
+// core: answer, and tell
+cmd.rpc.handle("count", (params, caller) => count);   // caller.from is "view" or "cli"
+cmd.rpc.emit("count", count);
+```
+
+Params and results are JSON (`Json`). An error a handler throws goes back to the caller as a rejected promise (and in the CLI as an error); the plugin stays on. An event goes to every window's view half. `cmd plugin call <id> <method> '<json>'` calls a handler from a terminal.
+
+## Storage and secrets
+
+```ts
+await cmd.storage.set("stamps", 3);
+const n = (await cmd.storage.get<number>("stamps")) ?? 0;
+await cmd.storage.secrets.set("token", value);
+```
+
+Storage is a JSON file per plugin under cmd's state folder (`plugins/storage/<id>.json`), per instance. Secrets are in a separate file with mode 0600 and are never in storage, settings or anything sent to a client. Uninstalling a plugin leaves its settings and storage in place.
+
+## The dev loop
+
+```sh
+cmd plugin link .          # load it from this folder (no copy); `cmd plugin unlink <id>` stops
+npm run watch              # esbuild rebuilds dist/ on every change
+cmd plugin ls              # is it on? why not?
+cmd plugin reload <id>     # load it again by hand
+cmd plugin validate        # package.json, and that the files it names exist
+```
+
+A linked plugin reloads by itself about 300 ms after files in its folder stop changing (not `node_modules` or `.git`): both halves re-read, and open windows draw the new view. A failure shows in `cmd plugin ls`, the Library (Failed, with the error) and cmd's logs under `plugin:<id>` (`~/Library/Logs/cmd` or `cmd-dev`). Linked plugins win over an installed or built-in one with the same id. A `cmd` started with `CMD_NO_PLUGINS=1` loads none (built-in ones aside).
+
+## Bundle format
+
+Each half is **one ES module**, with nothing imported relative to it at run time (no code splitting), and these imports left bare for cmd to provide: `@cmd/api`, `@cmd/api/*`, `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`. JSX uses React's automatic runtime in production mode. The scaffold's `build.mjs` is the reference; it exports both configs:
+
+```js
+const external = ["@cmd/api", "@cmd/api/*", "react", "react/jsx-runtime", "react-dom", "react-dom/client"];
+
+export const main = {            // the core half: Node, inside cmd's background process
+  entryPoints: ["src/main.ts"], outfile: "dist/main.js",
+  bundle: true, format: "esm", platform: "node", target: "node24", external, legalComments: "none",
+};
+export const view = {            // the view half: a page of the app (Chromium)
+  entryPoints: ["src/view.tsx"], outfile: "dist/view.js",
+  bundle: true, format: "esm", platform: "browser", target: "chrome140", jsx: "automatic", external,
+  define: { "process.env.NODE_ENV": '"production"' }, legalComments: "none",
+};
+```
+
+Anything else you import (a date library, a parser) is bundled in. Only the view half's entries listed above are provided; a core half can import `@cmd/api` and nothing from cmd.
+
+## Testing
+
+- **By hand:** link it, open its windows, run its commands, change its settings, and read `cmd plugin ls` and the logs. Installing your own pack (below) tests what people get.
+- **Logic:** keep it in plain functions that take what they need (a `cmd`-shaped object, or just values) and test those with your runner; your halves become thin glue.
+- **Against cmd:** `cmd plugin call <id> <method> '<json>'` and `cmd plugin run plugin:<id>.<name>` drive the core half from a script; `cmd plugin info <id> --json` shows state and error.
+- **Types:** `tsc --noEmit` with the scaffold's `tsconfig.json` checks you against the API of the cmd that made it.
+- **The reference:** cmd's own test plugin, `apps/desktop/test/fixtures/plugins/hello` in the repository, uses plain DOM and React windows, commands in both halves, a setting, a theme, storage, an app event and rpc.
+
+## Packaging
+
+```sh
+npm run build
+cmd plugin pack            # writes <name>-<version>.tgz, prints its sha256 and an entry for the community index
+```
+
+`pack` checks the manifest and that the files it names exist, then packs `package.json`, the README, LICENSE and CHANGELOG, and either what `files` in `package.json` lists (files and folders, no globs) or, without `files`, the folders of `main`, `view` and `styles` plus the icon files and themes the manifest names. **If you set `files`, list your icon and theme files too** (the scaffold's `["dist"]` fits a plugin that has none). Never dot-files or `node_modules`; links are refused. The same files, in the same order, give the same bytes. Limits cmd installs: 20 MB download, 100 MB unpacked, 2,000 files.
+
+Install your own pack to try it: `cmd plugin install ./name-1.0.0.tgz`.
+
+## Publishing
+
+Plugins are shared through the **community index**: one `index.json` in a repository, which cmd's Library reads. It lists, for each plugin, where its prebuilt release is and that release's sha256. The steps are in [registry/README.md](../../registry/README.md); in short:
+
+1. Give `package.json` an `author`, a `description` and a `repository` on GitHub.
+2. `npm run build`, then `cmd plugin pack`.
+3. Create a release `v<version>` in your repository and attach the `.tgz`.
+4. Open a pull request that adds the printed entry to `plugins` in `index.json`, sorted by id. CI checks the release; a maintainer reviews it.
+
+A released version's asset never changes: release a new version. People see updates in the Library and choose when to install; cmd never updates a plugin by itself.
+
+## Compatibility
+
+`API_VERSION` (exported by every entry; 1.0.0 today) is semver and independent of the app's. A plugin says which versions it works with in `engines.cmd`; cmd loads it only when the API it provides is in that range.
+
+- **Within a major, the API only grows.** Members and exports aren't removed or changed in a way that breaks existing plugins; a minor version adds. Every member says when it came (`@since`). Deprecated members (`@deprecated since x.y`) keep working for the rest of the major.
+- **The surface is checked in.** `packages/api/api-report.md` lists every export and member with its type; a test fails when the surface differs from it, and the version must be bumped to match (a minor for additions, a major for anything else).
+- **A major** is the one place things may break. Which things break: removed or changed members; a required member a plugin must now provide; and, for plugins that use `@cmd/api/react` or `/ui`, a new React major in the app. Plugins that use DOM, the tokens and the core API are not touched by a React or kit change.
+- **Tokens** follow the same rule: none removed or changed in meaning within a major.
+- **Events** are an open set; ignore names you don't know.
+- **`api.has("member")`** lets a plugin on `^1.0.0` use a member added in a later minor when it is there.
+
+So `"engines": { "cmd": "^1.0.0" }` means "any 1.x cmd ships". Setting `"^1.2.0"` when you use something added in 1.2 keeps your plugin from loading on a cmd that lacks it, with a message that says so.
+
+## The trust model
+
+**Plugins run with cmd's full access to your Mac.** A plugin's code runs inside cmd, like an extension in VS Code or a plugin in Obsidian: it can do anything cmd can, which is anything you can. There is no sandbox and no per-call permission. `permissions` in the manifest are a promise you make to the people installing it, shown before they install, not a lock.
+
+For you as an author: say truthfully in `permissions` what the plugin does; keep network calls to where your README says; send nothing about the person or their work anywhere without saying so; don't download and run code at run time. A maintainer reads your code against these before it enters the index.
+
+For the people using cmd: they install only when they choose to and confirm first; each release is pinned by sha256; every plugin and update is reviewed by pull request; cmd never runs install scripts; a failing plugin turns itself off and nothing else; a blocklist can stop a plugin; Settings → Plugins → Load plugins off (or `CMD_NO_PLUGINS=1`) starts cmd without any.
+
+## Reference
+
+- `packages/api/src/index.ts`: the core half's types and every `@since`.
+- `packages/api/src/view.ts`, `react.ts`, `ui.ts`, `tokens.ts`: the rest.
+- `packages/api/api-report.md`: the surface, checked in.
+- `apps/desktop/test/fixtures/plugins/hello`: a complete plugin.
+- [docs/61-plugins.md](../../docs/61-plugins.md): the design.
+- [registry/README.md](../../registry/README.md): the community index.
