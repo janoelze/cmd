@@ -49,7 +49,7 @@ export function pluginFile(root: string, urlPath: string): string | null {
   } catch {
     return null;
   }
-  const parts = rel.replace(/^\/+/, "").split("/");
+  const parts = rel.replace(/^\//, "").split("/");
   if (!parts.length || parts.some((p) => !p || p.startsWith(".") || p.includes("\\") || p.includes("\0"))) return null;
   if (!TYPES[path.extname(parts.at(-1)!).toLowerCase()]) return null;
   return path.join(root, ...parts);

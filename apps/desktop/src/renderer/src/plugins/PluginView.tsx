@@ -49,7 +49,6 @@ function PluginWindow({ win, focused, plugin, provider, makeHandle }: WindowView
       } catch (err) {
         console.error(`cmd: plugin ${plugin.id}: unmount failed`, err);
       }
-      el.replaceChildren();
       c.close();
     };
   }, [provider, plugin.id]);

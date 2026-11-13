@@ -1,0 +1,26 @@
+{
+  "name": "cmd-plugin-hello",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A test plugin: a plain DOM window, a React window drawn with cmd's kit, a command, a setting and a theme.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "cmd": "^1.0.0" },
+  "scripts": { "build": "node build.mjs" },
+  "cmd": {
+    "id": "test.hello",
+    "title": "Hello",
+    "icon": "hand-waving",
+    "view": "dist/view.js",
+    "styles": "dist/view.css",
+    "contributes": {
+      "windows": [
+        { "name": "hello", "title": "Hello", "icon": "hand-waving", "description": "Says hello, in plain DOM." },
+        { "name": "panel", "title": "Hello Panel", "icon": "icon.svg", "role": "widget", "description": "Says hello with cmd's kit." }
+      ],
+      "commands": [{ "name": "greet", "title": "Say Hello", "keys": ["Cmd+Alt+Shift+H"] }],
+      "settings": [{ "key": "greeting", "title": "Greeting", "type": "string", "default": "Hello", "description": "What the Hello windows say." }],
+      "themes": [{ "name": "sunrise", "title": "Sunrise", "path": "themes/sunrise.json" }]
+    }
+  }
+}

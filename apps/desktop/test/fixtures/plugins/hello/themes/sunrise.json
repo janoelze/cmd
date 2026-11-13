@@ -1,0 +1,16 @@
+{
+  "appearance": "light",
+  "colors": {
+    "bg": "#fbf3e8", "bgSidebar": "#f6ead9", "bgElevated": "#fffaf2", "well": "#fffdf9",
+    "text": "#3b2a1a", "textDim": "#86705a", "icon": "#6d5640",
+    "accent": "#e07a2f", "link": "#c4621c", "match": "#f2c14e", "ink": "#3b2a1a", "scrim": "#1e140b",
+    "stateNeeds": "#d9603b", "stateDone": "#5f9e4f", "stateWorking": "#3f7cc4", "stateIdle": "#b9a58f"
+  },
+  "terminal": {
+    "foreground": "#3b2a1a", "cursor": "#e07a2f", "selectionBackground": "#f3dcc0",
+    "black": "#3b2a1a", "red": "#c2452d", "green": "#5f8f3e", "yellow": "#b7811c",
+    "blue": "#3f6fb0", "magenta": "#a1508f", "cyan": "#2f8a8a", "white": "#efe3d2",
+    "brightBlack": "#86705a", "brightRed": "#d9603b", "brightGreen": "#77a854", "brightYellow": "#d49a2a",
+    "brightBlue": "#5486c8", "brightMagenta": "#b86aa5", "brightCyan": "#45a0a0", "brightWhite": "#fffaf2"
+  }
+}

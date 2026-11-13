@@ -28,7 +28,8 @@ export function reactView(Component: ComponentType<WindowViewProps>): (container
   return (container, win) => {
     const root = createRoot(container);
     root.render(createElement(WindowContext.Provider, { value: win }, createElement(Component, { win })));
-    return () => root.unmount();
+    // The window's own React tree is unmounting it: a root inside it may not unmount during that commit.
+    return () => void setTimeout(() => root.unmount());
   };
 }
 

@@ -1,0 +1,7 @@
+/* Scoped by the container's data-plugin, with cmd's stable tokens (@cmd/api/tokens). */
+[data-plugin="test.hello"] .hello-text {
+  margin: var(--space-4);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+}

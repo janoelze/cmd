@@ -6,7 +6,10 @@
 // loading or activating is reported here (viewStatus) and in its windows, never in the app.
 //
 // The bundle a view half ships: one ES module (no code splitting, nothing it imports relative
-// to itself), with the modules in HOST_MODULES left as bare imports (docs/61-plugins.md).
+// to itself), with the modules in HOST_MODULES left as bare imports, JSX on React's automatic
+// runtime in production mode; the test plugin's build.mjs (apps/desktop/test/fixtures/plugins/
+// hello) is the esbuild config. Its URL changes when the core loads it again (a reload), so the
+// module is imported anew; "Reload" here adds a counter of its own.
 
 import { useSyncExternalStore } from "react";
 import type { Plugin } from "@cmd/api";
