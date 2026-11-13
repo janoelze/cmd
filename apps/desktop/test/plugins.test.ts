@@ -59,6 +59,28 @@ describe("cmd-plugin:// files", () => {
   });
 });
 
+describe("cmd-plugin:// folders", () => {
+  it("asks the core at most once a second, and once more for an id the list in hand lacks", async () => {
+    const { pluginFolders } = await import("../src/main/plugins.ts");
+    let t = 0;
+    let lists = 0;
+    let have: [string, string][] = [["a.one", "/p/one"]];
+    const folderOf = pluginFolders(async () => (lists++, new Map(have)), () => t);
+    expect(await folderOf("a.one")).toBe("/p/one");
+    expect(await folderOf("a.one")).toBe("/p/one");
+    expect(lists).toBe(1);
+    // Installed a moment ago: not in the list in hand, so asked about again.
+    have = [...have, ["a.two", "/p/two"]];
+    expect(await folderOf("a.two")).toBe("/p/two");
+    expect(lists).toBe(2);
+    expect(await folderOf("a.nope")).toBeUndefined();
+    expect(lists).toBe(3);
+    t += 2000;
+    expect(await folderOf("a.two")).toBe("/p/two");
+    expect(lists).toBe(4);
+  });
+});
+
 describe("keybindings.json", () => {
   it("keeps a plugin command's keys (it may not be installed yet) and takes them from app commands", async () => {
     const { resolveKeybindings, DEFAULT_KEYBINDINGS } = await import("../src/shared/commands.ts");
@@ -164,7 +186,8 @@ beforeAll(() => {
 });
 
 /** The loader with the fake app: cmd-plugin:// URLs import the fixture's files. */
-async function loader(app: ReturnType<typeof fakeApp>, fail?: string) {
+async function loader(app: ReturnType<typeof fakeApp>, failing?: string) {
+  let fail = failing;
   const l = await import("../src/renderer/src/plugins/loader.ts");
   const styles: string[] = [];
   const deps = {
@@ -177,7 +200,7 @@ async function loader(app: ReturnType<typeof fakeApp>, fail?: string) {
     },
     addStyle: (url: string) => (styles.push(url), () => void styles.splice(styles.indexOf(url), 1)),
   };
-  return { ...l, deps, styles };
+  return { ...l, deps, styles, fixed: () => (fail = undefined) };
 }
 
 describe("a plugin's view half", () => {
@@ -254,9 +277,12 @@ describe("a plugin's view half", () => {
     await l.syncViews([broken, info], l.deps);
     expect(l.viewStatus("other.broken")).toEqual({ state: "failed", error: "SyntaxError: Unexpected token" });
     expect(l.viewStatus("test.hello")).toEqual({ state: "active" });
-    // Not tried again until it changes.
+    // Tried again with the next list from the core: still failing, then loading.
     await l.syncViews([broken, info], l.deps);
     expect(l.viewStatus("other.broken")?.state).toBe("failed");
+    l.fixed();
+    await l.syncViews([broken, info], l.deps);
+    expect(l.viewStatus("other.broken")).toEqual({ state: "active" });
   });
 });
 

@@ -67,30 +67,45 @@ const headers = (type: string) => ({ "content-type": type, "access-control-allow
 const refuse = (status: number, text: string) => new Response(text, { status, headers: { "content-type": "text/plain", "access-control-allow-origin": "*" } });
 
 /**
+ * Plugins' folders by id, from `ask` (the core's plugins.list), asked at most once a second. An id
+ * the list in hand lacks is asked about once more before it counts as unknown: a plugin installed
+ * or linked a moment ago loads its view at once, and the answer isn't a 404 from an old list.
+ */
+export function pluginFolders(ask: () => Promise<Map<string, string> | null>, now = Date.now): (id: string) => Promise<string | undefined> {
+  let folders = new Map<string, string>();
+  let fetchedAt = -Infinity;
+  let asking: Promise<Map<string, string>> | null = null;
+  const fetch = () =>
+    (asking ??= ask()
+      .then((m) => {
+        if (m) (folders = m), (fetchedAt = now());
+        return folders;
+      })
+      .finally(() => (asking = null)));
+  return async (id) => {
+    const fresh = now() - fetchedAt < 1000;
+    const known = (fresh ? folders : await fetch()).get(id);
+    if (known || !fresh) return known;
+    return (await fetch()).get(id);
+  };
+}
+
+/**
  * Serve cmd-plugin:// (call in app.whenReady); the core is asked where each plugin's folder is, over a
- * connection of its own for that question only (at most once a second): built-in plugins' views load at
+ * connection of its own for that question only (pluginFolders): built-in plugins' views load at
  * every launch, and a connection kept open would outlive a core restart as one client too few.
  */
 export function servePlugins(socketPath: string): void {
-  let folders: Map<string, string> = new Map();
-  let fetchedAt = 0;
-  let asking: Promise<Map<string, string>> | null = null;
-  const ask = async (): Promise<Map<string, string>> => {
+  const folderOf = pluginFolders(async () => {
     const conn: Connection = await connect(socketPath);
     try {
-      if (!conn.client.has("plugins.list")) return folders;
+      if (!conn.client.has("plugins.list")) return null;
       const r = await conn.client.call("plugins.list", {});
-      folders = new Map(r.plugins.map((p: PluginInfo) => [p.id, p.path]));
-      fetchedAt = Date.now();
-      return folders;
+      return new Map(r.plugins.map((p: PluginInfo) => [p.id, p.path]));
     } finally {
       conn.close();
     }
-  };
-  const list = (): Promise<Map<string, string>> => {
-    if (Date.now() - fetchedAt < 1000) return Promise.resolve(folders);
-    return (asking ??= ask().finally(() => (asking = null)));
-  };
+  });
   protocol.handle("cmd-plugin", async (req) => {
     const url = new URL(req.url);
     if (url.hostname === "host") {
@@ -99,7 +114,7 @@ export function servePlugins(socketPath: string): void {
     }
     let root: string | undefined;
     try {
-      root = (await list()).get(url.hostname);
+      root = await folderOf(url.hostname);
     } catch (err) {
       log.warn(`plugins.list failed: ${(err as Error).message}`);
     }

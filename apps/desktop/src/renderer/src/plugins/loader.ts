@@ -109,7 +109,7 @@ async function start(p: PluginInfo, deps: LoaderDeps): Promise<void> {
     removeStyle?.();
     console.error(`cmd: plugin ${p.id}'s view didn't load`, err);
     setStatus(p.id, { state: "failed", error: err instanceof Error ? err.message : String(err) });
-    // Kept as tried, so it isn't tried again until it changes or is reloaded.
+    // Kept as tried; the next list from the core (plugins.changed) tries it again (main may not have known its folder yet).
     running.set(p.id, { key: keyOf(p), stop: async () => {} });
   }
 }
@@ -133,7 +133,7 @@ export function syncViews(plugins: PluginInfo[], deps: LoaderDeps): Promise<void
   for (const [id, p] of want) {
     jobs.push(
       enqueue(id, async () => {
-        if (running.get(id)?.key === keyOf(p)) return;
+        if (running.get(id)?.key === keyOf(p) && status.get(id)?.state !== "failed") return;
         await stop(id);
         await start(p, deps);
       }),
