@@ -2,7 +2,7 @@
 // transcript index (HistoryRow) and closed windows (ClosedRow), in the
 // Navigator's ListSections.
 
-import { Chip, Highlight, ICON, IconButton, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Text, Twisty, TwistySpace } from "@cmd/ui";
+import { Chip, Highlight, ICON, IconButton, iconOrImage, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Text, Twisty, TwistySpace } from "@cmd/ui";
 import { memo, type ReactNode } from "react";
 import type { ClosedWindow, PaneId, SearchHit, WindowId } from "@cmd/protocol";
 import { usePersisted, useStoreValue } from "../lib/store.ts";
@@ -69,7 +69,7 @@ export const SessionRow = memo(function SessionRow(props: {
         onContextMenu={() => props.onMenu(row)}
       >
         {kids.length > 0 ? <Twisty open={open} onToggle={() => setOpen(!open)} /> : (props.gutter || depth > 0) && <TwistySpace />}
-        <ListRowIcon icon={f.icon} light={f.light} tone={f.tone} />
+        <ListRowIcon icon={iconOrImage(f.icon, f.iconUrl, ICON.small)} light={f.light} tone={f.tone} />
         <ListRowContent
           title={
             <>
@@ -174,7 +174,7 @@ export function ClosedRow(p: { win: ClosedWindow; now: number; onOpen: (id: Wind
       tip={[title, w.cwd ? shortPath(w.cwd) : null, "Click to reopen"].filter(Boolean).join("\n")}
       onClick={() => p.onOpen(w.id)}
     >
-      <ListRowIcon icon={w.kind === "terminal" ? "terminal-window" : (typeFor(w.kind)?.icon ?? "app-window")} tone="dim" />
+      <ListRowIcon icon={w.kind === "terminal" ? "terminal-window" : iconOrImage(typeFor(w.kind)?.icon ?? "app-window", typeFor(w.kind)?.iconUrl, ICON.small)} tone="dim" />
       <ListRowContent title={title} place={w.cwd ? project(w.cwd) : undefined} />
       <ListRowEnd>
         <Text size="xs" tone="dim">

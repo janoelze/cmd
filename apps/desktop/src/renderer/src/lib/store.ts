@@ -194,9 +194,9 @@ function loadClosed(): void {
   if (cmd.has("window.closed")) void cmd.call("window.closed", {}).then((closed) => set({ closed }), () => {});
 }
 
-export function setLibrary(library: WidgetEntry[]): void {
-  set({ library });
-}
+export const setLibrary = (library: WidgetEntry[]): void => set({ library });
+/** Window types came or went (a plugin's): every window is drawn again, its title and icon from the new types. */
+export const windowTypesChanged = (): void => set({ windows: new Map(state.windows) });
 
 export function setUi(key: string, value: unknown): void {
   if (JSON.stringify(state.ui[key]) === JSON.stringify(value)) return;

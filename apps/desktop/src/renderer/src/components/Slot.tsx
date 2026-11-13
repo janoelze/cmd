@@ -10,7 +10,7 @@
 // Mark is an agent's status light or a window's icon (tinted by its tone), cross-fading between them.
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type DotState, Icon, ICON, type IconName, MOTION, StatusDot } from "@cmd/ui";
+import { type DotState, Icon, ICON, type IconName, ImageIcon, MOTION, StatusDot } from "@cmd/ui";
 import { countRender } from "../lib/perf.ts";
 
 const DWELL = 600;
@@ -183,10 +183,10 @@ export function Slot({
 }
 
 /** The window's mark: a status light (an agent's, a window's news or status), else the type icon. */
-export function Mark({ light, tone, icon }: { light?: DotState; tone?: DotState; icon: IconName }) {
+export function Mark({ light, tone, icon, iconUrl }: { light?: DotState; tone?: DotState; icon: IconName; iconUrl?: string }) {
   return (
     <span className={`mark ${light ? "has-light" : ""}`} data-tone={tone}>
-      <Icon name={icon} size={ICON.small} className="mark-icon" />
+      {iconUrl ? <ImageIcon src={iconUrl} size={ICON.small} className="mark-icon" /> : <Icon name={icon} size={ICON.small} className="mark-icon" />}
       <span className="mark-light">
         <StatusDot state={light ?? "off"} />
       </span>

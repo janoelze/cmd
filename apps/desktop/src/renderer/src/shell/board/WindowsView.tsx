@@ -22,13 +22,14 @@
 // Windows are never remounted or reordered in the DOM, so terminals keep
 // running and pointer capture is never lost.
 
-import { EmptyState, ErrorBoundary, GLIDE_MS, PageDots, scrollbarsMoved, tween, Window, WindowBody, WindowFrame } from "@cmd/ui";
+import { ErrorBoundary, GLIDE_MS, PageDots, scrollbarsMoved, tween, Window, WindowBody, WindowFrame } from "@cmd/ui";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { PaneId } from "@cmd/protocol";
 import { canvasLayout, dropOrder, focusLayout, gridLayout, stripLayout, type Layout, type Rect, type Spacing, type ViewMode } from "./layouts.ts";
 import { arrangeTiles, labelOf, needsYou, windowIdOf, type SidebarRow } from "../../lib/model.ts";
-import { viewFor } from "../../windows/registry.ts";
+import { useViewFor } from "../../windows/registry.ts";
+import { MissingView } from "../../plugins/PluginView.tsx";
 import { brokenView, useBrokenView } from "../../windows/break.ts";
 import type { Openers } from "../../lib/placement.ts";
 import { useStoreValue, useWorkspaceView } from "../../lib/store.ts";
@@ -1077,15 +1078,14 @@ export function WindowsView(p: Props) {
 }
 
 /**
- * A window's content from its registered view (see windows/registry.ts). Memoized,
- * so moving the canvas camera (a re-render per frame) doesn't re-render file lists,
- * editors and pages; only a changed window or focus does. Each view has its own
- * ErrorBoundary, so one that breaks can't blank the app window.
+ * A window's content from its registered view (windows/registry.ts; none: MissingView says why). Memoized, so moving
+ * the canvas camera (a re-render per frame) doesn't re-render file lists, editors and pages; only a changed window or
+ * focus does. Each view has its own ErrorBoundary, so one that breaks can't blank the app window.
  */
 export const WindowContent = memo(function WindowContent({ win, focused }: { win: import("@cmd/protocol").AppWindow; focused: boolean }) {
-  const view = viewFor(win.kind);
+  const view = useViewFor(win.kind);
   const broken = useBrokenView(win.id);
-  if (!view) return <EmptyState compact icon="warning">No view registered for “{win.kind}” windows.</EmptyState>;
+  if (!view) return <MissingView kind={win.kind} />;
   // A view that throws shows a fallback in its own tile; the rest of the window stays live.
   // Reload mounts the view again (a lazy view's chunk is fetched again too).
   return (

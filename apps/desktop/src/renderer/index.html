@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <title>cmd</title>
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'self'; connect-src 'self' cmd-file:; img-src 'self' data: cmd-file: https:; media-src 'self' cmd-file:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; frame-src cmd-widget: cmd-visualizer: cmd-jam:" />
+      content="default-src 'self'; connect-src 'self' cmd-file: cmd-plugin:; img-src 'self' data: cmd-file: cmd-plugin: https:; media-src 'self' cmd-file: cmd-plugin:; style-src 'self' 'unsafe-inline' cmd-plugin:; font-src 'self' data: cmd-plugin:; script-src 'self' 'wasm-unsafe-eval' cmd-plugin: 'sha256-ZIRCbeQ7WgIq6nTozZLQGAGDD2uh0EwkwOACOR2+Los='; frame-src cmd-widget: cmd-visualizer: cmd-jam:" />
+    <!-- Plugins' bare imports resolve to the app's own modules (src/plugins/modules.ts; its CSP hash above, test/plugins.test.ts). -->
+    <script type="importmap">{"imports":{"@cmd/api/view":"cmd-plugin://host/api-view.js","@cmd/api/react":"cmd-plugin://host/api-react.js","@cmd/api/ui":"cmd-plugin://host/api-ui.js","@cmd/api/tokens":"cmd-plugin://host/api-tokens.js","react":"cmd-plugin://host/react.js","react/jsx-runtime":"cmd-plugin://host/react-jsx-runtime.js","react-dom":"cmd-plugin://host/react-dom.js","react-dom/client":"cmd-plugin://host/react-dom-client.js"}}</script>
   </head>
   <body>
     <div id="root"></div>

@@ -73,6 +73,30 @@ export function Icon({ name, size = 14, weight = "regular", className }: IconPro
   );
 }
 
+export interface ImageIconProps {
+  /** The image: a plugin's own .svg or .png, or a data: URL. */
+  src: string;
+  /** Size in points, as Icon's: it takes the same box, so it lines up with the glyphs beside it. */
+  size?: number;
+  className?: string;
+}
+
+/**
+ * An image where an icon goes (a plugin's window type with its own icon): in the box an Icon of
+ * the same size takes, its picture inset to where a glyph's ink sits. Pass it as an IconLike
+ * where a name would go (ListRowIcon, a menu item).
+ */
+export function ImageIcon({ src, size = 14, className }: ImageIconProps) {
+  return (
+    <span className={className ? `ui-icon ${className}` : "ui-icon"} style={{ fontSize: glyphPx(size) }} aria-hidden>
+      <img src={src} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", padding: "0.1em", boxSizing: "border-box", objectFit: "contain" }} />
+    </span>
+  );
+}
+
+/** An icon by name or an image's URL (`url` wins), as an IconLike. */
+export const iconOrImage = (name: IconName, url: string | undefined, size?: number): IconLike => (url ? <ImageIcon src={url} size={size} /> : name);
+
 /** An icon given by name, or a custom mark as is. */
 export function iconNode(icon: IconLike | undefined, size: number = ICON.row, weight?: IconWeight): ReactNode {
   return typeof icon === "string" ? <Icon name={icon} size={size} weight={weight} /> : icon;

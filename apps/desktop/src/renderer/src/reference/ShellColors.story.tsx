@@ -271,7 +271,7 @@ export const Board = () => {
 /** Every built-in theme, dark ones first. */
 export const Themes = () => {
   const [r, set] = useRecipe();
-  const themes = allThemes().sort((a, b) => (a.appearance === b.appearance ? 0 : a.appearance === "dark" ? -1 : 1));
+  const themes = [...allThemes()].sort((a, b) => (a.appearance === b.appearance ? 0 : a.appearance === "dark" ? -1 : 1));
   return (
     <div style={{ display: "flex", gap: 16, alignItems: "flex-start", width: "100%" }}>
       <Panel r={r} set={set} />

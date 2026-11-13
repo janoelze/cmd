@@ -21,6 +21,7 @@
     "dist": "electron-builder --config electron-builder.dev.yml"
   },
   "dependencies": {
+    "@cmd/api": "workspace:*",
     "@cmd/protocol": "workspace:*",
     "@cmd/ui": "workspace:*",
     "@codemirror/autocomplete": "^6.20.3",

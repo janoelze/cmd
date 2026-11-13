@@ -53,6 +53,15 @@ describe("registries", () => {
     expect(orphans, `Renderer views for window types the core doesn't register:\n${orphans.join("\n")}`).toEqual([]);
   });
 
+  it("plugins' window types pair up through the plugin, not here", () => {
+    // A plugin's kind (plugin:<id>/<name>) is declared by its manifest (contributes.windows), registered by the
+    // core's plugin host and drawn by its view half's registerView, which the renderer maps onto the window
+    // registry in one place; no literal plugin kind sits in either registry.
+    expect([...coreKinds, ...views].filter((k) => k.startsWith("plugin:"))).toEqual([]);
+    expect(read("apps/desktop/src/renderer/src/plugins/api.ts")).toContain("const kind = pluginKind(id, name);");
+    expect(read("apps/desktop/src/renderer/src/plugins/app.ts")).toContain("registerView: registerWindowView,");
+  });
+
   it("every tool is reachable from MCP and the CLI, and defined only in the core's registry", () => {
     // Both surfaces list and call through the registry's methods, never a list of their own.
     const cli = read("packages/cli/src/tools.ts");

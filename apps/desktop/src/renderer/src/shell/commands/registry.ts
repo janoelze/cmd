@@ -24,6 +24,7 @@ import { recentLabels, useRecentWorkspaces } from "../workspaces.tsx";
 import { sideOf, type Side } from "../board/docks.ts";
 import { stateStr } from "../../windows/registry.ts";
 import { quickMenu, useQuickCommands } from "../quick/quick.ts";
+import { pluginMenu, usePluginCommands } from "../../plugins/commands.ts";
 
 /** What a command can see: the shown workspace, the window it is for (the selection, or a row's), and the app around it. */
 export interface CommandContext {
@@ -152,8 +153,9 @@ export function menuState(c: CommandContext, recent: Workspace[] = []): MenuStat
     if (command?.checked) checked[spec.id as CommandId] = command.checked(c);
   }
   const quick = quickMenu(c);
-  const lists = { workspaces: c.workspaces.slice(0, 9).map((sp) => sp.name), recent: recentLabels(recent, 10).map((r) => ({ path: r.workspace.root, label: r.label })), quick: quick.quick };
-  return { checked, enabled: { ...enabled, ...quick.enabled }, lists };
+  const plugins = pluginMenu(c);
+  const lists = { workspaces: c.workspaces.slice(0, 9).map((sp) => sp.name), recent: recentLabels(recent, 10).map((r) => ({ path: r.workspace.root, label: r.label })), quick: quick.quick, plugins: plugins.plugins };
+  return { checked: { ...checked, ...plugins.checked }, enabled: { ...enabled, ...quick.enabled, ...plugins.enabled }, lists };
 }
 
 let lastMenu = "";
@@ -176,11 +178,12 @@ export function useMenuState(): void {
   const focus = useSyncExternalStore(onFocus, () => focusVersion);
   const recent = useRecentWorkspaces();
   const quick = useQuickCommands();
+  const plugins = usePluginCommands();
   useEffect(() => {
     const m = menuState(commandContext({}, state), recent);
     const json = JSON.stringify(m);
     if (json !== lastMenu) (lastMenu = json), cmd.setMenuState(m);
-  }, [state, actions, ai, textSelected, focus, recent, quick]);
+  }, [state, actions, ai, textSelected, focus, recent, quick, plugins]);
 }
 
 /** useMenuState in a component of its own: what it follows changes often (focus, a window's actions), and the shell needn't render for it. */

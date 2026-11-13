@@ -4,7 +4,7 @@
 // and the Settings window call it.
 
 import type { Settings } from "@cmd/protocol";
-import { applyTheme, resolveTheme } from "@cmd/ui/themes";
+import { applyTheme, onThemesChange, resolveTheme } from "@cmd/ui/themes";
 import type { Theme } from "@cmd/ui/themes/types";
 import { cmd } from "./bridge.ts";
 
@@ -39,3 +39,5 @@ function sync(): void {
 
 // Auto: the system switched between light and dark.
 systemDark.addEventListener("change", sync);
+// A plugin's theme came (a setting may name it) or went (back to the built-in).
+onThemesChange(sync);

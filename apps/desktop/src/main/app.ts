@@ -37,6 +37,7 @@ import { notifyPermission, openNotifySettings, requestNotifyPermission } from ".
 import { claimOnboarding, recordOnboarding } from "./onboarding.ts";
 import { FRAME_SCHEMES, frameHandler, fromFrame, isFramePage } from "./frames.ts";
 import { ensureKeybindingsFile, loadKeybindings, resetKeybindings, watchKeybindings, writeKeybinding, type KeybindingsSnapshot } from "./keybindings.ts";
+import { PLUGIN_SCHEME, servePlugins } from "./plugins.ts";
 
 // Loaded after launch: the updater isn't needed to show the first window.
 const updater = () => import("./updater.ts");
@@ -103,20 +104,19 @@ if (process.env.CMD_FORCE_SCALE) app.commandLine.appendSwitch("force-device-scal
 // cmd-file://local/?path=<abs path> — read-only access to local images/media for the app's own
 // pages (Markdown windows show relative images) and PDFs (the PDF window fetches them). Registered on the default
 // session only; browser windows use their own session and can't reach it.
-// cmd-widget://frame/ — the page every Magic widget runs in (docs/12-magic-widgets.md):
-// the kit and the `cmd` runtime, under a CSP header that allows only inline code
-// and no network. The renderer posts the widget, theme and data into it. Frames
-// are sandboxed (no allow-same-origin), so each is an opaque origin.
-// cmd-widget://frame/<token> — the same page whose CSP also lets media (audio,
-// video, images) load from origins the person allowed for that window. Tokens
-// come from the renderer's "widget-frame" call and can't be guessed, so a widget
-// can't navigate itself to a page with a looser CSP.
+// cmd-widget://frame/ — the page every Magic widget runs in (docs/12-magic-widgets.md): the kit and
+// the `cmd` runtime, under a CSP header that allows only inline code and no network. The renderer posts
+// the widget, theme and data into it. Frames are sandboxed (no allow-same-origin): opaque origins.
+// cmd-widget://frame/<token> — the same page whose CSP also lets media (audio, video, images)
+// load from origins the person allowed for that window. Tokens come from the renderer's
+// "widget-frame" call and can't be guessed, so a widget can't navigate to a looser CSP.
 // cmd-visualizer://frame/, cmd-jam://frame/ — the pages Visualizer and Jam windows run in (./frames.ts).
+// cmd-plugin://<id>/ — plugins' files, and the modules plugins import from the app (./plugins.ts).
 protocol.registerSchemesAsPrivileged([
   // corsEnabled: the app's page (file://) fetches PDFs from it.
   { scheme: "cmd-file", privileges: { secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
   { scheme: "cmd-widget", privileges: { standard: true, secure: true } },
-  ...FRAME_SCHEMES.map((scheme) => ({ scheme, privileges: { standard: true, secure: true } })),
+  ...FRAME_SCHEMES.map((scheme) => ({ scheme, privileges: { standard: true, secure: true } })), PLUGIN_SCHEME,
 ]);
 const CMD_FILE_TYPES = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico|mp4|webm|mov|mp3|m4a|wav|pdf)$/i;
 
@@ -847,7 +847,7 @@ app.whenReady().then(async () => {
   ensureCore()
     .finally(coreChecked)
     .then(coreUp, (err: Error) => (bootDone(), log.error("the core did not start", err), void coreFailed(coreUp)));
-  followCrashReports(socketPath), followPresence(socketPath);
+  followCrashReports(socketPath), followPresence(socketPath), servePlugins(socketPath);
   // Its bundle (about 570 KB) is parsed on this thread; its first check is 30 s away anyway.
   setTimeout(() => void startUpdater(), 5000);
   const send = commandSender(() => (workbenchOnly ? null : workspaces.reopen()), { openSettings, checkForUpdates, isUtility, appWindows });

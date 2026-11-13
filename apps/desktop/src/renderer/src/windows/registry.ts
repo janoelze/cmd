@@ -1,8 +1,9 @@
 // Renderer half of a window type: how a kind of window looks and behaves in the
 // UI. The core half (what it opens, its state) lives in packages/core/src/windows.
-// Built-ins register in ./builtin.tsx; plugin window types will register the same way.
+// Built-ins register in ./builtin.tsx; plugins' view halves register and unregister theirs
+// at run time (plugins/api.ts), so views and types tell whoever draws them when they change.
 
-import { createContext, createElement, lazy, Suspense, type ComponentType } from "react";
+import { createContext, createElement, lazy, Suspense, useSyncExternalStore, type ComponentType } from "react";
 import type { AppWindow, WindowTypeInfo } from "@cmd/protocol";
 import type { MenuEntry } from "../lib/context.ts";
 import { iconOr, type IconName } from "@cmd/ui";
@@ -66,11 +67,39 @@ export function lazyView(load: () => Promise<ComponentType<WindowViewProps>>): C
   return (props) => createElement(Suspense, { fallback }, createElement(View, props));
 }
 
-export function registerWindowView(view: WindowView): void {
+let version = 0;
+const listeners = new Set<() => void>();
+const changed = () => {
+  version++;
+  for (const fn of listeners) fn();
+};
+/** Views or types came or went (a plugin's); returns the unsubscribe. */
+export function onWindowRegistry(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
+/** Register a kind's view; returns how to take it back (only this registration: a newer one stays). */
+export function registerWindowView(view: WindowView): () => void {
   views.set(view.kind, view);
+  changed();
+  return () => unregisterWindowView(view.kind, view);
+}
+
+/** Take a kind's view back (its plugin stopped); with `view`, only if that is still the one registered. */
+export function unregisterWindowView(kind: string, view?: WindowView): void {
+  if (!views.has(kind) || (view && views.get(kind) !== view)) return;
+  views.delete(kind);
+  changed();
 }
 
 export function viewFor(kind: string): WindowView | undefined {
+  return views.get(kind);
+}
+
+/** A kind's view, re-rendering when it is registered or taken back (a window's content). */
+export function useViewFor(kind: string): WindowView | undefined {
+  useSyncExternalStore(onWindowRegistry, () => version);
   return views.get(kind);
 }
 
@@ -81,6 +110,7 @@ export type TypeInfo = Omit<WindowTypeInfo, "icon"> & { icon: IconName };
 let typeInfo = new Map<string, TypeInfo>();
 export function setWindowTypes(types: WindowTypeInfo[]): void {
   typeInfo = new Map(types.map((t) => [t.kind, { ...t, icon: iconOr(t.icon, "app-window") }]));
+  changed();
 }
 export function typeFor(kind: string): TypeInfo | undefined {
   return typeInfo.get(kind);

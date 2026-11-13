@@ -57,6 +57,29 @@ describe("the menu bar", () => {
     expect(none.submenu).toEqual([{ label: "No Recent Workspaces", enabled: false }]);
   });
 
+  it("lists plugins' commands in a Plugins menu, only when there are some, keybindings.json's keys first", () => {
+    const none = menuTemplate(() => {}, DEFAULT_KEYBINDINGS, { mac: true, appName: "cmd" });
+    expect(none.find((m) => m.label === "Plugins")).toBeUndefined();
+    const sent: string[] = [];
+    const plugins = [
+      { id: "plugin:jan.pomodoro.start" as const, label: "Start Pomodoro", plugin: "jan.pomodoro", keys: ["Alt+Cmd+P"] },
+      // Its default is an app command's (⌘T): it doesn't get it.
+      { id: "plugin:jan.pomodoro.stop" as const, label: "Stop Pomodoro", plugin: "jan.pomodoro", keys: ["Cmd+T"], checkable: true },
+      { id: "plugin:test.hello.greet" as const, label: "Say Hello", plugin: "test.hello", keys: ["Alt+Cmd+P"] },
+    ];
+    const bindings = { ...DEFAULT_KEYBINDINGS, "plugin:test.hello.greet": ["Ctrl+Cmd+H"] };
+    const menu = menuTemplate((id) => sent.push(id), bindings, { mac: true, appName: "cmd", lists: { workspaces: [], recent: [], plugins } }).find((m) => m.label === "Plugins")!;
+    const items = menu.submenu as MenuItemConstructorOptions[];
+    expect(items.map((i) => i.type === "separator" ? "-" : [i.label, i.accelerator, i.type])).toEqual([
+      ["Start Pomodoro", "Alt+Cmd+P", undefined],
+      ["Stop Pomodoro", undefined, "checkbox"],
+      "-",
+      ["Say Hello", "Ctrl+Cmd+H", undefined],
+    ]);
+    items[0]!.click!(undefined as never, undefined, undefined as never);
+    expect(sent).toEqual(["plugin:jan.pomodoro.start"]);
+  });
+
   it("shows a context-menu entry's shortcut when it is a command, without taking the key", () => {
     const [cmdItem, plain] = contextTemplate([{ id: "0", label: "Copy Session ID", accelerator: "Alt+Cmd+C" }, { id: "1", label: "Paste" }], () => {});
     expect(cmdItem).toMatchObject({ accelerator: "Alt+Cmd+C", registerAccelerator: false });

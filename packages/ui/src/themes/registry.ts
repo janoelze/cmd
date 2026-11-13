@@ -9,9 +9,37 @@ import type { SyntaxColors, TerminalColors, Theme } from "./types.ts";
 import { LIGHT_VARS } from "../tokens.gen.ts";
 
 const themes = new Map<string, Theme>();
+/** The list as allThemes returns it, made again when a theme comes or goes (a plugin's), and who follows that. */
+let list: Theme[] = [];
+const listListeners = new Set<() => void>();
+const listChanged = () => {
+  list = [...themes.values()];
+  listListeners.forEach((fn) => fn());
+};
 
-export function registerTheme(theme: Theme): void {
+/** Add a theme (built-in, or a plugin's at run time); returns how to take it back. */
+export function registerTheme(theme: Theme): () => void {
   themes.set(theme.id, theme);
+  listChanged();
+  return () => {
+    if (themes.get(theme.id) === theme) unregisterTheme(theme.id);
+  };
+}
+
+/** Take a theme away (its plugin was turned off); one in use stays applied until the next applyTheme. */
+export function unregisterTheme(id: string): void {
+  if (themes.delete(id)) listChanged();
+}
+
+/** Themes came or went: the theme popups list them again, and the app picks its theme again (a setting may name the new one). */
+export function onThemesChange(fn: () => void): () => void {
+  listListeners.add(fn);
+  return () => listListeners.delete(fn);
+}
+
+/** Every registered theme, kept current. */
+export function useThemes(): Theme[] {
+  return useSyncExternalStore(onThemesChange, allThemes);
 }
 
 export function themeFor(id: string): Theme | undefined {
@@ -19,7 +47,7 @@ export function themeFor(id: string): Theme | undefined {
 }
 
 export function allThemes(): Theme[] {
-  return [...themes.values()];
+  return list;
 }
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
