@@ -10,10 +10,11 @@
 // Dialog test measure that). E2E_MOTION=1 keeps real motion.
 // --packaged (pnpm e2e:packaged) drives the packaged app in apps/desktop/dist, copied out
 // of the checkout as users run it (e2e/packaged-app.mjs), instead of the build in out/.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import http from "node:http";
 import { _electron as electron } from "playwright";
 import { connect } from "../packages/protocol/src/node.ts";
@@ -103,6 +104,8 @@ fs.writeFileSync(
   ].map((o) => JSON.stringify(o)).join("\n") + "\n",
 );
 fs.writeFileSync(path.join(home, "settings.json"), JSON.stringify({ "agents.claude.command": "echo claude" }));
+// Installed plugins go here, not to ~/.cmd/plugins (the plugin scenarios install and uninstall).
+const pluginsHome = path.join(home, "plugins-home");
 
 // Screenshots of the app at each step, for a person or an agent to look at: E2E_SHOTS=1
 // (they take about a fifth of a run). A failure always saves one.
@@ -115,7 +118,7 @@ const launch = async () => {
     executablePath: packagedExe ?? require("electron"),
     // Fake camera and microphone (not a fake permission prompt): a page's getUserMedia reaches cmd's sheet without real devices.
     args: ["--use-fake-device-for-media-stream", ...(packagedExe ? [] : [path.join(root, "apps/desktop")])],
-    env: { ...process.env, CMD_HOME: home, CMD_USAGE_URL: "off", CMD_DEV_KEYS: "off", CMD_NO_SANDBOX: "1", CMD_BACKGROUND: process.env.E2E_VISIBLE ? "" : "1", CMD_MAGIC_UNSANDBOXED: "1", CMD_TRANSCRIPTS_HOME: transcripts, ...screenEnv() },
+    env: { ...process.env, CMD_HOME: home, CMD_USAGE_URL: "off", CMD_DEV_KEYS: "off", CMD_NO_SANDBOX: "1", CMD_BACKGROUND: process.env.E2E_VISIBLE ? "" : "1", CMD_MAGIC_UNSANDBOXED: "1", CMD_TRANSCRIPTS_HOME: transcripts, CMD_PLUGINS_HOME: pluginsHome, ...screenEnv() },
   });
   // Reduce Motion in every page: the app window, Settings, browser pages (webviews are pages
   // here too). Chromium's --force-prefers-reduced-motion doesn't reach Electron's pages.
@@ -252,6 +255,8 @@ const SCENARIOS = {
   restart: ["marker"],
   "core-status": [],
   workspaces: [],
+  plugins: [],
+  "plugin-store": [],
   "app-window": [],
 };
 const failures = [];
@@ -2645,6 +2650,178 @@ await scenario("workspaces", async () => {
   check((await until(chip, (c) => c === "proj")) === "proj", "choosing a recent workspace reopens and shows it");
   await win.evaluate((id) => window.cmd.call("workspace.close", { id }), sp.id);
   await until(chip, (c) => c === "Home");
+});
+
+// `cmd …` from this checkout, talking to this run's core (not the pane's this runs in).
+const cli = (...args) =>
+  new Promise((resolve, reject) => {
+    const env = { ...process.env, CMD_HOME: home };
+    delete env.CMD_SOCKET;
+    execFile(process.execPath, ["--no-warnings", path.join(root, "packages/cli/src/main.ts"), ...args], { env }, (err, stdout, stderr) => (err ? reject(new Error(`cmd ${args.join(" ")}: ${stderr || err.message}`)) : resolve(stdout)));
+  });
+const HELLO = path.join(root, "apps/desktop/test/fixtures/plugins/hello");
+const pluginInfo = (id) => win.evaluate((id) => window.cmd.call("plugins.list", {}).then((l) => l.plugins.find((p) => p.id === id) ?? null), id);
+const windowsOf = (kind) => win.evaluate((kind) => window.cmd.call("window.list", {}).then((l) => l.filter((w) => w.kind === kind)), kind);
+
+// Plugins (docs/06, SPEC): the test plugin, linked as a plugin author does, in every place the
+// app shows it: the Library's widgets, its two windows (plain DOM and React with the kit) and
+// their state, its commands in the Plugins menu (one run by the view half, one by the core half,
+// which counts in its storage and tells the view), its setting in Settings → Plugins reaching the
+// views live, its theme in Settings → Appearance, and turning it off and on again.
+await scenario("plugins", async () => {
+  const linked = await cli("plugin", "link", HELLO);
+  const info = await until(() => pluginInfo("test.hello"), (p) => p?.state === "active");
+  check(info?.source === "linked" && info.state === "active" && linked.includes("Hello"), `cmd plugin link loads the test plugin (${info?.state}, ${linked.trim()})`);
+
+  // The Library: the panel is a widget, labelled with its plugin.
+  await menu("widget.library");
+  await win.waitForSelector(".widget-library .wl-card", { timeout: 10_000 });
+  const cards = await until(() => win.locator(".widget-library .wl-name").allTextContents(), (c) => c.includes("Hello Panel"));
+  check(cards.includes("Hello Panel"), `the plugin's widget is in the Library (${cards.join(", ")})`);
+  await win.locator(".widget-library .wl-card", { hasText: "Hello Panel" }).click();
+  await gone(".widget-library");
+  const [panel] = await until(() => windowsOf("plugin:test.hello/panel"), (l) => l.length === 1);
+  const hello = await win.evaluate(() => window.cmd.call("window.open", { kind: "plugin:test.hello/hello", input: {} }));
+  check(!!panel && hello?.kind === "plugin:test.hello/hello", "the plugin's window types open (the widget from the Library, the window over RPC)");
+
+  const helloTile = win.locator(`.tile[data-pane="${hello.id}"] [data-plugin="test.hello"]`);
+  const panelTile = win.locator(`.tile[data-pane="${panel.id}"] [data-plugin="test.hello"]`);
+  const helloText = () => helloTile.locator(".hello-text").textContent().catch(() => "");
+  const panelText = () => panelTile.textContent().catch(() => "");
+  let t = await until(helloText, (x) => /^Hello from Hello/.test(x ?? ""));
+  check(/^Hello from Hello/.test(t ?? ""), `the plain DOM window draws (${t})`);
+  t = await until(panelText, (x) => /Hello, Home/.test(x ?? "") && /Clicked 0 times/.test(x ?? ""));
+  check(/Hello, Home/.test(t) && /Clicked 0 times/.test(t), `the React window draws with the kit (${t})`);
+  await panelTile.getByRole("button", { name: "Click" }).click();
+  t = await until(panelText, (x) => /Clicked 1 times/.test(x ?? ""));
+  const state = (await until(() => windowsOf("plugin:test.hello/panel"), (l) => l[0]?.state?.count === 1))[0]?.state;
+  check(/Clicked 1 times/.test(t) && state?.count === 1, `the kit's button changes the window's state (${JSON.stringify(state)})`);
+
+  // The core half: it counted the windows opened since it started, and Stamp Hello (its command) tells the view.
+  const core = () => panelTile.locator("[data-hello-core]").textContent().catch(() => "");
+  t = await until(core, (x) => /Core: [1-9]\d* opened, 0 stamped/.test(x ?? ""));
+  check(/Core: [1-9]\d* opened, 0 stamped/.test(t ?? ""), `the view reads its core half's rpc method, which follows app events (${t})`);
+  await menu("plugin:test.hello.stamp");
+  t = await until(core, (x) => /1 stamped/.test(x ?? ""));
+  const stats = JSON.parse(await cli("plugin", "call", "test.hello", "stats"));
+  check(/1 stamped/.test(t ?? "") && stats.stamps === 1, `Plugins → Stamp Hello runs in the core half, kept in its storage, and its event reaches the view (${t}; cmd plugin call: ${JSON.stringify(stats)})`);
+  await menu("plugin:test.hello.greet");
+  const toasts = await until(() => win.locator(".ui-toast-text").allTextContents(), (l) => l.some((x) => x === "Hello from Home"));
+  check(toasts.includes("Hello from Home"), `Plugins → Say Hello runs the view half's command (${toasts.join(" | ")})`);
+  await menu("view.grid");
+  await still();
+  await shot(win, "plugins-windows.png");
+
+  // Settings → Plugins: its setting, saved, reaches both windows live.
+  const opened = app.waitForEvent("window");
+  await menu("app.settings");
+  const sw = await opened;
+  await sw.waitForSelector(".ui-split-pane .ui-list-row");
+  const page = (name) => sw.locator(".ui-split-pane .ui-list-row", { has: sw.getByText(name, { exact: true }) }).click();
+  const row = (title) => sw.locator(".ui-row", { has: sw.locator(".ui-row-title", { hasText: title }) });
+  await page("Plugins");
+  const greeting = row("Greeting").locator("input");
+  await greeting.waitFor();
+  await shot(sw, "plugins-settings.png");
+  await greeting.fill("Howdy");
+  await greeting.press("Enter");
+  const saved = await until(() => win.evaluate(() => window.cmd.call("settings.get", {})).then((s) => s.settings?.["plugins.test.hello.greeting"] ?? s["plugins.test.hello.greeting"]).catch(() => null), (v) => v === "Howdy");
+  t = await until(helloText, (x) => /^Howdy from Hello/.test(x ?? ""));
+  const p2 = await until(panelText, (x) => /Howdy, Home/.test(x ?? ""));
+  check(saved === "Howdy" && /^Howdy/.test(t ?? "") && /Howdy, Home/.test(p2), `Settings → Plugins saves the plugin's setting and both windows follow it (${saved}; ${t}; ${p2.slice(0, 40)})`);
+
+  // Its theme: offered in Settings → Appearance, and chosen there it dresses the app.
+  await page("Appearance");
+  const light = row("Light theme").locator("select");
+  await light.waitFor();
+  const options = await until(() => light.locator("option").allTextContents(), (o) => o.includes("Sunrise"));
+  await win.evaluate(() => window.cmd.call("settings.set", { key: "theme.appearance", value: "light" }));
+  await light.selectOption("plugin:test.hello/sunrise");
+  const themed = await until(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor), (c) => c === "rgb(251, 243, 232)");
+  check(options.includes("Sunrise") && themed === "rgb(251, 243, 232)", `the plugin's Sunrise theme can be chosen and applies (${themed})`);
+  await shot(win, "plugins-sunrise.png");
+  for (const key of ["theme.appearance", "theme.light"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
+  await sw.close();
+
+  // Off: its windows say so (and keep their state); Turn On in a window brings both back.
+  await menu("widget.library");
+  await win.getByRole("tab", { name: "Plugins" }).click();
+  const toggle = win.getByRole("switch", { name: "Turn off Hello" });
+  await toggle.click();
+  const off = await until(() => win.locator(`.tile[data-pane="${hello.id}"], .tile[data-pane="${panel.id}"]`).filter({ hasText: "Hello is off" }).count(), (n) => n === 2);
+  check(off === 2 && (await pluginInfo("test.hello"))?.state === "disabled", `turned off, each of its windows says so (${off})`);
+  await win.keyboard.press("Escape");
+  await gone(".widget-library");
+  await still();
+  await shot(win, "plugins-off.png");
+  await win.locator(`.tile[data-pane="${panel.id}"]`).getByRole("button", { name: "Turn On" }).click();
+  t = await until(helloText, (x) => /^Howdy from Hello/.test(x ?? ""));
+  const back = await until(panelText, (x) => /Clicked 1 times/.test(x ?? ""));
+  check(/^Howdy/.test(t ?? "") && /Clicked 1 times/.test(back), `turned on again, both windows draw again with their state (${t}; ${back.slice(0, 40)})`);
+
+  for (const id of [hello.id, panel.id]) await win.evaluate((id) => window.cmd.call("window.close", { id }), id);
+  await win.evaluate(() => window.cmd.call("settings.reset", { key: "plugins.test.hello.greeting" }));
+  await cli("plugin", "unlink", "test.hello");
+  check((await until(() => pluginInfo("test.hello"), (p) => p === null)) === null, "cmd plugin unlink takes it away");
+});
+
+// The store: a plugin packed with `cmd plugin pack`, listed by a community index (the
+// plugins.registry setting, a file: URL here), installed from the Library's Community list
+// through the trust confirmation, shown as installed, and uninstalled.
+await scenario("plugin-store", async () => {
+  const src = path.join(home, "greeter-src");
+  fs.rmSync(src, { recursive: true, force: true });
+  fs.cpSync(HELLO, src, { recursive: true, filter: (f) => !/^src(\/|$)/.test(path.relative(HELLO, f)) });
+  const pkg = JSON.parse(fs.readFileSync(path.join(src, "package.json"), "utf8"));
+  Object.assign(pkg, { name: "greeter", author: "e2e", repository: "https://github.com/e2e/greeter" });
+  Object.assign(pkg.cmd, { id: "e2e.greeter", title: "Greeter" });
+  fs.writeFileSync(path.join(src, "package.json"), JSON.stringify(pkg, null, 2));
+  const web = path.join(home, "registry");
+  fs.mkdirSync(web, { recursive: true });
+  const tgz = path.join(web, "greeter-1.0.0.tgz");
+  const report = await cli("plugin", "pack", src, "--out", tgz);
+  const entry = JSON.parse(report.slice(report.indexOf("\n{") + 1));
+  check(fs.existsSync(tgz) && entry.id === "e2e.greeter" && /^[0-9a-f]{64}$/.test(entry.sha256), `cmd plugin pack makes the .tgz and its index entry (${entry.id}, ${entry.sha256.slice(0, 8)}…)`);
+  const index = path.join(web, "index.json");
+  fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [{ ...entry, asset: pathToFileURL(tgz).href }], blocked: [] }));
+  await win.evaluate((url) => window.cmd.call("settings.set", { key: "plugins.registry", value: url }), pathToFileURL(index).href);
+
+  await menu("widget.library");
+  await win.getByRole("tab", { name: "Plugins" }).click();
+  // The Community row names its author; the Installed one, once there, doesn't.
+  const communityRow = win.locator(".widget-library .lib-row", { hasText: "Greeter" }).filter({ hasText: "e2e · 1.0.0" });
+  const installedRow = win.locator(".widget-library .lib-row", { hasText: "Greeter" }).filter({ hasNotText: "e2e · 1.0.0" });
+  await communityRow.getByRole("button", { name: "Install" }).click();
+  const ask = win.locator(".ui-dialog", { hasText: "Install Greeter?" });
+  await ask.waitFor();
+  const warns = (await ask.textContent()) ?? "";
+  check(warns.includes("Plugins have cmd's full access to this Mac"), "Install asks first, and says what a plugin can do");
+  await ask.getByRole("button", { name: "Install" }).click();
+  const installed = await until(() => pluginInfo("e2e.greeter"), (p) => p?.state === "active");
+  const badge = await until(() => communityRow.textContent(), (x) => /Installed/.test(x ?? ""));
+  check(installed?.source === "installed" && fs.existsSync(path.join(pluginsHome, "e2e.greeter", "dist/view.js")) && /Installed/.test(badge ?? ""), `installed from the Community list: active, in the plugins folder, and marked Installed (${installed?.state}, ${installed?.path})`);
+  const rows = await until(() => installedRow.allTextContents(), (r) => r.length === 1);
+  await shot(win, "library-plugins.png");
+
+  // Uninstall… from its row's menu, confirmed.
+  await app.evaluate(({ dialog, Menu }) => {
+    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+    const popup = Menu.prototype.popup;
+    Menu.prototype.popup = function (o) {
+      Menu.prototype.popup = popup;
+      globalThis.__lastMenu = this.items.map((i) => i.label).filter(Boolean);
+      this.items.find((i) => i.label === "Uninstall…")?.click();
+      o?.callback?.();
+    };
+  });
+  await installedRow.getByRole("button", { name: "More" }).click();
+  const gonePlugin = await until(() => pluginInfo("e2e.greeter"), (p) => p === null);
+  const offered = await until(() => communityRow.getByRole("button", { name: "Install" }).count(), (n) => n === 1);
+  check(gonePlugin === null && !fs.existsSync(path.join(pluginsHome, "e2e.greeter")) && offered === 1, `Uninstall… removes it, and Community offers it again (installed row was: ${rows[0]?.slice(0, 40)})`);
+  await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
+  await win.keyboard.press("Escape");
+  await gone(".widget-library");
+  await win.evaluate(() => window.cmd.call("settings.reset", { key: "plugins.registry" }));
 });
 
 // The app window never leaves its page and opens no windows (it carries window.cmd): a web
