@@ -263,6 +263,12 @@ describe("parseRegistryIndex", () => {
     expect(icons("icon.svg")).toEqual([expect.stringMatching(/^plugins\[0\]\.icon: /)]);
   });
 
+  it("leaves out an entry of cmd's own publisher: cmd.* comes with cmd", () => {
+    const r = parseRegistryIndex({ version: 1, plugins: [entry({ id: "cmd.timer" }), entry()] });
+    expect(r.ok && r.index.plugins.map((p) => p.id)).toEqual(["jan.pomodoro"]);
+    expect(r.ok && r.problems).toEqual([expect.stringMatching(/^plugins\[0\]\.id: "cmd\.timer": the publisher "cmd" is kept/)]);
+  });
+
   it("leaves a broken entry out and says why, keeping the rest", () => {
     const r = parseRegistryIndex({ version: 1, plugins: [entry({ sha256: "xyz", asset: "http://evil.example/p.tgz" }), entry({ id: "jan.other" }), entry({ id: "jan.other" })] });
     expect(r.ok).toBe(true);

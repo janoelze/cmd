@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { API_VERSION } from "@cmd/api";
-import { parsePluginManifest, PLUGIN_ID, satisfiesApi, type PluginManifest, type RegistryEntry, type RegistryList } from "@cmd/protocol";
+import { isBuiltinId, parsePluginManifest, PLUGIN_ID, satisfiesApi, type PluginManifest, type RegistryEntry, type RegistryList } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import { ArchiveError, LIMITS, pluginRoot, sha256, shippedFiles, unpackTgz, type ArchiveLimits } from "./archive.ts";
 import { createRegistry, DownloadError, fetchBytes, newer, type Fetch, type Registry } from "./registry.ts";
@@ -146,6 +146,7 @@ export function createPluginStore(o: PluginStoreOptions): PluginStore {
   /** Check an unpacked or copied plugin against what was asked for. */
   const check = (root: string, want?: RegistryEntry): PluginManifest => {
     const m = readManifest(root);
+    if (isBuiltinId(m.id)) throw new PluginStoreError("invalid", `${m.id} is the id of a plugin that comes with cmd, so it wasn't installed.`);
     if (want && m.id !== want.id) throw new PluginStoreError("mismatch", `The download is ${m.id}, not ${want.id} as the index says, so it wasn't installed.`);
     if (want && m.version !== want.version) throw new PluginStoreError("mismatch", `The download is ${m.title} ${m.version}, not ${want.version} as the index says, so it wasn't installed.`);
     if (!satisfiesApi(m.api, api)) throw new PluginStoreError("incompatible", `${m.title} ${m.version} needs plugin API ${m.api}, and this cmd has ${api}. Update cmd to install it.`);
@@ -216,6 +217,7 @@ export function createPluginStore(o: PluginStoreOptions): PluginStore {
   };
 
   const fromIndex = async (id: string): Promise<Installed> => {
+    if (isBuiltinId(id)) throw new PluginStoreError("invalid", `${id} comes with cmd: there is nothing to install.`);
     if (!registry.entry(id)) await registry.list();
     let entry = registry.entry(id);
     if (!entry) entry = (await registry.list({ refresh: true })).entries.find((e) => e.id === id) ?? null;

@@ -288,7 +288,8 @@ export class PluginHost {
     const { manifest: m, errors, source } = rec.found;
     if (!m) return { state: "failed", error: `Its package.json has problems: ${errors.join("; ")}` };
     if (!satisfiesApi(m.api, API_VERSION)) return { state: "incompatible", error: `Needs plugin API ${m.api}; this cmd has ${API_VERSION}` };
-    const block = blockedBy({ blocked: this.#blocked }, m.id, m.version);
+    // The index's blocklist is for plugins from outside cmd; a built-in one ships with the app.
+    const block = source === "builtin" ? null : blockedBy({ blocked: this.#blocked }, m.id, m.version);
     if (block) return { state: "blocked", error: block.reason };
     if (!this.#prefs.enabled(m.id)) return { state: "disabled" };
     if (this.safeMode && source !== "builtin") return { state: "disabled", error: "Plugins are off (Settings → Plugins)" };

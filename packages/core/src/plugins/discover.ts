@@ -1,12 +1,12 @@
 // Where plugins are and what their package.json says, without running anything: built-in
 // ones (plugins/<name>/ beside packages/ in the code folder, the checkout or the shipped app),
 // installed ones (~/.cmd/plugins/<id>/, CMD_PLUGINS_HOME moves it) and linked folders (per
-// instance, plugins.json). One id is loaded once: linked over installed over built-in.
+// instance, plugins.json). One id is loaded once: linked over built-in over installed.
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parsePluginManifest, PLUGIN_ID, PLUGINS_ENV, type PluginInfo, type PluginManifest } from "@cmd/protocol";
+import { isBuiltinId, parsePluginManifest, PLUGIN_ID, PLUGINS_ENV, type PluginInfo, type PluginManifest } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 
 const log = logger("plugins");
@@ -83,10 +83,19 @@ function scan(root: string | null, source: PluginSource): Found[] {
     .map((d) => readPlugin(path.join(root, d.name), source));
 }
 
-/** Every plugin to load, by id: linked over installed over built-in. */
+/**
+ * Every plugin to load, by id: linked over built-in over installed. A built-in plugin's id can't be
+ * taken by an installed one (nor can any id of cmd's publisher, cmd.*): only a linked folder stands
+ * in for a built-in plugin, to develop it.
+ */
 export function discover(roots: PluginRoots, links: string[]): Map<string, Found> {
   const out = new Map<string, Found>();
-  const all = [...links.map((d) => readPlugin(d, "linked")), ...scan(roots.home, "installed"), ...scan(roots.builtin, "builtin")];
+  const installed = scan(roots.home, "installed").filter((f) => {
+    if (!isBuiltinId(f.id)) return true;
+    log.warn(`${f.id} in ${f.dir}: the publisher "cmd" is kept for the plugins that come with cmd, so it isn't loaded`);
+    return false;
+  });
+  const all = [...links.map((d) => readPlugin(d, "linked")), ...scan(roots.builtin, "builtin"), ...installed];
   for (const f of all) {
     const had = out.get(f.id);
     if (had) {

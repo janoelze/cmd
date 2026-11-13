@@ -7,7 +7,7 @@
 
 
 import { ICON_NAMES } from "./icons.gen.mjs";
-import { LEGACY_KIND, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, PLUGIN_SETTING,                                                                                                                                                                                                           } from "./plugins.mjs";
+import { BUILTIN_PUBLISHER, isBuiltinId, LEGACY_KIND, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, PLUGIN_SETTING,                                                                                                                                                                                                           } from "./plugins.mjs";
 
 // ── semver ───────────────────────────────────────────────
 
@@ -387,6 +387,7 @@ function parseEntry(c       , e         , at        )                       {
   c.unknownKeys(e, at, ["id", "title", "description", "author", "repo", "homepage", "icon", "version", "api", "asset", "sha256", "permissions", "contributes"]);
   const id = c.string(e, "id", at, true);
   if (id !== undefined && !PLUGIN_ID.test(id)) c.fail(`${at}.id`, `"${id}" isn't a plugin id ("jan.pomodoro")`);
+  else if (id !== undefined && isBuiltinId(id)) c.fail(`${at}.id`, `"${id}": the publisher "${BUILTIN_PUBLISHER}" is kept for the plugins that come with cmd`);
   const title = c.string(e, "title", at, true);
   const description = c.string(e, "description", at, true);
   const author = c.string(e, "author", at, true);

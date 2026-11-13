@@ -6,7 +6,10 @@ Plugins that ship with cmd: one folder per plugin (`plugins/<name>/package.json`
 on the plugin API, as anyone's plugin would be: they import `@cmd/api*`, React (in the view half)
 and their own files, and Node's modules in the core half (`src/main.ts`, `src/core/`);
 test/imports.test.ts holds them to that. A built-in plugin can be turned off (Library → Plugins)
-but not uninstalled, and it keeps running in safe mode.
+but not uninstalled, and it keeps running in safe mode and whatever the community index's blocklist
+says. The publisher `cmd` is theirs: the index refuses `cmd.*` entries, installing refuses `cmd.*`
+ids, and an installed folder never takes a built-in plugin's place (discovery: linked over built-in
+over installed); only `cmd plugin link` stands in for one, to develop it.
 
 | Plugin | What it is |
 | --- | --- |

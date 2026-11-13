@@ -36,8 +36,9 @@ describe("discovery and states", () => {
     writePlugin(r.home, "jan.broken", { cmd: { main: "../escape.js" } });
     fs.mkdirSync(path.join(r.home, "not-json"));
     fs.writeFileSync(path.join(r.home, "not-json", "package.json"), "{ nope");
-    // The same id installed and built in: the installed one wins.
-    writePlugin(r.builtin, "jan.installed", { folder: "shadowed" });
+    // The same id installed and built in: the built-in one wins (nothing installed hides a part of cmd).
+    writePlugin(r.builtin, "jan.both", { folder: "both-builtin" });
+    writePlugin(r.home, "jan.both");
     const linked = writePlugin(tempDir("linked"), "jan.linked");
     await r.core.plugins.start();
     await r.core.call("plugins.link", { path: linked });
@@ -46,6 +47,7 @@ describe("discovery and states", () => {
     expect(all["cmd.builtin"]).toMatchObject({ source: "builtin", state: "active", enabled: true, icon: { type: "generated" } });
     expect(all["jan.installed"]).toMatchObject({ source: "installed", state: "active", path: path.join(r.home, "jan.installed") });
     expect(all["jan.linked"]).toMatchObject({ source: "linked", state: "active", path: linked });
+    expect(all["jan.both"]).toMatchObject({ source: "builtin", path: path.join(r.builtin, "both-builtin") });
     expect(all["jan.future"]).toMatchObject({ state: "incompatible", error: "Needs plugin API ^2.0.0; this cmd has 1.0.0" });
     expect(all["jan.broken"]!.state).toBe("failed");
     expect(all["jan.broken"]!.error).toMatch(/^Its package\.json has problems: cmd\.main/);
@@ -272,5 +274,39 @@ describe("error isolation", () => {
     expect(r.core.plugins.claim(new Error("the core's own"))).toBe(false);
     expect(r.core.plugins.claim(err)).toBe(true);
     expect(byId(r)["jan.timer"]).toMatchObject({ state: "failed", error: "Stopped after an error in its code: from a timer" });
+  });
+});
+
+describe("the publisher cmd is cmd's", () => {
+  it("an installed plugin never takes a built-in one's place, and safe mode still runs the built-in", async () => {
+    r = rig();
+    writePlugin(r.builtin, "cmd.thing", { folder: "thing" });
+    writePlugin(r.home, "cmd.thing");
+    writePlugin(r.home, "cmd.other");
+    await r.core.plugins.start();
+    expect(r.core.plugins.list().map((p) => [p.id, p.source, p.state])).toEqual([["cmd.thing", "builtin", "active"]]);
+    r.core.settings.set("plugins.enabled", false);
+    await tick();
+    expect(r.core.plugins.list().map((p) => [p.id, p.source, p.state])).toEqual([["cmd.thing", "builtin", "active"]]);
+  });
+
+  it("a linked folder stands in for a built-in plugin (developing it)", async () => {
+    r = rig();
+    writePlugin(r.builtin, "cmd.thing", { folder: "thing" });
+    const dev = writePlugin(tempDir("dev"), "cmd.thing");
+    await r.core.plugins.start();
+    expect(await r.core.call("plugins.link", { path: dev })).toMatchObject({ source: "linked", path: dev });
+    await r.core.call("plugins.unlink", { id: "cmd.thing" });
+    expect(byId(r)["cmd.thing"]).toMatchObject({ source: "builtin" });
+  });
+
+  it("the community index's blocklist doesn't apply to built-in plugins", async () => {
+    r = rig();
+    writePlugin(r.builtin, "cmd.thing", { folder: "thing" });
+    writePlugin(r.home, "jan.bad");
+    await r.core.plugins.start();
+    await r.core.plugins.setBlocked([{ id: "cmd.thing", reason: "no" }, { id: "jan.bad", reason: "no" }]);
+    expect(byId(r)["cmd.thing"]!.state).toBe("active");
+    expect(byId(r)["jan.bad"]!.state).toBe("blocked");
   });
 });

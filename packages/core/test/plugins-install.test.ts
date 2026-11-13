@@ -100,4 +100,18 @@ describe("the store through plugins.*", () => {
     await expect(r.core.call("plugins.uninstall", { id: "jan.linked" })).rejects.toMatchObject({ code: RPC_CODES.denied, message: expect.stringMatching(/unlink it instead/) });
     await expect(r.core.call("plugins.install", { path: path.join(tempDir("empty"), "nope.tgz") })).rejects.toMatchObject({ code: RPC_CODES.notFound });
   });
+
+  it("refuses to install a plugin of cmd's own publisher, by id, from a folder or a .tgz", async () => {
+    r = rig();
+    writePlugin(r.builtin, "cmd.thing", { folder: "thing" });
+    await r.core.plugins.start();
+    const impostor = writePlugin(tempDir("impostor"), "cmd.thing");
+    await expect(r.core.call("plugins.install", { id: "cmd.thing" })).rejects.toMatchObject({ code: RPC_CODES.invalidParams, message: expect.stringMatching(/comes with cmd/) });
+    await expect(r.core.call("plugins.install", { path: impostor })).rejects.toMatchObject({ code: RPC_CODES.invalidParams, message: expect.stringMatching(/a plugin that comes with cmd/) });
+    const tgz = path.join(tempDir("impostor-tgz"), "thing.tgz");
+    fs.writeFileSync(tgz, packTgz([{ path: "package.json", data: fs.readFileSync(path.join(impostor, "package.json")) }]));
+    await expect(r.core.call("plugins.install", { path: tgz })).rejects.toMatchObject({ code: RPC_CODES.invalidParams });
+    expect(fs.existsSync(path.join(r.home, "cmd.thing"))).toBe(false);
+    expect(r.core.plugins.list().map((p) => [p.id, p.source])).toEqual([["cmd.thing", "builtin"]]);
+  });
 });

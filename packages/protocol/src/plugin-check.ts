@@ -6,7 +6,7 @@
 import type { OpenRuleInfo } from "./model.ts";
 import type { Def } from "./settings.ts";
 import { ICON_NAMES } from "./icons.gen.ts";
-import { LEGACY_KIND, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, PLUGIN_SETTING, type PluginContributes, type PluginIcon, type PluginManifest, type PluginPermission, type PluginSettingContribution, type RegistryBlock, type RegistryContributes, type RegistryEntry, type RegistryIndex } from "./plugins.ts";
+import { BUILTIN_PUBLISHER, isBuiltinId, LEGACY_KIND, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, PLUGIN_SETTING, type PluginContributes, type PluginIcon, type PluginManifest, type PluginPermission, type PluginSettingContribution, type RegistryBlock, type RegistryContributes, type RegistryEntry, type RegistryIndex } from "./plugins.ts";
 
 // ── semver ───────────────────────────────────────────────
 
@@ -386,6 +386,7 @@ function parseEntry(c: Check, e: unknown, at: string): RegistryEntry | null {
   c.unknownKeys(e, at, ["id", "title", "description", "author", "repo", "homepage", "icon", "version", "api", "asset", "sha256", "permissions", "contributes"]);
   const id = c.string(e, "id", at, true);
   if (id !== undefined && !PLUGIN_ID.test(id)) c.fail(`${at}.id`, `"${id}" isn't a plugin id ("jan.pomodoro")`);
+  else if (id !== undefined && isBuiltinId(id)) c.fail(`${at}.id`, `"${id}": the publisher "${BUILTIN_PUBLISHER}" is kept for the plugins that come with cmd`);
   const title = c.string(e, "title", at, true);
   const description = c.string(e, "description", at, true);
   const author = c.string(e, "author", at, true);

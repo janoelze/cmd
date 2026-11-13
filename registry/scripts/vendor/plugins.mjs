@@ -19,6 +19,11 @@ export const PLUGINS_ENV = { off: "CMD_NO_PLUGINS", home: "CMD_PLUGINS_HOME" }  
 
 /** A plugin id: `<publisher>.<name>`, each lowercase letters, digits and inner dashes ("jan.pomodoro"). */
 export const PLUGIN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** The publisher of the plugins that come with cmd ("cmd.timer"): nobody else's plugin may use it (the index, installing), and only a linked folder may stand in for one (to develop it). */
+export const BUILTIN_PUBLISHER = "cmd";
+/** A plugin id of cmd's own publisher. */
+export const isBuiltinId = (id        ) => id.startsWith(`${BUILTIN_PUBLISHER}.`);
+
 /** A window's or command's name inside its plugin ("timer", "start-break"). */
 export const PLUGIN_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** A contributed setting's key inside its plugin ("minutes", "break.length"): camelCase words joined by dots. */
