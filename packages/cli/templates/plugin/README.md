@@ -1,0 +1,26 @@
+# {{title}}
+
+A plugin for [cmd](https://github.com/janoelze/cmd): a widget that says hello, the Say Hello command and a Greeting setting.
+
+## Develop
+
+```sh
+npm install
+npm run watch          # builds dist/ and keeps it current
+cmd plugin link .      # cmd loads it from this folder and reloads it as dist/ changes
+```
+
+Open the Widget Library to add its widget; Say Hello is in the command palette; Greeting is in Settings → Plugins.
+
+- `package.json`'s `cmd` block says what the plugin adds (windows, commands, settings, themes) and what it does (`permissions`, shown before anyone installs it). `cmd plugin validate` checks it.
+- `src/main.ts` runs in cmd's background process; `src/view.tsx` draws in the app. Both get the plugin API as `cmd`.
+- `engines.cmd` is the plugin API versions it works with, not cmd's version.
+
+## Release
+
+```sh
+npm run build
+cmd plugin pack        # writes the .tgz and prints its sha256 and an entry for the community index
+```
+
+Attach the `.tgz` to a release of this repository, then add the printed entry to the community index by pull request (its README says how).

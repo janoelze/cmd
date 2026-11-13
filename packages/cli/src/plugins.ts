@@ -1,11 +1,14 @@
 // `cmd plugin …`: the plugins, listed, turned on and off, installed, linked for
-// development and called, over the plugins.* methods (protocol plugins.ts). `validate`
-// checks a plugin's package.json here, without a core.
+// development and called, over the plugins.* methods (protocol plugins.ts). `validate`,
+// `pack` and `new` work on a plugin's folder here, without a core (pluginLocal): check its
+// package.json, make its release .tgz with an entry for the community index, scaffold one
+// from templates/plugin (whose build.mjs alone decides the bundle format).
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { API_VERSION } from "@cmd/api";
-import { parsePluginManifest, PLUGIN_PERMISSIONS, satisfiesApi, type PluginInfo } from "@cmd/protocol";
+import { parsePluginManifest, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, satisfiesApi, type PluginInfo, type PluginManifest, type RegistryEntry } from "@cmd/protocol";
 import type { Connection } from "@cmd/protocol/node";
 
 type Client = Connection["client"];
@@ -19,7 +22,9 @@ export const PLUGINS_HELP = `  plugin [ls] [--json]                plugins and w
   plugin call ID METHOD [JSON]        call a method of its core half
   plugin run COMMAND-ID [JSON…]       run its command (plugin:<id>.<name>)
   plugin search [--refresh] [--json]  the community index
-  plugin validate [DIR]               check a plugin's package.json`;
+  plugin validate [DIR]               check a plugin's package.json
+  plugin new NAME                     a new plugin's folder, ready to build (NAME or you.name)
+  plugin pack [DIR] [--out FILE]      its release .tgz, sha256 and community index entry`;
 
 const STATE = { active: "on", disabled: "off", failed: "failed", incompatible: "needs another cmd", blocked: "blocked" } as const;
 
@@ -28,7 +33,7 @@ function row(p: PluginInfo): string {
 }
 
 /** What `validate` says about a folder: its problems, or what it is. 0 when it is a valid plugin. */
-export function validatePlugin(dir: string): number {
+export function validatePlugin(dir: string, o: { quiet?: boolean } = {}): number {
   const file = path.join(dir, "package.json");
   let json: unknown;
   try {
@@ -45,10 +50,140 @@ export function validatePlugin(dir: string): number {
   const m = r.value;
   const missing = [m.main, m.view, m.styles, ...m.contributes.themes.map((t) => t.path)].filter((f): f is string => !!f && !fs.existsSync(path.join(dir, f)));
   for (const f of missing) console.error(`${file}: ${f} isn't there (build the plugin first)`);
+  if (o.quiet) return missing.length ? 1 : 0;
   console.log(`${m.id} ${m.version}: ${m.title}`);
   if (!satisfiesApi(m.api, API_VERSION)) console.log(`  needs plugin API ${m.api}; this cmd has ${API_VERSION}`);
   for (const p of m.permissions) console.log(`  ${p}: ${PLUGIN_PERMISSIONS[p]}`);
   return missing.length ? 1 : 0;
+}
+
+/** `validate`, `pack` and `new`: a plugin's folder, no core needed. Null for every other subcommand. */
+export function pluginLocal(pos: string[], opt: Record<string, unknown>): Promise<number> | number | null {
+  const [sub, arg] = pos;
+  if (sub === "validate") return validatePlugin(path.resolve(arg ?? "."));
+  if (sub === "pack") return packPlugin(path.resolve(arg ?? "."), { out: typeof opt.out === "string" ? opt.out : undefined }).then((r) => (r ? (console.log(r.report), 0) : 1));
+  if (sub === "new") {
+    if (!arg) throw new Error("usage: cmd plugin new NAME");
+    const dir = newPlugin(arg, { cwd: process.cwd() });
+    const rel = path.relative(process.cwd(), dir) || ".";
+    console.log(`Made ${rel}. Next:\n  cd ${rel} && npm install && npm run build\n  cmd plugin link .`);
+    return 0;
+  }
+  return null;
+}
+
+const kb = (n: number) => (n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/** A GitHub repository's https URL from package.json's `repository` (a string or { url }), else homepage. */
+function repoOf(pkg: Record<string, unknown>): string | null {
+  const r = pkg.repository;
+  const raw = typeof r === "string" ? r : r && typeof r === "object" && typeof (r as { url?: unknown }).url === "string" ? (r as { url: string }).url : null;
+  if (raw) {
+    const gh = /^(?:github:)?([\w.-]+\/[\w.-]+)$/.exec(raw) ?? /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(raw);
+    if (gh) return `https://github.com/${gh[1]}`;
+    if (/^https:\/\//.test(raw)) return raw.replace(/\.git$/, "");
+  }
+  return typeof pkg.homepage === "string" && /^https:\/\//.test(pkg.homepage) ? pkg.homepage : null;
+}
+
+export interface Packed {
+  file: string;
+  bytes: number;
+  files: number;
+  sha256: string;
+  /** The community index entry for it; `asset` is the GitHub release's URL when the repository is on GitHub. */
+  entry: RegistryEntry;
+  /** The entry as index.json writes it (the icon a name or URL). */
+  json: Record<string, unknown>;
+  report: string;
+}
+
+/**
+ * `cmd plugin pack`: the release .tgz of a built plugin (its shipped files under package/, the same bytes
+ * for the same files), with its size, sha256 and a ready index entry. Null after printing the problems.
+ */
+export async function packPlugin(dir: string, o: { out?: string } = {}): Promise<Packed | null> {
+  if (validatePlugin(dir, { quiet: true }) !== 0) return null;
+  const { LIMITS, packTgz, sha256, shippedFiles } = await import("@cmd/core/plugins/archive");
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")) as Record<string, unknown>;
+  const m = (parsePluginManifest(pkg) as { ok: true; value: PluginManifest }).value;
+  const files = shippedFiles(dir, pkg);
+  const total = files.reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0);
+  const tgz = packTgz(files.map((f) => ({ path: f, data: fs.readFileSync(path.join(dir, f)) })));
+  const name = `${m.name.replace(/^@/, "").replace(/\//g, "-")}-${m.version}.tgz`;
+  const file = path.resolve(o.out ?? path.join(dir, name));
+  fs.writeFileSync(file, tgz);
+  const hash = sha256(tgz);
+  const repo = repoOf(pkg);
+  const entry: RegistryEntry = {
+    id: m.id,
+    title: m.title,
+    description: m.description ?? m.title,
+    author: m.author ?? "Your Name",
+    repo: repo ?? "https://github.com/you/your-plugin",
+    ...(m.homepage ? { homepage: m.homepage } : {}),
+    icon: m.icon,
+    version: m.version,
+    api: m.api,
+    asset: `${repo?.startsWith("https://github.com/") ? repo : "https://github.com/you/your-plugin"}/releases/download/v${m.version}/${path.basename(file)}`,
+    sha256: hash,
+    permissions: m.permissions,
+    contributes: { windows: m.contributes.windows.map((w) => w.title), commands: m.contributes.commands.map((c) => c.title), settings: m.contributes.settings.map((s) => s.title), themes: m.contributes.themes.map((t) => t.title) },
+  };
+  // In index.json the icon is a name or an https URL, not the parsed shape.
+  const json: Record<string, unknown> = { ...entry, icon: m.icon.type === "name" ? m.icon.name : undefined };
+  if (m.icon.type === "file" && repo?.startsWith("https://github.com/")) json.icon = `${repo.replace("https://github.com/", "https://raw.githubusercontent.com/")}/HEAD/${m.icon.path}`;
+  const notes = [
+    !m.author && "Add \"author\" to package.json: the index shows who made it.",
+    !repo && "Add \"repository\" (its GitHub URL) to package.json: the index links to the source, and the asset URL follows from it.",
+    !m.description && "Add \"description\" to package.json: one line for the Library.",
+    tgz.length > LIMITS.download && `It is over ${LIMITS.download / 1024 / 1024} MB, more than cmd downloads.`,
+    total > LIMITS.unpacked && `It is over ${LIMITS.unpacked / 1024 / 1024} MB unpacked, more than cmd installs.`,
+    files.length > LIMITS.files && `It has more than ${LIMITS.files} files, more than cmd installs.`,
+  ].filter(Boolean);
+  const report = [
+    `${m.id} ${m.version}: ${path.relative(process.cwd(), file) || file}, ${kb(tgz.length)} (${files.length} files, ${kb(total)} unpacked)`,
+    `sha256 ${hash}`,
+    ...notes.map((n) => `note: ${n}`),
+    "",
+    `Attach it to the v${m.version} release of ${repo ?? "the plugin's repository"}, then add this to index.json in the community index:`,
+    JSON.stringify(json, null, 2),
+  ].join("\n");
+  return { file, bytes: tgz.length, files: files.length, sha256: hash, entry, json, report };
+}
+
+/** The scaffold's template: shipped beside the CLI's sources. */
+export const TEMPLATE_DIR = path.join(import.meta.dirname, "..", "templates", "plugin");
+
+/** The publisher part of an id when none is given: the user's name, lowercase, dashes for the rest. */
+function publisher(): string {
+  const p = os.userInfo().username.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return p || "you";
+}
+
+/**
+ * `cmd plugin new NAME`: a plugin's folder from templates/plugin, named NAME in `cwd`. NAME is the plugin's
+ * name ("pomodoro", its id then "<your user name>.pomodoro") or its id ("jan.pomodoro"). Returns the folder.
+ */
+export function newPlugin(name: string, o: { cwd: string; publisher?: string }): string {
+  const id = name.includes(".") ? name.toLowerCase() : `${o.publisher ?? publisher()}.${name.toLowerCase()}`;
+  const short = id.split(".")[1]!;
+  if (!PLUGIN_ID.test(id) || !PLUGIN_NAME.test(short)) throw new Error(`“${name}” can't be a plugin's name: lowercase letters, digits and dashes (pomodoro, or jan.pomodoro).`);
+  const dir = path.join(o.cwd, short);
+  if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error(`${dir} isn't empty. Pick another name or folder.`);
+  const title = short.split("-").map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
+  const vars: Record<string, string> = { id, name: short, title, api: API_VERSION };
+  const fill = (s: string) => s.replace(/\{\{(\w+)\}\}/g, (all, k: string) => vars[k] ?? all);
+  const copy = (from: string, to: string) => {
+    fs.mkdirSync(to, { recursive: true });
+    for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+      const target = path.join(to, e.name === "_gitignore" ? ".gitignore" : e.name);
+      if (e.isDirectory()) copy(path.join(from, e.name), target);
+      else fs.writeFileSync(target, fill(fs.readFileSync(path.join(from, e.name), "utf8")));
+    }
+  };
+  copy(TEMPLATE_DIR, dir);
+  return dir;
 }
 
 /** Every subcommand but `validate` (validatePlugin, which needs no core). */
