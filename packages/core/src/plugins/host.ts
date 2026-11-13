@@ -13,11 +13,11 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { blockedBy, parsePluginCommandId, PLUGINS_ENV, RpcError, satisfiesApi, type PluginInfo, type PluginState, type RegistryBlock } from "@cmd/protocol";
+import { blockedBy, parsePluginCommandId, pluginKind, PLUGINS_ENV, RpcError, satisfiesApi, type PluginInfo, type PluginManifest, type PluginState, type RegistryBlock } from "@cmd/protocol";
 import { claimCrashes, logger } from "@cmd/protocol/node";
 import type { CoreContext } from "../kernel/context.ts";
 import { API_VERSION, createPluginContext, EventHub, type Caller, type Plugin, type PluginContext, type PluginRuntime } from "./api.ts";
-import { contribute, pluginUrl, resolveIcon } from "./contributions.ts";
+import { contribute, contributedKind, pluginUrl, resolveIcon } from "./contributions.ts";
 import { discover, readPlugin, type Found, type PluginRoots } from "./discover.ts";
 import { importPlugin, thrownFrom } from "./loader.ts";
 import { Scope } from "./scope.ts";
@@ -54,6 +54,15 @@ interface Rec {
   /** Bumped at each load: the import's and the view's cache-busting version. */
   version: number;
 }
+
+/** A window type's kind for PluginInfo (one refused for its legacyKind: its plugin failed, so plugin:<id>/<name>). */
+const kindOr = (m: PluginManifest, w: PluginManifest["contributes"]["windows"][number], source: PluginInfo["source"]) => {
+  try {
+    return contributedKind(m, w, source);
+  } catch {
+    return pluginKind(m.id, w.name);
+  }
+};
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const asError = (err: unknown) => (err instanceof Error ? err : new Error(String(err)));
@@ -311,6 +320,7 @@ export class PluginHost {
       commands: new Map(),
       handlers: new Map(),
       providers: new Map(),
+      kinds: new Map(m.contributes.windows.map((w) => [w.name, kindOr(m, w, rec.found.source)])),
       guard: (what, fn) => this.#guard(rec, run, what, fn),
       execute: (id, args) => this.command(id, args),
     };
@@ -319,7 +329,7 @@ export class PluginHost {
     rec.state = "active";
     rec.error = undefined;
     try {
-      contribute(this.#core, m, scope, rt.providers, (what, fn) => this.#answerSync(rec, what, fn));
+      contribute(this.#core, m, rec.found.source, scope, rt.providers, (what, fn) => this.#answerSync(rec, what, fn));
     } catch (err) {
       this.#fail(rec, run, err, "its package.json");
       return;
@@ -534,7 +544,7 @@ export class PluginHost {
       ...(rec.error ? { error: rec.error } : {}),
       api: m?.api ?? "",
       permissions: m?.permissions ?? [],
-      contributes: m ? { ...m.contributes, windows: m.contributes.windows.map((w) => ({ ...w, icon: resolveIcon(id, w.icon) })) } : EMPTY,
+      contributes: m ? { ...m.contributes, windows: m.contributes.windows.map((w) => ({ ...w, icon: resolveIcon(id, w.icon), kind: kindOr(m, w, source) })) } : EMPTY,
       ...(m?.view ? { view: { url: pluginUrl(id, m.view) + v, ...(m.styles ? { styles: pluginUrl(id, m.styles) + v } : {}) } } : {}),
       ...(update && update !== m?.version ? { update: { version: update } } : {}),
     };

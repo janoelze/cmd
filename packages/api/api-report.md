@@ -93,6 +93,7 @@ interface PluginContext  // out, since 1.0.0
   readonly notifications: {…}  // since 1.0.0
     notify(options: {…}): Promise<void>  // since 1.0.0
       (options): {…}
+        alarm?: boolean
         body: string
         title: string
         window?: WindowId
@@ -352,6 +353,19 @@ interface CodeBlockProps  // in, since 1.0.0
   children: ReactNode  // since 1.0.0
   maxHeight?: number  // since 1.0.0
   tone?: "danger"  // since 1.0.0
+component Dial(props: DialProps)  // out, since 1.0.0
+interface DialProps  // in, since 1.0.0
+  caption?: ReactNode  // since 1.0.0
+  edit?: {…}  // since 1.0.0
+    onCancel: () => void
+    onChange: (text: string) => void
+    onCommit: () => void
+    text: string
+  label: string  // since 1.0.0
+  onEdit?: () => void  // since 1.0.0
+  progress: number  // since 1.0.0
+  tone?: "accent" | "needs" | "dim"  // since 1.0.0
+  value: string  // since 1.0.0
 component Dialog(props: DialogProps)  // out, since 1.0.0
 interface DialogProps  // in, since 1.0.0
   actions?: ReactNode  // since 1.0.0
@@ -544,6 +558,14 @@ interface TextProps  // in, since 1.0.0
   strong?: boolean  // since 1.0.0
   tone?: "dim" | Tone  // since 1.0.0
   truncate?: boolean  // since 1.0.0
+component TimeBar(props: TimeBarProps)  // out, since 1.0.0
+interface TimeBarProps  // in, since 1.0.0
+  duration: number  // since 1.0.0
+  label?: string  // since 1.0.0
+  onSeek?: (time: number) => void  // since 1.0.0
+  playing?: boolean  // since 1.0.0
+  rate?: number  // since 1.0.0
+  time: number  // since 1.0.0
 interface ToastOptions  // in, since 1.0.0
   action?: {…}  // since 1.0.0
     label: string
@@ -553,17 +575,42 @@ interface ToastOptions  // in, since 1.0.0
   tone?: Tone  // since 1.0.0
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger"  // in, since 1.0.0
 component Toolbar(props: ToolbarProps)  // out, since 1.0.0
+component ToolbarButton(props: ToolbarButtonProps)  // out, since 1.0.0
+interface ToolbarButtonProps  // in, since 1.0.0
+  disabled?: boolean  // since 1.0.0
+  icon?: IconLike  // since 1.0.0
+  label: string  // since 1.0.0
+  onClick?: () => void  // since 1.0.0
+  pressed?: boolean  // since 1.0.0
+  shortcut?: string  // since 1.0.0
+  showLabel?: boolean  // since 1.0.0
+  tip?: string  // since 1.0.0
+  tone?: "accent" | "danger" | "needs"  // since 1.0.0
 interface ToolbarProps  // in, since 1.0.0
   children: ReactNode  // since 1.0.0
   edge?: "top" | "bottom" | "none"  // since 1.0.0
   label?: string  // since 1.0.0
+component ToolbarSegmented<T extends string>(props: ToolbarSegmentedProps<T>)  // out, since 1.0.0
+interface ToolbarSegmentedProps<T extends string>  // in, since 1.0.0
+  label: string  // since 1.0.0
+  onChange: (value: T) => void  // since 1.0.0
+  options: readonly { value: T; label: string; icon?: IconName; }[]  // since 1.0.0
+  value: T  // since 1.0.0
+component ToolbarSpacer(props: Record<string, never>)  // out, since 1.0.0
 component View(props: ViewProps)  // out, since 1.0.0
 interface ViewProps  // in, since 1.0.0
   children?: ReactNode  // since 1.0.0
   footer?: ReactNode  // since 1.0.0
   inset?: boolean  // since 1.0.0
   scroll?: boolean  // since 1.0.0
+  state?: ViewState | null  // since 1.0.0
   toolbar?: ReactNode  // since 1.0.0
+type ViewState = { kind: "loading"; title?: ReactNode; } | { kind: "empty"; icon?: IconName; title: ReactNode; text?: ReactNode; action?: ReactNode; } | { kind: "noResults"; title?: ReactNode; text?: ReactNode; action?: ReactNode; } | { kind: "error"; title: ReactNode; text?: ReactNode; action?: ReactNode; }  // in, since 1.0.0
+component WindowToolbar(props: WindowToolbarProps)  // out, since 1.0.0
+interface WindowToolbarProps  // in, since 1.0.0
+  bottom?: boolean  // since 1.0.0
+  children: ReactNode  // since 1.0.0
+  label?: string  // since 1.0.0
 const toast: (message: ReactNode, options?: ToastOptions) => number  // out, since 1.0.0
 ```
 

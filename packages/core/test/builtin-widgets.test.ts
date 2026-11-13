@@ -1,13 +1,13 @@
 // The built-in widgets' core parts (docs/16-widgets.md): the command log behind
-// Commands, the notification log behind Notifications, the Timer's state and
-// the alarms that ring it, and the Visualizer's state.
+// Commands, the notification log behind Notifications, and the Visualizer's state.
+// (The Timer is a built-in plugin: plugins/timer, builtin-plugins.test.ts.)
 
 import fs from "node:fs";
 import os from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commandRunOf, notificationOf, type AppNotification } from "@cmd/protocol";
+import { commandRunOf, notificationOf } from "@cmd/protocol";
 import { Core } from "../src/kernel/core.ts";
-import { durationLabel, timerType, visualizerType, type TimerState } from "../src/windows/builtin.ts";
+import { visualizerType } from "../src/windows/builtin.ts";
 import { fakeFactory, type FakePty } from "./fake-pty.ts";
 
 let core: Core;
@@ -104,74 +104,6 @@ describe("notification log", () => {
     core.notifications.info("About nothing", "");
     await core.call("pane.kill", { paneId: pane.id });
     expect(notifications().map((n) => [n.title, n.workspaceId])).toEqual([["About nothing", null], ["From a terminal", workspace.id]]);
-  });
-});
-
-describe("timer", () => {
-  const t0 = 1_000_000;
-  const create = (duration?: number) => timerType.create(duration === undefined ? {} : { duration });
-  const update = (s: TimerState, patch: Record<string, unknown>, now: number) => (timerType.update as (s: TimerState, p: Record<string, unknown>, now: number) => { state: TimerState; title?: string })(s, patch, now);
-
-  it("starts, pauses, resumes and resets", () => {
-    let s = create(60).state;
-    expect(s).toEqual({ duration: 60, endsAt: null, left: null, rang: null });
-    s = update(s, { action: "start" }, t0).state;
-    expect(s.endsAt).toBe(t0 + 60_000);
-    s = update(s, { action: "pause" }, t0 + 20_000).state;
-    expect(s).toMatchObject({ endsAt: null, left: 40 });
-    s = update(s, { action: "start" }, t0 + 100_000).state;
-    expect(s).toMatchObject({ endsAt: t0 + 140_000, left: null });
-    s = update(s, { action: "reset" }, t0 + 101_000).state;
-    expect(s).toEqual({ duration: 60, endsAt: null, left: null, rang: null });
-  });
-
-  it("rings only when its time is up, and a new duration stops it", () => {
-    let s = update(create(60).state, { action: "start" }, t0).state;
-    expect(update(s, { action: "ring" }, t0 + 30_000).state.rang).toBeNull();
-    s = update(s, { action: "ring" }, t0 + 60_000).state;
-    expect(s).toMatchObject({ endsAt: null, rang: t0 + 60_000 });
-    const r = update(s, { duration: 300 }, t0);
-    expect(r.state).toEqual({ duration: 300, endsAt: null, left: null, rang: null });
-    expect(r.title).toBe("Timer · 5 min");
-  });
-
-  it("defaults to 25 min and clamps durations", () => {
-    expect(create().state.duration).toBe(1500);
-    expect(create(0).state.duration).toBe(1);
-    expect(create(1e9).state.duration).toBe(86_400);
-  });
-
-  it("labels durations", () => {
-    expect(durationLabel(45)).toBe("45 s");
-    expect(durationLabel(1500)).toBe("25 min");
-    expect(durationLabel(5400)).toBe("1 h 30 min");
-  });
-
-  it("is rung by the core: the window is marked and a notification goes out", async () => {
-    vi.useFakeTimers({ now: t0 });
-    const sent: AppNotification[] = [];
-    core.notifications.on("notification", (n) => sent.push(n));
-    const w = await core.call("window.open", { kind: "timer", input: { duration: 90 } });
-    await core.call("window.update", { id: w.id, state: { action: "start" } });
-    vi.advanceTimersByTime(89_000);
-    expect(sent).toEqual([]);
-    vi.advanceTimersByTime(1_000);
-    expect(sent).toMatchObject([{ source: "timer", windowId: w.id, title: "1 min 30 s timer · done", urgent: true }]);
-    expect(core.windows.list().find((x) => x.id === w.id)!.state).toMatchObject({ endsAt: null, rang: t0 + 90_000 });
-  });
-
-  it("doesn't ring a timer that was paused or closed", async () => {
-    vi.useFakeTimers({ now: t0 });
-    const sent: AppNotification[] = [];
-    core.notifications.on("notification", (n) => sent.push(n));
-    const a = await core.call("window.open", { kind: "timer", input: { duration: 10 } });
-    const b = await core.call("window.open", { kind: "timer", input: { duration: 10 } });
-    await core.call("window.update", { id: a.id, state: { action: "start" } });
-    await core.call("window.update", { id: b.id, state: { action: "start" } });
-    await core.call("window.update", { id: a.id, state: { action: "pause" } });
-    await core.call("window.close", { id: b.id });
-    vi.advanceTimersByTime(60_000);
-    expect(sent).toEqual([]);
   });
 });
 

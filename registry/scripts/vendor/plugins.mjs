@@ -31,6 +31,15 @@ export const pluginCommandId = (id        , name        ) => `plugin:${id}.${nam
 /** The settings key of a plugin's setting: "plugins.jan.pomodoro.minutes". */
 export const pluginSettingKey = (id        , key        ) => `plugins.${id}.${key}`;
 
+/**
+ * A built-in plugin's window kind from before it was a plugin ("timer"): what its windows on saved
+ * boards, the CLI and tools already say, so moving a feature into a plugin changes no window's kind.
+ */
+export const LEGACY_KIND = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** The kind of a plugin's window type: its `kind` as the core reports it, else plugin:<id>/<name>. */
+export const windowKindOf = (id        , w                                                 ) => w.kind ?? pluginKind(id, w.name);
+
 /** A plugin window kind's plugin and name, or null for any other kind. */
 export function parsePluginKind(kind        )                                          {
   const m = /^plugin:([^/]+)\/(.+)$/.exec(kind);
@@ -78,6 +87,14 @@ export const PLUGIN_PERMISSIONS = {
 // ── manifest ─────────────────────────────────────────────
 
 /** A window type a plugin adds; its kind is `plugin:<id>/<name>`. */
+
+
+
+
+
+
+
+
 
 
 

@@ -1,0 +1,13 @@
+{
+  "name": "@cmd/plugins",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "The built-in plugins' workspace: what their sources import, for the editor, typecheck and tests. Each plugins/<name>/ is a plugin of its own (scripts/build-plugins.mjs builds them).",
+  "devDependencies": {
+    "@cmd/api": "workspace:*",
+    "@types/node": "~24.19.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.3.0"
+  }
+}

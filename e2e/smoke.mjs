@@ -1886,6 +1886,12 @@ await scenario("magic", async () => {
       offered[0] === "Terminal" && offered.indexOf("Counter") > offered.indexOf("Text Editor") && offered.at(-1) === "New Widget with Magic" && !!timer && (await win.locator(".palette").count()) === 0,
       `New… lists windows, then widgets, then Magic, and opens what you type (${offered.join(", ")}; timer ${!!timer}, palette ${await win.locator(".palette").count()})`,
     );
+    // The Timer is a built-in plugin (plugins/timer) under its old kind: its view half draws it, and Start runs it in its core half.
+    const timerTile = win.locator(`.tile[data-pane="${timer?.id}"] [data-plugin="cmd.timer"]`);
+    await timerTile.locator(".ui-dial").waitFor({ timeout: 10_000 }).catch(expired("the Timer's dial"));
+    await timerTile.locator(".ui-tb-button", { hasText: "Start" }).click().catch(() => {});
+    const running = await until(async () => (await call("window.list")).find((x) => x.id === timer?.id)?.state?.endsAt, Boolean);
+    check(!!running && (await timerTile.locator(".ui-dial-caption").textContent().catch(() => ""))?.startsWith("ends "), `the Timer, a built-in plugin, draws its dial and starts (${running})`);
     if (timer) await call("window.close", { id: timer.id });
 
     // Built-in widgets: Live Diff shows a repository's changes; Agent Activity opens from the library too.

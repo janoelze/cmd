@@ -234,17 +234,6 @@
       "commands": []
     },
     {
-      "id": "timer",
-      "title": "Timer",
-      "description": "A countdown that tells you when it's done.",
-      "icon": "timer",
-      "kind": "core",
-      "widgets": [
-        "Timer"
-      ],
-      "commands": []
-    },
-    {
       "id": "visualizer",
       "title": "Visualizer",
       "description": "MilkDrop visuals that move to the music.",
@@ -263,6 +252,17 @@
       "kind": "core",
       "widgets": [
         "Jam"
+      ],
+      "commands": []
+    },
+    {
+      "id": "cmd.timer",
+      "title": "Timer",
+      "description": "A countdown that tells you when it's done.",
+      "icon": "timer",
+      "kind": "included",
+      "widgets": [
+        "Timer"
       ],
       "commands": []
     }

@@ -60,11 +60,20 @@ function PluginWindow({ win, focused, plugin, provider, makeHandle }: WindowView
   );
 }
 
-/** A window's content when its kind has no view: a plugin's says why, the rest name the kind. */
+/** A window's content when its kind has no view: a plugin's says why (also a built-in plugin's, by its legacy kind: "timer"), the rest name the kind. */
 export function MissingView({ kind }: { kind: string }) {
-  const ref = parsePluginKind(kind);
+  const list = usePluginList();
+  const ref = parsePluginKind(kind) ?? builtinKind(list.plugins, kind);
+  // Until the plugins are listed, a kind may still turn out to be a built-in plugin's.
+  if (!ref && !list.loaded) return <EmptyState compact icon={<Spinner size={14} />} />;
   if (!ref) return <EmptyState compact icon="warning">No view registered for “{kind}” windows.</EmptyState>;
   return <PluginMissing plugin={ref.plugin} name={ref.name} />;
+}
+
+/** The built-in plugin whose window type has this kind as its legacyKind. */
+function builtinKind(plugins: PluginInfo[], kind: string): { plugin: string; name: string } | null {
+  for (const p of plugins) for (const w of p.contributes.windows) if (w.kind === kind) return { plugin: p.id, name: w.name };
+  return null;
 }
 
 function PluginMissing({ plugin: id, name }: { plugin: string; name: string }) {
@@ -73,7 +82,8 @@ function PluginMissing({ plugin: id, name }: { plugin: string; name: string }) {
   const p = list.plugins.find((x) => x.id === id);
   const setEnabled = (on: boolean) => void cmd.call("plugins.setEnabled", { id, enabled: on }).catch(() => {});
   const reload = () => void cmd.call("plugins.reload", { id }).catch(() => {});
-  if (!list.enabled) return <Problem icon="puzzle-piece" title="Plugins are off" body="Turn them on in Settings → Plugins to open this window." action={<Button onClick={() => cmd.openSettings("plugins")}>Open Settings</Button>} />;
+  // Safe mode stops only plugins from outside cmd: a built-in one still runs.
+  if (!list.enabled && p?.source !== "builtin") return <Problem icon="puzzle-piece" title="Plugins are off" body="Turn them on in Settings → Plugins to open this window." action={<Button onClick={() => cmd.openSettings("plugins")}>Open Settings</Button>} />;
   if (!p) return <Problem icon="puzzle-piece" title={`${id} isn't installed`} body="This window belongs to a plugin. Install it again to open the window." />;
   if (!p.enabled || p.state === "disabled") return <Problem icon="puzzle-piece" title={`${p.title} is off`} body="Turn it on to open this window." action={<Button onClick={() => setEnabled(true)}>Turn On</Button>} />;
   if (p.state === "failed") return <Problem icon="warning" title={`${p.title} couldn't start`} error={p.error} action={<Button onClick={reload}>Reload</Button>} />;

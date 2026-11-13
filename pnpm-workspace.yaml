@@ -2,6 +2,7 @@ packages:
   - packages/*
   - apps/*
   - tools/*
+  - plugins
 allowBuilds:
   node-pty: true
   electron: true

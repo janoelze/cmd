@@ -150,3 +150,43 @@ describe("the package graph", () => {
     expect(fixed, `Run pnpm layout-debt to drop:\n${fixed.join("\n")}`).toEqual([]);
   });
 });
+
+/**
+ * Built-in plugins (plugins/<name>/src) are first-party but built only on the plugin API, as anyone's
+ * would be: they import @cmd/api and its entries, React (react, react/jsx-runtime) and their own
+ * files, never cmd's packages or apps, nor another plugin. Their core half (src/main.ts, src/core/)
+ * runs in Node and may use Node's modules ("node:…"), like any plugin's; their view half
+ * (src/view.tsx, src/view/) is the only part that may import React. No debt: none of this is allowed.
+ */
+describe("built-in plugins import only the plugin API", () => {
+  const API = /^@cmd\/api(\/(view|react|ui|tokens))?$/;
+  const REACT = /^react(\/jsx-runtime)?$/;
+  const offences: string[] = [];
+  let seen = 0;
+  for (const f of files("plugins")) {
+    const m = /^plugins\/([^/]+)\/(src|test)\/(.*)$/.exec(f);
+    if (!m) continue;
+    seen++;
+    const [, plugin, where, rest] = m as unknown as [string, string, string, string];
+    const core = where === "src" && (rest === "main.ts" || rest.startsWith("core/"));
+    const view = where === "src" && (rest === "view.tsx" || rest.startsWith("view/"));
+    for (const { spec } of importsOf(fs.readFileSync(path.join(root, f), "utf8"))) {
+      if (spec.startsWith(".")) {
+        const target = path.normalize(path.join(path.dirname(f), spec));
+        if (!target.startsWith(`plugins/${plugin}/`)) offences.push(`${f}: ${spec}, outside the plugin`);
+        else if (where === "src" && target.startsWith(`plugins/${plugin}/test/`)) offences.push(`${f}: ${spec}, a test from shipped code`);
+        continue;
+      }
+      if (where === "test" && (spec === "vitest" || spec.startsWith("node:"))) continue;
+      if (API.test(spec)) continue;
+      if (REACT.test(spec) && (view || where === "test")) continue;
+      if (spec.startsWith("node:") && core) continue;
+      offences.push(`${f}: ${spec}, ${REACT.test(spec) ? "React only in the view half (src/view.tsx, src/view/)" : spec.startsWith("node:") ? "Node only in the core half (src/main.ts, src/core/)" : "not the plugin API"}`);
+    }
+  }
+
+  it("has none that do otherwise", () => {
+    expect(seen).toBeGreaterThan(0);
+    expect(offences).toEqual([]);
+  });
+});

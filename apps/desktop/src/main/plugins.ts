@@ -66,23 +66,30 @@ ipcMain.handle("plugin-host-shims", (_e, modules: unknown) => {
 const headers = (type: string) => ({ "content-type": type, "access-control-allow-origin": "*", "cache-control": "no-cache" });
 const refuse = (status: number, text: string) => new Response(text, { status, headers: { "content-type": "text/plain", "access-control-allow-origin": "*" } });
 
-/** Serve cmd-plugin:// (call in app.whenReady); the core is asked where each plugin's folder is. */
+/**
+ * Serve cmd-plugin:// (call in app.whenReady); the core is asked where each plugin's folder is, over a
+ * connection of its own for that question only (at most once a second): built-in plugins' views load at
+ * every launch, and a connection kept open would outlive a core restart as one client too few.
+ */
 export function servePlugins(socketPath: string): void {
-  let conn: Connection | null = null;
   let folders: Map<string, string> = new Map();
   let fetchedAt = 0;
-  const list = async (): Promise<Map<string, string>> => {
-    if (Date.now() - fetchedAt < 1000) return folders;
-    if (!conn) {
-      conn = await connect(socketPath);
-      const c = conn;
-      void c.closed.then(() => conn === c && (conn = null));
+  let asking: Promise<Map<string, string>> | null = null;
+  const ask = async (): Promise<Map<string, string>> => {
+    const conn: Connection = await connect(socketPath);
+    try {
+      if (!conn.client.has("plugins.list")) return folders;
+      const r = await conn.client.call("plugins.list", {});
+      folders = new Map(r.plugins.map((p: PluginInfo) => [p.id, p.path]));
+      fetchedAt = Date.now();
+      return folders;
+    } finally {
+      conn.close();
     }
-    if (!conn.client.has("plugins.list")) return folders;
-    const r = await conn.client.call("plugins.list", {});
-    folders = new Map(r.plugins.map((p: PluginInfo) => [p.id, p.path]));
-    fetchedAt = Date.now();
-    return folders;
+  };
+  const list = (): Promise<Map<string, string>> => {
+    if (Date.now() - fetchedAt < 1000) return Promise.resolve(folders);
+    return (asking ??= ask().finally(() => (asking = null)));
   };
   protocol.handle("cmd-plugin", async (req) => {
     const url = new URL(req.url);

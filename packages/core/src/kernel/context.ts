@@ -23,7 +23,6 @@ import type { SummaryService } from "../summaries/service.ts";
 import type { PaneManager } from "../terminals/panes.ts";
 import type { CommandLog } from "../terminals/commands.ts";
 import type { ClosedWindows, WindowManager, WindowTypes } from "../windows/index.ts";
-import type { TimerAlarms } from "../windows/timers.ts";
 import type { WorkspaceManager } from "../workspaces/manager.ts";
 import type { WidgetTokens } from "../data/widgets.ts";
 import type { PreviewBroker } from "../widgets/previews.ts";
@@ -67,7 +66,6 @@ export interface Services {
   windowTypes: WindowTypes;
   windows: WindowManager;
   closed: ClosedWindows;
-  timers: TimerAlarms;
   summaries: SummaryService;
   journal: JournalService;
   magic: MagicService;
@@ -107,7 +105,7 @@ export interface CoreActions {
 
 export type CoreContext = Services & CoreActions;
 
-const SERVICES: (keyof Services)[] = ["settings", "store", "scheduler", "data", "views", "sessions", "usage", "secrets", "ai", "panes", "commands", "agents", "homes", "naming", "transcripts", "notifications", "workspaces", "windowTypes", "windows", "closed", "timers", "summaries", "journal", "magic", "actions", "widgetTokens", "server", "subscriptions", "agentSetup", "search", "library", "previews", "windowOps", "remote", "resources", "processes", "watches", "sqlite", "stats", "plugins"];
+const SERVICES: (keyof Services)[] = ["settings", "store", "scheduler", "data", "views", "sessions", "usage", "secrets", "ai", "panes", "commands", "agents", "homes", "naming", "transcripts", "notifications", "workspaces", "windowTypes", "windows", "closed", "summaries", "journal", "magic", "actions", "widgetTokens", "server", "subscriptions", "agentSetup", "search", "library", "previews", "windowOps", "remote", "resources", "processes", "watches", "sqlite", "stats", "plugins"];
 
 /** The context over `owner`'s services (read when used, so a service may take the context before the ones it calls exist). */
 export function contextOf(owner: Partial<Services>, actions: CoreActions): CoreContext {

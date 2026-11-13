@@ -321,8 +321,13 @@ export interface PluginContext {
 
   /** @since 1.0.0 */
   readonly notifications: {
-    /** A notification, through cmd's (it decides whether to show it as a system notification); `window` marks that window. @since 1.0.0 */
-    notify(options: { title: string; body: string; window?: WindowId }): Promise<void>;
+    /**
+     * A notification, through cmd's (it decides whether to show it as a system notification); `window` marks that
+     * window. `alarm`: it is something people set to go off (a timer that ended): it needs them now, and shows even
+     * when they turned off notifications from widgets.
+     * @since 1.0.0
+     */
+    notify(options: { title: string; body: string; window?: WindowId; alarm?: boolean }): Promise<void>;
   };
 
   /** Your own key-value store (JSON values), kept by cmd per plugin. @since 1.0.0 */

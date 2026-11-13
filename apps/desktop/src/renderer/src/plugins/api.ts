@@ -9,7 +9,7 @@
 import type { Agent as ApiAgent, Disposable, Json, OpenOptions, Terminal as ApiTerminal, Window as ApiWindow, Workspace as ApiWorkspace } from "@cmd/api";
 import type { Command as ApiCommand, CommandContext as ApiCommandContext, MenuEntry as ApiMenuEntry, Placement, ToastOptions, ViewContext, WindowHandle, WindowStatus as ApiWindowStatus, WindowViewProvider } from "@cmd/api/view";
 import { API_VERSION } from "@cmd/api/view";
-import { pluginCommandId, pluginKind, pluginSettingKey, type Agent, type AppWindow, type Method, type Pane, type Params, type PluginInfo, type Result, type Settings, type Workspace, type WorkspaceId } from "@cmd/protocol";
+import { pluginCommandId, pluginSettingKey, windowKindOf, type Agent, type AppWindow, type Method, type Pane, type Params, type PluginInfo, type Result, type Settings, type Workspace, type WorkspaceId } from "@cmd/protocol";
 import { isIconName } from "@cmd/ui";
 import type { MenuEntry } from "../lib/context.ts";
 import type { WindowStatus } from "../lib/windowActions.ts";
@@ -201,8 +201,9 @@ export function createViewContext(info: PluginInfo, host: AppHost): PluginContex
 
     windows: {
       registerView(name, provider) {
-        if (!info.contributes.windows.some((w) => w.name === name)) throw new Error(`registerView: "${name}" isn't in contributes.windows of ${id}'s package.json`);
-        const kind = pluginKind(id, name);
+        const contributed = info.contributes.windows.find((w) => w.name === name);
+        if (!contributed) throw new Error(`registerView: "${name}" isn't in contributes.windows of ${id}'s package.json`);
+        const kind = windowKindOf(id, contributed);
         const view: WindowView = {
           kind,
           View: host.windowComponent(info, provider, (win) => windowHandle(win)),

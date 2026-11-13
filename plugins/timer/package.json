@@ -1,0 +1,19 @@
+{
+  "name": "cmd-plugin-timer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A countdown that tells you when it's done.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": { "cmd": "^1.0.0" },
+  "cmd": {
+    "id": "cmd.timer",
+    "title": "Timer",
+    "icon": "timer",
+    "main": "dist/main.js",
+    "view": "dist/view.js",
+    "contributes": {
+      "windows": [{ "name": "timer", "title": "Timer", "icon": "timer", "role": "widget", "description": "A countdown that tells you when it's done.", "legacyKind": "timer" }]
+    }
+  }
+}

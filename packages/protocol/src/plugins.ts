@@ -30,6 +30,15 @@ export const pluginCommandId = (id: string, name: string) => `plugin:${id}.${nam
 /** The settings key of a plugin's setting: "plugins.jan.pomodoro.minutes". */
 export const pluginSettingKey = (id: string, key: string) => `plugins.${id}.${key}`;
 
+/**
+ * A built-in plugin's window kind from before it was a plugin ("timer"): what its windows on saved
+ * boards, the CLI and tools already say, so moving a feature into a plugin changes no window's kind.
+ */
+export const LEGACY_KIND = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** The kind of a plugin's window type: its `kind` as the core reports it, else plugin:<id>/<name>. */
+export const windowKindOf = (id: string, w: Pick<PluginWindowContribution, "name" | "kind">) => w.kind ?? pluginKind(id, w.name);
+
 /** A plugin window kind's plugin and name, or null for any other kind. */
 export function parsePluginKind(kind: string): { plugin: string; name: string } | null {
   const m = /^plugin:([^/]+)\/(.+)$/.exec(kind);
@@ -88,6 +97,14 @@ export interface PluginWindowContribution {
   description?: string;
   /** What `open` routes to it. */
   opens?: OpenRuleInfo;
+  /**
+   * Built-in plugins only: the kind the window type had when it was part of cmd ("timer"), kept
+   * as its kind (LEGACY_KIND) so windows saved with it, scripts and tools keep working. A plugin
+   * from anywhere else that sets it doesn't load.
+   */
+  legacyKind?: string;
+  /** In PluginInfo: its window kind, set by the core (plugin:<id>/<name>, or a built-in plugin's legacyKind); absent in a parsed manifest. */
+  kind?: string;
 }
 
 /** A command a plugin adds: in the palette and the Plugins menu, its id `plugin:<id>.<name>`. */

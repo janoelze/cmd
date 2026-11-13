@@ -36,6 +36,8 @@ export interface WindowType<S extends Record<string, unknown> = Record<string, u
   iconUrl?: string;
   /** The plugin that adds it. */
   plugin?: string;
+  /** Its plugin comes with cmd: the Widget Library and New… list it with cmd's own. */
+  builtin?: boolean;
   /**
    * "window" (default): where you work; File menu, `open`, routing.
    * "widget": shows something at a glance; offered in the Widget Library (docs/16-widgets.md).

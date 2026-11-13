@@ -12,9 +12,11 @@ export interface PluginList {
   /** The plugin API version the core speaks. */
   api: string;
   plugins: PluginInfo[];
+  /** The core has answered (a window of an unknown kind may be a built-in plugin's until then). */
+  loaded: boolean;
 }
 
-let list: PluginList = { enabled: true, api: "", plugins: [] };
+let list: PluginList = { enabled: true, api: "", plugins: [], loaded: false };
 const listeners = new Set<() => void>();
 let started = false;
 
@@ -24,8 +26,8 @@ function set(next: PluginList): void {
 }
 
 async function load(): Promise<void> {
-  if (!cmd.has("plugins.list")) return set({ enabled: true, api: "", plugins: [] });
-  set(await cmd.call("plugins.list", {}));
+  if (!cmd.has("plugins.list")) return set({ enabled: true, api: "", plugins: [], loaded: true });
+  set({ ...(await cmd.call("plugins.list", {})), loaded: true });
 }
 
 /** Follow the core's list: read on every connection, then from plugins.changed. Once per page. */

@@ -68,7 +68,7 @@ export function readPlugin(dir: string, source: PluginSource): Found {
   return { id: r.value.id, dir, source, manifest: r.value, raw, errors: [] };
 }
 
-/** The plugin folders in `root` (each a folder with a package.json; dot-folders skipped). */
+/** The plugin folders in `root` (each a folder with a package.json; dot-folders and node_modules, the built-in plugins' workspace's, skipped). */
 function scan(root: string | null, source: PluginSource): Found[] {
   if (!root) return [];
   let names: fs.Dirent[];
@@ -79,7 +79,7 @@ function scan(root: string | null, source: PluginSource): Found[] {
     return [];
   }
   return names
-    .filter((d) => (d.isDirectory() || d.isSymbolicLink()) && !d.name.startsWith(".") && fs.existsSync(path.join(root, d.name, "package.json")))
+    .filter((d) => (d.isDirectory() || d.isSymbolicLink()) && !d.name.startsWith(".") && d.name !== "node_modules" && fs.existsSync(path.join(root, d.name, "package.json")))
     .map((d) => readPlugin(path.join(root, d.name), source));
 }
 

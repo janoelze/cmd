@@ -56,7 +56,13 @@ for (const name of Object.keys(cliPkg.dependencies)) if (name.startsWith("@cmd/"
 // Built-in plugins (plugins/<name>/, found from packages/core/src/plugins/discover.ts as
 // <code root>/plugins). @cmd/api, which their core halves import, is staged above as a
 // dependency of the core; the CLI's `cmd plugin new` points a new plugin's editor at its types.
-copy("plugins", "plugins");
+// What a plugin needs at run time: package.json, dist/, its icons and themes, a native helper's build;
+// not the workspace's node_modules, sources, tests, or a native helper's sources.
+fs.cpSync(path.join(root, "plugins"), path.join(out, "plugins"), {
+  recursive: true,
+  dereference: true,
+  filter: (src) => !/\/plugins\/(node_modules|package\.json$|tsconfig\.json$)|\/plugins\/[^/]+\/(src|test|node_modules)(\/|$)|\/native\/.+\.[mhc]$/.test(src.slice(root.length)),
+});
 // @cmd/api's types as declarations (packages/api/types), for the tsconfig `cmd plugin new` writes
 // (packages/cli/src/plugins.ts apiTypesDir): the sources import the kit, which isn't staged.
 execFileSync(process.execPath, [path.join(findPackage(root, "typescript"), "bin/tsc"), "-p", path.join(root, "packages/api/tsconfig.json"), "--noEmit", "false", "--declaration", "--emitDeclarationOnly", "--outDir", path.join(out, "packages/api/types")], { stdio: "inherit" });

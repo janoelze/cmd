@@ -247,8 +247,13 @@ export class NotificationCenter extends EventEmitter<{ notification: [AppNotific
   }
 
   /** News about a window cmd made for you (a session summary is written); clicking it shows the window. */
-  window(windowId: WindowId, source: "summary" | "timer", title: string, body: string): void {
-    this.#emit({ source, paneId: null, windowId, title, body, alert: true, urgent: source === "timer" });
+  window(windowId: WindowId, source: "summary", title: string, body: string): void {
+    this.#emit({ source, paneId: null, windowId, title, body, alert: true, urgent: false });
+  }
+
+  /** An alarm someone set went off (a Timer, a plugin's notify with `alarm`): urgent, and shown whatever widgets may say. */
+  alarm(windowId: WindowId | null, title: string, body: string): void {
+    this.#emit({ source: "timer", paneId: null, ...(windowId ? { windowId } : {}), title, body, alert: true, urgent: true });
   }
 
   #mark(pane: Pane, a: Omit<Attention, "at">): void {

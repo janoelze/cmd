@@ -58,7 +58,7 @@ describe("registries", () => {
     // core's plugin host and drawn by its view half's registerView, which the renderer maps onto the window
     // registry in one place; no literal plugin kind sits in either registry.
     expect([...coreKinds, ...views].filter((k) => k.startsWith("plugin:"))).toEqual([]);
-    expect(read("apps/desktop/src/renderer/src/plugins/api.ts")).toContain("const kind = pluginKind(id, name);");
+    expect(read("apps/desktop/src/renderer/src/plugins/api.ts")).toContain("const kind = windowKindOf(id, contributed);");
     expect(read("apps/desktop/src/renderer/src/plugins/app.ts")).toContain("registerView: registerWindowView,");
   });
 

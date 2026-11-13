@@ -7,7 +7,7 @@
 
 
 import { ICON_NAMES } from "./icons.gen.mjs";
-import { PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, PLUGIN_SETTING,                                                                                                                                                                                                           } from "./plugins.mjs";
+import { LEGACY_KIND, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, PLUGIN_SETTING,                                                                                                                                                                                                           } from "./plugins.mjs";
 
 // ── semver ───────────────────────────────────────────────
 
@@ -297,7 +297,7 @@ export function parsePluginManifest(json         )                              
     c.array(cb, "windows", "cmd.contributes").forEach((w, i) => {
       const at = `cmd.contributes.windows[${i}]`;
       if (!isObj(w)) return c.fail(at, "must be an object");
-      c.unknownKeys(w, at, ["name", "title", "icon", "role", "description", "opens"]);
+      c.unknownKeys(w, at, ["name", "title", "icon", "role", "description", "opens", "legacyKind"]);
       const name = c.string(w, "name", at, true);
       if (name !== undefined && !PLUGIN_NAME.test(name)) c.fail(`${at}.name`, `"${name}" must be lowercase letters, digits and dashes`);
       const role = w.role ?? "window";
@@ -306,7 +306,9 @@ export function parsePluginManifest(json         )                              
       const ic = c.pluginIcon(w, "icon", at) ?? icon;
       const desc = c.string(w, "description", at, false);
       const opens = parseOpens(c, w.opens, `${at}.opens`);
-      if (name && t) contributes.windows.push({ name, title: t, icon: ic, role: role                       , ...(desc ? { description: desc } : {}), ...(opens ? { opens } : {}) });
+      const legacy = c.string(w, "legacyKind", at, false);
+      if (legacy !== undefined && !LEGACY_KIND.test(legacy)) c.fail(`${at}.legacyKind`, `"${legacy}" must be lowercase letters, digits and dashes (a kind cmd's own windows had)`);
+      if (name && t) contributes.windows.push({ name, title: t, icon: ic, role: role                       , ...(desc ? { description: desc } : {}), ...(opens ? { opens } : {}), ...(legacy && LEGACY_KIND.test(legacy) ? { legacyKind: legacy } : {}) });
     });
     c.array(cb, "commands", "cmd.contributes").forEach((x, i) => {
       const at = `cmd.contributes.commands[${i}]`;

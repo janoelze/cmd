@@ -33,6 +33,8 @@ export interface PluginRuntime {
   commands: Map<string, (...args: Json[]) => unknown>;
   handlers: Map<string, (params: Json, caller: Caller) => unknown>;
   providers: Map<string, WindowTypeProvider>;
+  /** Its window types' kinds, by name (plugin:<id>/<name>, or a built-in plugin's legacyKind). */
+  kinds: Map<string, string>;
   /** Run plugin code nobody waits on (a listener): a throw or rejection turns the plugin off. */
   guard(what: string, fn: () => unknown): void;
   /** Run any plugin command, by its app id. */
@@ -198,7 +200,10 @@ export function createPluginContext(rt: PluginRuntime, deps: ApiDeps, log = logg
     if (!list.some((x) => x.name === name)) throw new Error(`"${name}" isn't in ${where} of ${id}'s package.json`);
   };
   /** A window kind: one of this plugin's windows by its name, else as given ("browser"). */
-  const kindOf = (kind: string) => (m.contributes.windows.some((w) => w.name === kind) ? pluginKind(id, kind) : kind);
+  const kindOf = (kind: string) => {
+    const w = m.contributes.windows.find((x) => x.name === kind);
+    return w ? (rt.kinds.get(w.name) ?? pluginKind(id, kind)) : kind;
+  };
   const workspaceOf = (ws: string | undefined) => ws ?? currentWorkspace(core).id;
   const window = async (wid: string) => {
     const w = core.windows.list().find((x) => x.id === wid);
@@ -226,7 +231,7 @@ export function createPluginContext(rt: PluginRuntime, deps: ApiDeps, log = logg
       registerType(name, provider) {
         declared(m.contributes.windows, name, "contributes.windows");
         if (typeof provider?.create !== "function") throw new Error(`windows.registerType("${name}"): the provider needs a create function`);
-        if (rt.providers.has(name)) throw new Error(`${pluginKind(id, name)} already has a provider`);
+        if (rt.providers.has(name)) throw new Error(`${kindOf(name)} already has a provider`);
         const p = provider as unknown as WindowTypeProvider;
         rt.providers.set(name, p);
         return scope.add(() => rt.providers.get(name) === p && rt.providers.delete(name));
@@ -299,10 +304,10 @@ export function createPluginContext(rt: PluginRuntime, deps: ApiDeps, log = logg
 
     notifications: {
       notify: async (o) => {
-        if (o.window) {
-          await window(o.window);
-          core.notifications.widget({ windowId: o.window, title: o.title, body: o.body, urgent: false, muted: false });
-        } else core.notifications.info(o.title, o.body);
+        if (o.window) await window(o.window);
+        if (o.alarm) core.notifications.alarm(o.window ?? null, o.title, o.body);
+        else if (o.window) core.notifications.widget({ windowId: o.window, title: o.title, body: o.body, urgent: false, muted: false });
+        else core.notifications.info(o.title, o.body);
       },
     },
 

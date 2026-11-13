@@ -2,6 +2,8 @@ node_modules/
 dist/
 # The test plugin's build is checked in: the app's tests and the e2e load it as a plugin author ships it.
 !apps/desktop/test/fixtures/plugins/*/dist/
+# So are the built-in plugins' (scripts/build-plugins.mjs; test/builtin-plugins.test.ts keeps them current).
+!plugins/*/dist/
 out/
 out-dev/
 .cmd-dev*

@@ -38,7 +38,7 @@ export class WidgetLibrary {
       .filter((t) => t.role === "widget" && t.kind !== "magic" && (!t.tags?.includes("developer") || settings.settings["widgets.developer"]))
       .map((t): WidgetEntry => ({
         ref: `type:${t.kind}`,
-        source: t.plugin ? "plugin" : "builtin",
+        source: t.plugin && !t.builtin ? "plugin" : "builtin",
         ...(t.plugin ? { plugin: t.plugin } : {}),
         kind: t.kind,
         title: t.title,

@@ -47,7 +47,6 @@ import { createClosed } from "../windows/closed.ts";
 import { registerBuiltins, WindowTypes, type ClosedWindows, type WindowManager } from "../windows/index.ts";
 import { createWindows } from "../windows/manager.ts";
 import { WindowOps } from "../windows/ops.ts";
-import { createTimers, type TimerAlarms } from "../windows/timers.ts";
 import { createWorkspaces, type WorkspaceManager } from "../workspaces/manager.ts";
 import type { Connection, Served } from "./connection.ts";
 import { contextOf, type CoreContext } from "./context.ts";
@@ -164,7 +163,6 @@ export class Core {
   readonly subscriptions: Subscriptions;
   readonly windows: WindowManager;
   readonly windowOps: WindowOps;
-  readonly timers: TimerAlarms;
   readonly closed: ClosedWindows;
   readonly secrets: SecretsService;
   readonly ai: AiService;
@@ -227,7 +225,6 @@ export class Core {
     this.windows = createWindows(ctx);
     this.windowOps = new WindowOps(ctx);
     this.windowOps.homeless();
-    this.timers = createTimers(ctx);
     this.closed = createClosed(ctx);
     this.windowOps.watchWindows();
     this.secrets = createSecrets(ctx, opts.secretsPath ?? null, opts.devKeys);

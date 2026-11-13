@@ -369,61 +369,6 @@ export const eventsType: WindowType<{ hidden: string[]; paused: boolean }> = {
 };
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 50) : []);
 
-/** Seconds. 0 h 0 m 1 s to 24 h. */
-const clampDuration = (n: unknown, fallback: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(86_400, Math.max(1, Math.round(n))) : fallback);
-
-/** "25 min", "1 h 30 min", "45 s". */
-export function durationLabel(s: number): string {
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  return [h ? `${h} h` : "", m ? `${m} min` : "", sec && !h ? `${sec} s` : ""].filter(Boolean).join(" ") || "0 s";
-}
-
-/**
- * A countdown. `duration` (s) is what it counts from; running, `endsAt` is when
- * it ends; paused, `left` (s) is what is left; `rang` is when it last ended. The
- * core rings it (timers.ts), so it ends on time in any workspace, app open or not.
- */
-export interface TimerState extends Record<string, unknown> {
-  duration: number;
-  endsAt: number | null;
-  left: number | null;
-  rang: number | null;
-}
-
-const timerTitle = (s: TimerState) => `Timer · ${durationLabel(s.duration)}`;
-
-export const timerType: WindowType<TimerState> = {
-  kind: "timer",
-  title: "Timer",
-  icon: "timer",
-  role: "widget",
-  description: "A countdown that tells you when it's done.",
-  create(input) {
-    const state: TimerState = { duration: clampDuration(input.duration, 25 * 60), endsAt: null, left: null, rang: null };
-    return { state, title: timerTitle(state) };
-  },
-  /** Patches: { duration } sets it and stops; { action: "start" | "pause" | "reset" | "ring" }. */
-  update(state, patch, now = Date.now()) {
-    let s: TimerState = { ...state };
-    if (patch.duration !== undefined) s = { duration: clampDuration(patch.duration, s.duration), endsAt: null, left: null, rang: null };
-    switch (patch.action) {
-      case "start":
-        if (s.endsAt === null) s = { ...s, endsAt: now + (s.left ?? s.duration) * 1000, left: null, rang: null };
-        break;
-      case "pause":
-        if (s.endsAt !== null) s = { ...s, left: Math.max(1, Math.ceil((s.endsAt - now) / 1000)), endsAt: null };
-        break;
-      case "reset":
-        s = { ...s, endsAt: null, left: null, rang: null };
-        break;
-      case "ring":
-        if (s.endsAt !== null && s.endsAt <= now + 1000) s = { ...s, endsAt: null, left: null, rang: now };
-        break;
-    }
-    return { state: s, title: timerTitle(s) };
-  },
-};
-
 /**
  * MilkDrop presets (butterchurn) moving to sound. `preset` is the one showing
  * (null: a random one), `source` what it listens to ("none", "mic"; Jam
@@ -690,7 +635,6 @@ export function registerBuiltins(types: WindowTypes): void {
   for (const t of FEATURE_TYPES) types.register(t);
   types.register(resourcesType);
   types.register(eventsType);
-  types.register(timerType);
   types.register(visualizerType);
   types.register(jamType);
 }

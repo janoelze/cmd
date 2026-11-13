@@ -4,18 +4,11 @@
 // rather than breaking plugins. The host provides this module at run time (never bundled
 // into a plugin), so plugins always draw with the app's current kit and tokens.
 
-import type { ComponentProps, FC, ReactElement, ReactNode, RefObject } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import * as Kit from "@cmd/ui";
+import { bind } from "./ui-bind.ts";
 
-/**
- * A kit component under the API's props: tsc checks that it accepts them (their types) and
- * still takes every one of them (their names), else names the props it dropped.
- */
-const bind =
-  <A,>() =>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  <C extends FC<A> & FC<any>>(c: C, ..._: [Exclude<keyof A, keyof ComponentProps<C>>] extends [never] ? [] : [kitDropped: Exclude<keyof A, keyof ComponentProps<C>>]): FC<A> =>
-    c;
+export * from "./ui-window.ts";
 
 /** A Phosphor icon's name ("timer", "caret-down"). @since 1.0.0 */
 export type IconName = Kit.IconName;
@@ -34,10 +27,23 @@ export type Option<T extends string> = T | { value: T; label?: ReactNode; icon?:
 
 // ── window pieces ────────────────────────────────────────
 
+/**
+ * What a View shows instead of its content: loading, empty (nothing yet), no results (after a
+ * filter) or an error, each with its title, a line and an action.
+ * @since 1.0.0
+ */
+export type ViewState =
+  | { kind: "loading"; title?: ReactNode }
+  | { kind: "empty"; icon?: IconName; title: ReactNode; text?: ReactNode; action?: ReactNode }
+  | { kind: "noResults"; title?: ReactNode; text?: ReactNode; action?: ReactNode }
+  | { kind: "error"; title: ReactNode; text?: ReactNode; action?: ReactNode };
+
 /** @since 1.0.0 */
 export interface ViewProps {
-  /** A Toolbar along its top. @since 1.0.0 */
+  /** A WindowToolbar (or Toolbar) along its top. @since 1.0.0 */
   toolbar?: ReactNode;
+  /** Shown in place of the body: loading, empty, no results, an error. @since 1.0.0 */
+  state?: ViewState | null;
   /** A line along its bottom. @since 1.0.0 */
   footer?: ReactNode;
   /** The window's inset around the content. @since 1.0.0 */
