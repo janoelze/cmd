@@ -1,4 +1,4 @@
-/* The Widget Library sheet (WidgetLibrary.tsx). */
+/* The Library sheet (WidgetLibrary.tsx): the widget cards, and the Plugins area's rows (library/). */
 
 /* The sheet itself (search, footer, headings, errors) is the kit's Dialog; this is the cards. */
 .wl-section { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -12,7 +12,9 @@
 
 /* The avatar: a stable colour per widget, its icon (built-in) or initial. */
 /* A full-colour tile; the glyph is near-white or near-black, whichever the tile's lightness calls for. */
-.wl-avatar { --hue: 240; --tile: hsl(var(--hue) var(--avatar)); position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-xl); background: var(--tile); color: oklch(from var(--tile) clamp(0.22, (0.72 - l) * 1000, 0.99) 0 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.18); }
+.wl-avatar, .lib-icon { --hue: 240; --tile: hsl(var(--hue) var(--avatar)); position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-xl); background: var(--tile); color: oklch(from var(--tile) clamp(0.22, (0.72 - l) * 1000, 0.99) 0 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.18); }
+.wl-avatar[data-image], .lib-icon[data-image] { background: none; box-shadow: none; }
+.wl-avatar[data-image] img, .lib-icon[data-image] img { width: 100%; height: 100%; border-radius: inherit; object-fit: contain; }
 .wl-initial { font: 650 19px/1 var(--font-ui); letter-spacing: -0.01em; }
 
 /* Name and kind beside the avatar; the description at the bottom, open space between. */
@@ -23,3 +25,41 @@
 .wl-desc { grid-column: 1 / -1; align-self: end; margin-top: var(--space-4); font: var(--text-sm) / 1.4 var(--font-ui); color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .wl-more { position: absolute; top: 10px; right: 8px; opacity: 0; }
 .wl-card:hover .wl-more, .wl-more:focus-visible { opacity: 1; }
+
+/* The toolbar: the two areas, then the search field (the Dialog's bar stretches it). */
+.widget-library .ui-dialog-bar { gap: var(--space-3); }
+.widget-library .ui-dialog-bar > .ui-tabs { flex: none; }
+
+/* Plugins: one row each, the icon, name and facts, the actions at the end. No boxes: rows sit on the sheet, a line apart. */
+.lib-list { display: flex; flex-direction: column; }
+.lib-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: start; padding: var(--space-3) 0; }
+.lib-row + .lib-row { box-shadow: inset 0 1px 0 var(--separator); }
+.lib-row[data-dim] .lib-icon, .lib-row[data-dim] .lib-row-title { opacity: var(--disabled-opacity); }
+.lib-row-body { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.lib-row-head { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; min-height: var(--control-h-sm); }
+.lib-row-title { font: 600 var(--text-base) / 1.25 var(--font-ui); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-row-meta { font: var(--text-sm) var(--font-ui); color: var(--text-dim); white-space: nowrap; }
+.lib-row-text { font: var(--text-sm) / 1.4 var(--font-ui); color: var(--text-dim); text-wrap: pretty; }
+.lib-row-text[data-tone] { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lib-row-text[data-tone="danger"] { color: var(--danger); }
+.lib-row-text[data-tone="warning"] { color: var(--warning); }
+.lib-row-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); font: var(--text-xs) var(--font-ui); }
+.lib-row-end { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h-sm); }
+.lib-dim { color: var(--text-dim); }
+.lib-loading { display: grid; place-items: center; padding: var(--space-6) 0; color: var(--text-dim); }
+
+/* A plugin's icon: a tile in its hue with the glyph (as the widget avatars), or its image. */
+.lib-icon { width: var(--control-h-lg); height: var(--control-h-lg); flex: none; border-radius: var(--radius-lg); }
+.lib-icon[data-size="lg"] { width: calc(var(--control-h-lg) * 1.5); height: calc(var(--control-h-lg) * 1.5); border-radius: var(--radius-xl); }
+
+/* The install confirmation. */
+.lib-install .ui-dialog-body { display: flex; flex-direction: column; gap: var(--space-3); }
+.lib-install-head { display: flex; align-items: center; gap: var(--space-3); }
+.lib-install-name { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+.lib-install-text { margin: 0; font: var(--text-md) / 1.45 var(--font-ui); color: var(--text); text-wrap: pretty; }
+.lib-install-text.lib-dim { color: var(--text-dim); }
+.lib-install-perms { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.lib-install-label { font: 600 var(--text-xs) var(--font-ui); color: var(--text-dim); }
+.lib-install-perms ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
+.lib-install-perms li { display: flex; align-items: center; gap: var(--space-2); font: var(--text-md) var(--font-ui); color: var(--text); }
+.lib-install-perms li svg, .lib-install-perms li .ui-icon { color: var(--text-dim); flex: none; }
