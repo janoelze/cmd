@@ -31,4 +31,6 @@ export * from "./pages.ts";
 export * from "./arrange.ts";
 export * from "./stats.ts";
 export * from "./nowplaying.ts";
+export * from "./plugins.ts";
+export * from "./plugin-check.ts";
 export * from "./format.ts";

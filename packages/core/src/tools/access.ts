@@ -138,6 +138,17 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "actions.run": "act", // a risky action is refused unless the person allowed it (actions/service.ts)
   "actions.stop": "act",
   "actions.pin": "never",
+  "plugins.list": "read", // an agent may see which plugins are installed; installing and running them is the person's
+  "plugins.setEnabled": "never",
+  "plugins.reload": "never",
+  "plugins.call": "never",
+  "plugins.command": "never",
+  "plugins.registry": "never",
+  "plugins.install": "never",
+  "plugins.uninstall": "never",
+  "plugins.update": "never",
+  "plugins.link": "never",
+  "plugins.unlink": "never",
   "quick.list": "never", // no tool runs Quick Commands yet (docs/58)
   "quick.save": "never",
   "quick.remove": "never",

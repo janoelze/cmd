@@ -158,6 +158,17 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "actions.run": "never",
   "actions.stop": "never",
   "actions.pin": "never",
+  "plugins.list": "never", // plugins are the Mac's: none reachable from a paired device (protocol plugins.ts)
+  "plugins.setEnabled": "never",
+  "plugins.reload": "never",
+  "plugins.call": "never",
+  "plugins.command": "never",
+  "plugins.registry": "never",
+  "plugins.install": "never",
+  "plugins.uninstall": "never",
+  "plugins.update": "never",
+  "plugins.link": "never",
+  "plugins.unlink": "never",
   "quick.list": "never", // Quick Commands are the Mac's for now (docs/58)
   "quick.save": "never",
   "quick.remove": "never",
@@ -553,6 +564,9 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "window.closedChanged": // window.closed and window.reopen aren't remote
     case "actions.changed":
     case "quick.changed":
+    case "plugins.changed":
+    case "plugins.event": // to the Mac's app, where plugins' views run
+    case "window.typesChanged":
     case "stats.changed":
     case "nowPlaying.changed":
     case "operator.changed":

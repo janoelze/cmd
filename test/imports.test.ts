@@ -19,6 +19,7 @@ const PARTS: [string, string][] = [
   ["packages/core/", "core"],
   ["packages/cli/", "cli"],
   ["packages/ui/", "ui"],
+  ["packages/api/", "api"],
   ["apps/desktop/src/main/", "desktop/main"],
   ["apps/desktop/src/preload/", "desktop/preload"],
   ["apps/desktop/src/renderer/", "desktop/renderer"],
@@ -34,7 +35,7 @@ const PARTS: [string, string][] = [
   ["test/", "test"],
   ["website/", "website"],
 ];
-const PACKAGES: Record<string, string> = { "@cmd/protocol": "packages/protocol", "@cmd/remote-crypto": "packages/remote-crypto", "@cmd/core": "packages/core", "@cmd/cli": "packages/cli", "@cmd/ui": "packages/ui", "@cmd/desktop": "apps/desktop", "@cmd/web": "apps/web", "@cmd/relay": "apps/relay", "@cmd/tours": "tools/tours" };
+const PACKAGES: Record<string, string> = { "@cmd/protocol": "packages/protocol", "@cmd/remote-crypto": "packages/remote-crypto", "@cmd/core": "packages/core", "@cmd/cli": "packages/cli", "@cmd/ui": "packages/ui", "@cmd/api": "packages/api", "@cmd/desktop": "apps/desktop", "@cmd/web": "apps/web", "@cmd/relay": "apps/relay", "@cmd/tours": "tools/tours" };
 
 /**
  * What the shipped code of each part may import: workspace parts, plus "node:" and
@@ -45,11 +46,13 @@ const ALLOWED: Record<string, { value: string[]; types?: string[] }> = {
   protocol: { value: ["node:"] },
   "remote-crypto": { value: [] },
   ui: { value: [] },
-  core: { value: ["protocol", "remote-crypto", "node:"] },
-  cli: { value: ["protocol", "remote-crypto", "core", "node:"] },
+  // The plugin API: its own types, the kit behind its UI facade; never core or app code.
+  api: { value: ["ui"] },
+  core: { value: ["protocol", "remote-crypto", "api", "node:"] },
+  cli: { value: ["protocol", "remote-crypto", "core", "api", "node:"] },
   "desktop/main": { value: ["protocol", "ui", "desktop/shared", "desktop/frames", "electron", "node:"] },
   "desktop/preload": { value: ["protocol", "desktop/shared", "electron", "node:"], types: ["desktop/main"] },
-  "desktop/renderer": { value: ["protocol", "ui", "remote-crypto", "desktop/shared"], types: ["desktop/preload", "electron"] },
+  "desktop/renderer": { value: ["protocol", "ui", "api", "remote-crypto", "desktop/shared"], types: ["desktop/preload", "electron"] },
   "desktop/shared": { value: ["protocol"] },
   web: { value: ["protocol", "remote-crypto", "ui"] },
   relay: { value: ["protocol", "node:"] },

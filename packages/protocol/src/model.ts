@@ -271,9 +271,11 @@ export interface HookTarget {
 
 /**
  * Window kind: a registered window type. Built-ins: "terminal", "browser",
- * "files", "text"; plugins can add more.
+ * "files", "text"; a plugin's are `plugin:<id>/<name>` (plugins.ts pluginKind).
  */
 export type WindowKind = string;
+/** A plugin's window kind ("plugin:jan.pomodoro/timer"); WindowKind admits it. */
+export type PluginWindowKind = `plugin:${string}/${string}`;
 
 /**
  * Anything the main pane lays out. Terminal windows are derived from panes
@@ -319,8 +321,10 @@ export interface OpenRuleInfo {
 export interface WindowTypeInfo {
   kind: WindowKind;
   title: string;
-  /** Phosphor icon name. */
+  /** Phosphor icon name (a plugin's type with an image icon: a fallback, "puzzle-piece"). */
   icon: string;
+  /** An image to draw instead of `icon`: a plugin's own icon file (cmd-plugin://…) or its generated one (a data: URL, generatedIconUrl). */
+  iconUrl?: string;
   opens: OpenRuleInfo;
   /** "window": where you work (File menu); "widget": shows something at a glance (the Widget Library). docs/16-widgets.md. */
   role: "window" | "widget";
@@ -330,17 +334,22 @@ export interface WindowTypeInfo {
   tags?: string[];
 }
 
-/** A widget in the Widget Library (docs/16-widgets.md): a built-in widget type, or one made with Magic. */
+/** A widget in the Widget Library (docs/16-widgets.md): a built-in widget type, one a plugin adds, or one made with Magic. */
 export interface WidgetEntry {
-  /** "magic:<widget id>" for widgets made with Magic, "type:<kind>" for built-in widgets. */
+  /** "magic:<widget id>" for widgets made with Magic, "type:<kind>" for built-in widgets and plugins' widgets. */
   ref: string;
-  source: "builtin" | "yours";
+  /** "plugin": a widget window type a plugin contributes (`plugin` says which). */
+  source: "builtin" | "yours" | "plugin";
+  /** The plugin's id, for source "plugin". */
+  plugin?: string;
   /** The window kind that shows it. */
   kind: WindowKind;
   title: string;
   description?: string;
   /** Phosphor icon name. */
   icon: string;
+  /** An image to draw instead of `icon` (a plugin's widget; as WindowTypeInfo.iconUrl). */
+  iconUrl?: string;
   /** Built-in widgets' tags ("developer"). */
   tags?: string[];
   /** What was first asked for; widgets made with Magic. */

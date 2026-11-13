@@ -67,6 +67,8 @@ notifications.when
 notifications.widgets
 open.handlers
 open.links
+plugins.enabled
+plugins.registry
 remote.access
 remote.client
 remote.deviceExpiryDays

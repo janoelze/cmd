@@ -17,6 +17,7 @@ import { exitCode } from "./exit.ts";
 import { hook } from "./hook.ts";
 import { TOOLS_HELP, toolsCommand } from "./tools.ts";
 import { QUICK_HELP, quickCommand } from "./quick.ts";
+import { PLUGINS_HELP, pluginsCommand, validatePlugin } from "./plugins.ts";
 
 const HELP = `cmd — terminal + agent workbench
 
@@ -58,6 +59,7 @@ ${STATS_HELP}
                                       (runs here, no core needed; see cmd magic --help)
   widget list | add <widget>          the Widget Library; put a widget in a workspace
   widget new|check|run|preview [dir]  make and check Magic widget folders (cmd widget --help)
+${PLUGINS_HELP}
   settings [get KEY | set KEY VALUE | reset KEY | path] [--json]
                                       list or change settings (applies live)
   settings secret KEY [--clear]       store an API key from stdin (pbpaste | cmd settings secret
@@ -67,7 +69,7 @@ ${REMOTE_HELP}
 env: ${ENV.socket} (default ${defaultSocketPath()})
 exit: 0 done, 1 failed, 2 bad usage (or a core of another version), 3 not found, 4 turned off, 5 not allowed, 6 the core doesn't have it`;
 
-const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "help"]);
+const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "help"]);
 
 /**
  * `cmd .`, `cmd ~/src/x`, `cmd ../y`: a folder to open as a workspace. A command name
@@ -116,7 +118,7 @@ const { values: opt, positionals: pos } = parseArgs({
     all: { type: "boolean" },
     "new-window": { type: "boolean", short: "n" },
     "git-root": { type: "boolean" },
-    clear: { type: "boolean" }, yes: { type: "boolean" },
+    clear: { type: "boolean" }, yes: { type: "boolean" }, refresh: { type: "boolean" },
     scope: { type: "string" },
     raw: { type: "boolean" },
     follow: { type: "boolean", short: "f" },
@@ -154,6 +156,7 @@ async function main(): Promise<number> {
   // Magic and widgets build with the core's code: loaded for them only, so every other `cmd` (a hook's included) starts small.
   if (cmd === "magic") return (await import("./magic.ts")).magicCommand(argv.slice(1));
   if (cmd === "widget") return (await import("./widget.ts")).widgetCommand(argv.slice(1));
+  if (cmd === "plugin" && pos[0] === "validate") return validatePlugin(path.resolve(pos[1] ?? "."));
 
   const conn = await connectWaiting().catch(() => {
     console.error(`cmd: no core running at ${defaultSocketPath()} (start it with: pnpm core)`);
@@ -197,15 +200,12 @@ async function run({ client, closed }: Connection): Promise<number> {
       if (targets.some((t) => t.agent === "codex" && t.state === "installed")) console.log("\nCodex runs a new hook only once you approve it: run /hooks in Codex.");
       return 0;
     }
-    case "agents":
-      return agentsCommand(client, closed, pos, opt);
-    case "journal":
-      return journalCommand(client, pos, opt, callerPaneId);
-    case "data":
-      return dataCommand(client, pos, opt);
-    case "stats":
-      return statsCommand(client, pos, opt);
+    case "agents": return agentsCommand(client, closed, pos, opt);
+    case "journal": return journalCommand(client, pos, opt, callerPaneId);
+    case "data": return dataCommand(client, pos, opt);
+    case "stats": return statsCommand(client, pos, opt);
     case "quick": return quickCommand(client, pos, opt, callerPaneId); // Quick Commands (docs/58)
+    case "plugin": return pluginsCommand(client, pos, opt); // plugins (protocol plugins.ts)
     case "identify": {
       const paneId = process.env[ENV.paneId];
       if (!paneId) return fail("not inside a cmd pane");

@@ -18,6 +18,7 @@ import type { OperatorEvent, OperatorMethods } from "./operator.ts";
 import type { ToolsEvent, ToolsMethods } from "./tools.ts";
 import type { PagesEvent, PagesMethods } from "./pages.ts";
 import type { ArrangeEvent, ArrangeMethods } from "./arrange.ts";
+import type { PluginsEvent, PluginsMethods } from "./plugins.ts";
 import type { RemoteMethods } from "./remote.ts";
 import type { CoreHello } from "./version.ts";
 
@@ -86,7 +87,7 @@ export interface Placement {
 }
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
-export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, NowPlayingMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods {
+export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, NowPlayingMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods {
   /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). */
   "core.hello": { params: {}; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */
@@ -503,6 +504,7 @@ export type CoreEvent =
   | ToolsEvent
   | PagesEvent
   | ArrangeEvent
+  | PluginsEvent
   /** A watched file or folder changed on disk (see fs.watch). */
   | { type: "fs.changed"; path: string }
   /**
@@ -591,9 +593,4 @@ export interface RpcNotification {
 export type RpcMessage = RpcRequest | RpcResponse | RpcNotification;
 
 /** Env vars injected into every pane. */
-export const ENV = {
-  socket: "CMD_SOCKET",
-  paneId: "CMD_PANE_ID",
-  agentId: "CMD_AGENT_ID",
-  parentId: "CMD_PARENT_ID",
-} as const;
+export const ENV = { socket: "CMD_SOCKET", paneId: "CMD_PANE_ID", agentId: "CMD_AGENT_ID", parentId: "CMD_PARENT_ID" } as const;

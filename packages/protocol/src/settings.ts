@@ -1,6 +1,6 @@
 // Settings schema. Flat dotted keys (VS Code style), stored as JSON in
 // ~/.config/cmd/settings.json. The schema drives validation, the CLI and the
-// generated settings UI. Plugins will contribute keys under "plugins.<id>.*".
+// generated settings UI. Plugins contribute keys under "plugins.<id>.*" (plugins.ts).
 //
 // Every key applies live unless its `applies` says otherwise: consumers read
 // settings when they act, or subscribe to the keys they cache (SettingsService.bind
@@ -8,6 +8,7 @@
 
 import { ACTIONS_SETTINGS } from "./actions.ts";
 import { PERMISSION_SETTINGS } from "./tools.ts";
+import { PLUGINS_SETTINGS } from "./plugins.ts";
 import { currentKey, SETTINGS_MIGRATIONS, type SettingsMigration } from "./settings-migrations.ts";
 
 /** When a change takes effect, for keys that can't apply to what is already running. Omitted = immediately. */
@@ -266,6 +267,7 @@ export const SETTINGS_SCHEMA = {
   },
   ...ACTIONS_SETTINGS,
   ...PERMISSION_SETTINGS,
+  ...PLUGINS_SETTINGS,
   "widgets.developer": { title: "Developer widgets", type: "boolean", default: false, description: "Offer widgets that show what cmd records and does.", details: "Like the Event Stream. Safe to use; mostly useful when working on cmd or reporting a problem." },
   "notifications.widgets": { title: "Widgets report something", type: "boolean", default: true, description: "When a Magic widget reports news." },
   "notifications.dockBadge": { title: "Badge the Dock icon", type: "boolean", default: true, description: "Show the attention count on the Dock icon." },
@@ -574,7 +576,7 @@ export function resolveSettings(user: Record<string, unknown>, migrations: reado
   const errors: string[] = [];
   const unknown: string[] = [];
   for (const [k, v] of Object.entries(user)) {
-    if (k.startsWith("plugins.")) continue; // owned by plugins
+    if (k.startsWith("plugins.") && !isSettingKey(k)) continue; // a plugin's (plugins.<id>.<key>, plugins.ts): its plugin checks it
     let key: string | null = k;
     let value = v;
     for (const m of migrations) {
