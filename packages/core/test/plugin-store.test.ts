@@ -107,6 +107,13 @@ describe("archive", () => {
     }
     expect(shippedFiles(dir, { cmd: { main: "dist/main.js", view: "dist/view.js" } })).toEqual(["README.md", "dist/main.js", "dist/view.js", "package.json"]);
     expect(shippedFiles(dir, { files: ["src"], cmd: {} })).toEqual(["README.md", "package.json", "src/main.ts"]);
+    // Images and theme files the manifest names: the plugin's icon, a window's, a theme.
+    for (const f of ["icon.png", "panel.svg", "themes/dusk.json"]) {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), "x");
+    }
+    const contributes = { windows: [{ name: "panel", icon: "panel.svg" }, { name: "named", icon: "timer" }], themes: [{ name: "dusk", path: "themes/dusk.json" }] };
+    expect(shippedFiles(dir, { cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "icon.png", "package.json", "panel.svg", "themes/dusk.json"]);
     fs.symlinkSync("/etc/passwd", path.join(dir, "dist", "pw"));
     expect(() => shippedFiles(dir, { cmd: { main: "dist/main.js" } })).toThrow(/is a link/);
   });

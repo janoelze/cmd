@@ -216,12 +216,15 @@ export function shippedFiles(dir: string, pkg: Record<string, unknown>): string[
   const out = new Set<string>(["package.json"]);
   for (const f of fs.readdirSync(dir)) if (ALWAYS.test(f) && fs.statSync(path.join(dir, f)).isFile()) out.add(f);
   const m = (pkg.cmd ?? {}) as Record<string, unknown>;
-  const themes = ((m.contributes as Record<string, unknown> | undefined)?.themes ?? []) as { path?: unknown }[];
+  const contributes = (m.contributes ?? {}) as Record<string, unknown>;
+  const themes = (Array.isArray(contributes.themes) ? contributes.themes : []) as { path?: unknown }[];
+  // A window's icon may be an image of the plugin's, as the plugin's own icon may.
+  const windows = (Array.isArray(contributes.windows) ? contributes.windows : []) as { icon?: unknown }[];
   const roots = Array.isArray(pkg.files)
     ? (pkg.files as unknown[]).filter((f): f is string => typeof f === "string")
     : [
         ...[m.main, m.view, m.styles].filter((f): f is string => typeof f === "string").map((f) => (path.posix.dirname(f) === "." ? f : path.posix.dirname(f).split("/")[0]!)),
-        ...[m.icon, ...themes.map((t) => t.path)].filter((f): f is string => typeof f === "string" && /\.(svg|png|json)$/.test(f)),
+        ...[m.icon, ...themes.map((t) => t.path), ...windows.map((w) => w.icon)].filter((f): f is string => typeof f === "string" && /\.(svg|png|json)$/.test(f)),
       ];
   const walk = (rel: string) => {
     const abs = path.join(dir, rel);

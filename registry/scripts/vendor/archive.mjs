@@ -217,12 +217,15 @@ export function shippedFiles(dir        , pkg                         )         
   const out = new Set        (["package.json"]);
   for (const f of fs.readdirSync(dir)) if (ALWAYS.test(f) && fs.statSync(path.join(dir, f)).isFile()) out.add(f);
   const m = (pkg.cmd ?? {})                           ;
-  const themes = ((m.contributes                                       )?.themes ?? [])                        ;
+  const contributes = (m.contributes ?? {})                           ;
+  const themes = (Array.isArray(contributes.themes) ? contributes.themes : [])                        ;
+  // A window's icon may be an image of the plugin's, as the plugin's own icon may.
+  const windows = (Array.isArray(contributes.windows) ? contributes.windows : [])                        ;
   const roots = Array.isArray(pkg.files)
     ? (pkg.files             ).filter((f)              => typeof f === "string")
     : [
         ...[m.main, m.view, m.styles].filter((f)              => typeof f === "string").map((f) => (path.posix.dirname(f) === "." ? f : path.posix.dirname(f).split("/")[0] )),
-        ...[m.icon, ...themes.map((t) => t.path)].filter((f)              => typeof f === "string" && /\.(svg|png|json)$/.test(f)),
+        ...[m.icon, ...themes.map((t) => t.path), ...windows.map((w) => w.icon)].filter((f)              => typeof f === "string" && /\.(svg|png|json)$/.test(f)),
       ];
   const walk = (rel        ) => {
     const abs = path.join(dir, rel);
