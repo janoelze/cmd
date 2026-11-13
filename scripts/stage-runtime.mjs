@@ -53,6 +53,14 @@ for (const p of ["package.json", "src", "templates"]) copy(`packages/cli/${p}`, 
 const cliPkg = JSON.parse(fs.readFileSync(path.join(root, "packages/cli/package.json"), "utf8"));
 for (const name of Object.keys(cliPkg.dependencies)) if (name.startsWith("@cmd/")) stageWorkspacePackage(name, cliModules);
 
+// Built-in plugins (plugins/<name>/, found from packages/core/src/plugins/discover.ts as
+// <code root>/plugins). @cmd/api, which their core halves import, is staged above as a
+// dependency of the core; the CLI's `cmd plugin new` points a new plugin's editor at its types.
+copy("plugins", "plugins");
+// @cmd/api's types as declarations (packages/api/types), for the tsconfig `cmd plugin new` writes
+// (packages/cli/src/plugins.ts apiTypesDir): the sources import the kit, which isn't staged.
+execFileSync(process.execPath, [path.join(findPackage(root, "typescript"), "bin/tsc"), "-p", path.join(root, "packages/api/tsconfig.json"), "--noEmit", "false", "--declaration", "--emitDeclarationOnly", "--outDir", path.join(out, "packages/api/types")], { stdio: "inherit" });
+
 // The phone's web client, served by the core in direct remote access
 // (src/remote/webroot.ts looks for apps/web/dist next to packages/core).
 execFileSync(process.execPath, [path.join(root, "scripts/build-web.mjs")], { stdio: "inherit" });

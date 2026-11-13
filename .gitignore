@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# The test plugin's build is checked in: the app's tests and the e2e load it as a plugin author ships it.
+!apps/desktop/test/fixtures/plugins/*/dist/
 out/
 out-dev/
 .cmd-dev*

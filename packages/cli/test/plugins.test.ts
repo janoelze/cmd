@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parsePluginManifest, parseRegistryIndex } from "@cmd/protocol";
 import { createPluginStore } from "@cmd/core/plugins/store";
-import { newPlugin, packPlugin } from "../src/plugins.ts";
+import { apiTypesDir, newPlugin, packPlugin, TEMPLATE_DIR } from "../src/plugins.ts";
 
 let tmp: string;
 beforeEach(() => void (tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cmd-plugin-cli-"))));
@@ -25,12 +25,39 @@ describe("cmd plugin new", () => {
     const dir = newPlugin("focus-timer", { cwd: tmp, publisher: "jan" });
     expect(dir).toBe(path.join(tmp, "focus-timer"));
     const files = fs.readdirSync(dir, { recursive: true }).map(String).sort();
-    expect(files).toEqual([".gitignore", "README.md", "build.mjs", "package.json", "src", "src/main.ts", "src/view.tsx"]);
+    expect(files).toEqual([".gitignore", "README.md", "build.mjs", "package.json", "src", "src/main.ts", "src/view.tsx", "tsconfig.json"]);
     for (const f of files.filter((x) => x.includes("."))) expect(fs.readFileSync(path.join(dir, f), "utf8")).not.toMatch(/\{\{\w+\}\}/);
     const r = parsePluginManifest(JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")));
     expect(r.ok && r.value).toMatchObject({ id: "jan.focus-timer", name: "focus-timer", title: "Focus Timer", api: "^1.0.0" });
     // The bundle leaves cmd's own modules to cmd.
     expect(fs.readFileSync(path.join(dir, "build.mjs"), "utf8")).toContain(`"@cmd/api", "@cmd/api/*", "react", "react/jsx-runtime"`);
+  });
+
+  it("points the plugin's tsconfig at this cmd's @cmd/api types (it isn't on npm)", () => {
+    const dir = newPlugin("typed", { cwd: tmp, publisher: "jan" });
+    const text = fs.readFileSync(path.join(dir, "tsconfig.json"), "utf8");
+    expect(text).toMatch(/^\/\/ @cmd\/api's types come from the cmd that made this folder/);
+    const config = JSON.parse(text.replace(/^\/\/.*$/gm, ""));
+    const types = apiTypesDir();
+    expect(types).toBe(path.resolve(import.meta.dirname, "../../api/src")); // a checkout: the sources
+    expect(config.compilerOptions.paths).toEqual({ "@cmd/api": [path.join(types, "index")], "@cmd/api/*": [path.join(types, "*")] });
+    for (const entry of ["index", "view", "react", "ui", "tokens"]) expect(fs.existsSync(path.join(types, `${entry}.ts`)), entry).toBe(true);
+    // A packaged cmd: the declarations staged beside the CLI.
+    const staged = path.join(tmp, "app");
+    fs.mkdirSync(path.join(staged, "packages/api/types"), { recursive: true });
+    fs.writeFileSync(path.join(staged, "packages/api/types/index.d.ts"), "");
+    expect(apiTypesDir(staged)).toBe(path.join(staged, "packages/api/types"));
+  });
+
+  it("builds with the bundle format the app loads (the test plugin's configs)", async () => {
+    // apps/desktop/test/fixtures/plugins/hello is what the app's tests load and the e2e installs.
+    const fixture = await import(pathToFileURL(path.resolve(import.meta.dirname, "../../../apps/desktop/test/fixtures/plugins/hello/build.mjs")).href);
+    const template = await import(pathToFileURL(path.join(TEMPLATE_DIR, "build.mjs")).href);
+    expect(template.main).toEqual(fixture.main);
+    expect(template.view).toEqual(fixture.view);
+    expect(template.view).toMatchObject({ format: "esm", bundle: true, jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' } });
+    expect(template.view.external).toContain("react-dom/client");
+    expect(template.view).not.toHaveProperty("splitting");
   });
 
   it("takes a full id, and refuses bad names and full folders", () => {

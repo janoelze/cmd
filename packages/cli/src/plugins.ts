@@ -155,6 +155,46 @@ export async function packPlugin(dir: string, o: { out?: string } = {}): Promise
 /** The scaffold's template: shipped beside the CLI's sources. */
 export const TEMPLATE_DIR = path.join(import.meta.dirname, "..", "templates", "plugin");
 
+/**
+ * The @cmd/api types of the cmd this CLI belongs to: declarations staged into the app
+ * (packages/api/types, scripts/stage-runtime.mjs), else the sources of the checkout it runs from.
+ */
+export function apiTypesDir(root = path.resolve(import.meta.dirname, "../../..")): string {
+  const staged = path.join(root, "packages", "api", "types");
+  return fs.existsSync(path.join(staged, "index.d.ts")) ? staged : path.join(root, "packages", "api", "src");
+}
+
+/**
+ * A new plugin's tsconfig.json: its editor and tsc find @cmd/api's types in the running cmd
+ * (`types`), since @cmd/api isn't on npm. Once it is, the paths go and the package is a
+ * devDependency like react.
+ */
+export function pluginTsconfig(types = apiTypesDir()): string {
+  const config = {
+    compilerOptions: {
+      target: "ES2023",
+      module: "ESNext",
+      moduleResolution: "bundler",
+      lib: ["ES2023", "DOM", "DOM.Iterable"],
+      jsx: "react-jsx",
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      allowImportingTsExtensions: true,
+      types: [],
+      paths: { "@cmd/api": [path.join(types, "index")], "@cmd/api/*": [path.join(types, "*")] },
+    },
+    include: ["src"],
+  };
+  return [
+    "// @cmd/api's types come from the cmd that made this folder (`paths`), because @cmd/api isn't",
+    "// published on npm yet. When it is, drop `paths` and add @cmd/api to devDependencies. If you",
+    "// move cmd, run `cmd plugin new` elsewhere and copy its tsconfig.json over this one.",
+    JSON.stringify(config, null, 2),
+    "",
+  ].join("\n");
+}
+
 /** The publisher part of an id when none is given: the user's name, lowercase, dashes for the rest. */
 function publisher(): string {
   const p = os.userInfo().username.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -183,6 +223,7 @@ export function newPlugin(name: string, o: { cwd: string; publisher?: string }):
     }
   };
   copy(TEMPLATE_DIR, dir);
+  fs.writeFileSync(path.join(dir, "tsconfig.json"), pluginTsconfig());
   return dir;
 }
 

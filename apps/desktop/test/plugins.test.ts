@@ -83,11 +83,14 @@ describe("the test plugin", () => {
     expect(m.contributes.windows.map((w) => w.name)).toEqual(["hello", "panel"]);
   });
 
-  it("is built with the documented esbuild config (dist/ is current)", async () => {
+  it("is built with the template's esbuild configs (dist/ is current: node build.mjs)", async () => {
     const { build } = createRequire(path.join(import.meta.dirname, "../../relay/package.json"))("esbuild") as typeof import("esbuild");
-    const { config } = await import(pathToFileURL(path.join(FIXTURE, "build.mjs")).href);
-    const out = await build({ ...config, absWorkingDir: FIXTURE, write: false });
-    expect(out.outputFiles[0]!.text).toBe(fs.readFileSync(path.join(FIXTURE, "dist/view.js"), "utf8"));
+    const configs = await import(pathToFileURL(path.join(FIXTURE, "build.mjs")).href);
+    for (const half of ["main", "view"] as const) {
+      const out = await build({ ...configs[half], absWorkingDir: FIXTURE, write: false });
+      expect(out.outputFiles[0]!.text, `dist/${half}.js`).toBe(fs.readFileSync(path.join(FIXTURE, `dist/${half}.js`), "utf8"));
+    }
+    expect(fs.readFileSync(path.join(FIXTURE, "dist/view.css"), "utf8")).toBe(fs.readFileSync(path.join(FIXTURE, "src/view.css"), "utf8"));
   });
 
   it("has a theme cmd takes", () => {
