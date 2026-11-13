@@ -255,6 +255,8 @@ export interface WindowFields {
   /** Windows and terminals with news or a status: tints their icon (and gives a sidebar row its status line). */
   tone?: DotState;
   icon: IconName;
+  /** An image to draw instead of `icon`: a plugin window type's own (WindowTypeInfo.iconUrl). */
+  iconUrl?: string;
 }
 
 export function fieldsOf(r: SidebarRow, live: LiveStatus | undefined, now: number): WindowFields {
@@ -282,6 +284,7 @@ export function fieldsOf(r: SidebarRow, live: LiveStatus | undefined, now: numbe
       dirty: live?.dirty,
       tone: attn ? (attn.urgent ? "needs" : "unseen") : ws?.tone ? TONE_LIGHT[ws.tone] : undefined,
       icon: d.icon || type?.icon || "app-window",
+      iconUrl: d.icon ? undefined : type?.iconUrl,
     };
   } else {
     const a = r.agent;

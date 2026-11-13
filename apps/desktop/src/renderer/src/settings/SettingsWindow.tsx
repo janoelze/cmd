@@ -43,7 +43,8 @@ import { NotifyPermission } from "./NotifyPermission.tsx";
 import { SITE_PERMISSION_WORDS, SitePermissions } from "./SitePermissions.tsx";
 import { AgentPermissions } from "./AgentPermissions.tsx";
 import { QuickCommands } from "./QuickCommands.tsx";
-import { allThemes } from "@cmd/ui/themes";
+import { useThemes } from "@cmd/ui/themes";
+import { PluginSettings } from "./PluginSettings.tsx";
 import { itemKey, itemShown, settingsPages, type Item, type ItemKey, type Page as SettingsPage } from "./layout.ts";
 
 const PAGES: SettingsPage[] = settingsPages();
@@ -92,8 +93,9 @@ function segmented(d: Extract<SettingDef, { type: "enum" }>): boolean {
 export interface RowContext {
   snap: SettingsSnapshot;
   secrets: SecretsStatus | null;
-  save: (key: SettingKey, value: unknown) => void;
-  reset: (key: SettingKey) => void;
+  /** cmd's own settings, and plugins' (plugins.<id>.<key>). */
+  save: (key: string, value: unknown) => void;
+  reset: (key: string) => void;
   saveSecret: (key: SecretKey, value: string | null) => void;
 }
 
@@ -216,6 +218,7 @@ export function SettingsWindow() {
           if (s.items.some((it) => itemKey(it) === "notifications.needsInput")) return [<NotifyPermission key="macos" />, section];
           return section;
         })}
+        {p.id === "plugins" && <PluginSettings ctx={ctx} />}
         <FormActions>
           <Button disabled={!changed.length} onClick={() => changed.forEach(ctx.reset)}>
             Restore Defaults
@@ -312,13 +315,19 @@ function ItemRow({ k, ctx }: { k: ItemKey; ctx: RowContext }) {
   return <SettingRow k={k} ctx={ctx} />;
 }
 
+/** A plugin's setting (plugins.<id>.<key>): not in the schema, so its row gets its definition and title. */
+export interface OwnDef {
+  def: SettingDef;
+  title: string;
+}
+
 /** The left side of a setting's row: title (key as tooltip, reset when changed), description and details. */
-function settingText(k: SettingKey, ctx: RowContext) {
-  const def: SettingDef = SETTINGS_SCHEMA[k];
+function settingText(k: SettingKey, ctx: RowContext, own?: OwnDef) {
+  const def: SettingDef = own?.def ?? SETTINGS_SCHEMA[k];
   return {
     tip: k,
-    title: settingTitle(k),
-    accessory: ctx.snap.overrides.includes(k) && <ResetButton label="Restore Default" onClick={() => ctx.reset(k)} />,
+    title: own?.title ?? settingTitle(k),
+    accessory: (ctx.snap.overrides as string[]).includes(k) && <ResetButton label="Restore Default" onClick={() => ctx.reset(k)} />,
     description: (
       <>
         {prose(def.description)}
@@ -329,16 +338,16 @@ function settingText(k: SettingKey, ctx: RowContext) {
   };
 }
 
-function SettingRow({ k, ctx }: { k: SettingKey; ctx: RowContext }) {
-  const def: SettingDef = SETTINGS_SCHEMA[k];
-  const value = ctx.snap.settings[k];
+export function SettingRow({ k, ctx, own }: { k: SettingKey; ctx: RowContext; own?: OwnDef }) {
+  const def: SettingDef = own?.def ?? SETTINGS_SCHEMA[k];
+  const value = ctx.snap.settings[k] ?? def.default;
   const onChange = (v: unknown) => ctx.save(k, v);
   if (def.type === "string" && def.control === "model" && def.provider && def.tier)
     return <ModelRow k={k} provider={def.provider} tier={def.tier} value={value as string} ctx={ctx} />;
   if (def.type === "string" && def.control === "access") return <AccessRow k={k} value={value as string} ctx={ctx} />;
 
   let control: ReactNode;
-  if (def.type === "boolean") control = <Switch checked={value as boolean} onChange={onChange} label={settingTitle(k)} />;
+  if (def.type === "boolean") control = <Switch checked={value as boolean} onChange={onChange} label={own?.title ?? settingTitle(k)} />;
   else if (def.type === "enum")
     control = segmented(def) ? (
       <Segmented value={value as string} options={def.options} labels={def.labels} onChange={onChange} />
@@ -358,7 +367,7 @@ function SettingRow({ k, ctx }: { k: SettingKey; ctx: RowContext }) {
         onCommit={onChange}
       />
     );
-  return <FormRow {...settingText(k, ctx)}>{control}</FormRow>;
+  return <FormRow {...settingText(k, ctx, own)}>{control}</FormRow>;
 }
 
 /**
@@ -578,7 +587,7 @@ function IndexStatusRow(p: { status: SearchStatus | null; enabled: boolean }) {
 
 /** The registered themes of one appearance; a value naming no theme (removed) stays listed so it shows. */
 function ThemePopup(p: { value: string; appearance?: "dark" | "light"; onChange: (v: string) => void }) {
-  const themes = allThemes().filter((t) => !p.appearance || t.appearance === p.appearance);
+  const themes = useThemes().filter((t) => !p.appearance || t.appearance === p.appearance);
   const labels: Record<string, string> = Object.fromEntries(themes.map((t) => [t.id, t.title]));
   const options = themes.map((t) => t.id);
   if (!labels[p.value]) (options.push(p.value), (labels[p.value] = `${p.value} (not found)`));

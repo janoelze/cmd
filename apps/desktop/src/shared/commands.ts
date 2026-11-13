@@ -182,9 +182,10 @@ export const COMMAND_BY_ID = new Map<string, CommandSpec>((COMMANDS as readonly 
 
 /** State the renderer reports so menu items can be checked/enabled. */
 export interface MenuState {
-  checked: Partial<Record<CommandId, boolean>>;
-  /** Commands, and the person's Quick Commands (`quick:<id>`). */
-  enabled: Partial<Record<CommandId | QuickMenuId, boolean>>;
+  /** Commands, and plugins' checkable commands (`plugin:<id>.<name>`). */
+  checked: Partial<Record<CommandId | PluginMenuId, boolean>>;
+  /** Commands, the person's Quick Commands (`quick:<id>`) and plugins' commands. */
+  enabled: Partial<Record<CommandId | QuickMenuId | PluginMenuId, boolean>>;
   /** The menus made of workspaces; main rebuilds the menu bar when they change. */
   lists?: MenuLists;
 }
@@ -195,11 +196,20 @@ export interface MenuLists {
   recent: { path: string; label: string }[];
   /** Session → Quick Commands, in the file's order, with their shortcuts (docs/58). */
   quick?: { id: QuickMenuId; label: string; keys: string[] }[];
+  /**
+   * The Plugins menu: every plugin's commands, grouped by plugin, with their default shortcuts
+   * (keybindings.json overrides them by id); `checkable`: its view half says when it is checked.
+   */
+  plugins?: { id: PluginMenuId; label: string; plugin: string; keys: string[]; checkable?: boolean }[];
 }
 
 /** A Quick Command as a menu item and in the menu's state: never a command id (those have a dot). */
 export type QuickMenuId = `quick:${string}`;
 export const QUICK_PREFIX = "quick:";
+
+/** A plugin's command as a menu item, a palette item and a keybindings.json key: its app command id (protocol pluginCommandId). */
+export type PluginMenuId = `plugin:${string}`;
+export const PLUGIN_COMMAND_PREFIX = "plugin:";
 
 /**
  * A context-menu item sent from renderer to main; `checked` shows a checkmark, `submenu` nests
@@ -266,7 +276,8 @@ export function resolveKeybindings(user: unknown, defaults: Keybindings = DEFAUL
   if (!user || typeof user !== "object" || Array.isArray(user)) return { bindings, errors };
   for (const [key, v] of Object.entries(user as Record<string, unknown>)) {
     const id = currentId(key);
-    if (!COMMAND_BY_ID.has(id)) {
+    // A plugin's command (plugin:<id>.<name>) may not be installed yet: its keys are kept for when it is.
+    if (!COMMAND_BY_ID.has(id) && !id.startsWith(PLUGIN_COMMAND_PREFIX)) {
       errors.push(`unknown command "${id}"`);
       continue;
     }

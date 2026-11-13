@@ -44,6 +44,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@cmd/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@cmd/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

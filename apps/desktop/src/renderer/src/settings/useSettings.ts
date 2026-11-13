@@ -31,7 +31,7 @@ cmd.onStatus(async (status) => {
   connected = status === "connected";
   if (connected) {
     try {
-      snapshot = (await cmd.call("events.subscribe", { types: ["settings.updated", "search.status", "secrets.updated", "remote.updated", "ai.updated"] })).settings;
+      snapshot = (await cmd.call("events.subscribe", { types: ["settings.updated", "search.status", "secrets.updated", "remote.updated", "ai.updated", "plugins.changed"] })).settings;
       applyThemeSettings(snapshot.settings);
       applyLookSettings(snapshot.settings);
       search = await cmd.call("search.status", {});

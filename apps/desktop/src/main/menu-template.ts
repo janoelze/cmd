@@ -3,12 +3,12 @@
 // Pure (Electron's types only), so a test can check every command is placed exactly once.
 
 import type { MenuItemConstructorOptions } from "electron";
-import { COMMANDS, norm, type CommandSpec, type ContextItem, type Keybindings, type MenuLists } from "../shared/commands.ts";
+import { COMMANDS, norm, PLUGIN_COMMAND_PREFIX, type CommandSpec, type ContextItem, type Keybindings, type MenuLists } from "../shared/commands.ts";
 
 type Send = (id: string) => void;
 type Role = NonNullable<MenuItemConstructorOptions["role"]>;
-/** A group of a menu: a command slot ("File/new"), roles and slots in one run, a slot as a submenu, File → Open Recent, or Session → Quick Commands. */
-type Part = string | { role: Role } | { submenu: string; slot: string } | { recent: true } | { quick: string };
+/** A group of a menu: a command slot ("File/new"), roles and slots in one run, a slot as a submenu, File → Open Recent, Session → Quick Commands, or plugins' commands. */
+type Part = string | { role: Role } | { submenu: string; slot: string } | { recent: true } | { quick: string } | { plugins: true };
 type Menu = { label?: string; role?: Role; groups: Part[][] };
 
 const r = (role: Role) => ({ role });
@@ -26,6 +26,8 @@ function layout(mac: boolean, appName: string): Menu[] {
     { label: "Session", groups: [["Session/move"], ["Session/select", "Session/agent"], [{ quick: "Session/quick" }]] },
     { label: "Workspace", groups: [["Workspace/move", "Workspace/select"], ["Workspace/edit"], ["Workspace/actions"], ["Workspace/close"]] },
     { label: "Widgets", groups: [["Widgets/library"], ["Widgets/widget"], ["Widgets/remove"]] },
+    // Only while a plugin adds commands: menus left empty are dropped.
+    { label: "Plugins", groups: [[{ plugins: true }]] },
     { role: "windowMenu", groups: [[r("minimize"), r("zoom")], ["Window/dock"], ["Window/size"], ["Window/app"], ...(mac ? [[r("front")]] : [])] },
     { role: "help", groups: [["Help/help"], ...(mac ? [] : [["App/updates"]])] },
   ];
@@ -78,21 +80,41 @@ function quickMenu(o: MenuOptions, send: Send, bindings: Keybindings, after: Men
   return { label: "Quick Commands", submenu: [...(mine.length ? mine : [{ label: "No Quick Commands", enabled: false }]), { type: "separator" }, ...after] };
 }
 
+/**
+ * The Plugins menu's items: each plugin's commands (a separator between plugins), each with its
+ * shortcuts: keybindings.json's for its id if it names one, else the plugin's own, less those an
+ * app command or an earlier item has.
+ */
+function pluginItems(o: MenuOptions, send: Send, bindings: Keybindings): MenuItemConstructorOptions[] {
+  const taken = new Set(Object.entries(bindings).flatMap(([id, ks]) => (id.startsWith(PLUGIN_COMMAND_PREFIX) ? [] : ks)).map(norm));
+  let last: string | undefined;
+  return (o.lists?.plugins ?? []).flatMap((p): MenuItemConstructorOptions[] => {
+    const keys = (bindings[p.id] ?? p.keys).filter((k) => !taken.has(norm(k)));
+    for (const k of keys) taken.add(norm(k));
+    const click = () => send(p.id);
+    const sep: MenuItemConstructorOptions[] = last !== undefined && last !== p.plugin ? [{ type: "separator" }] : [];
+    last = p.plugin;
+    const item: MenuItemConstructorOptions = { id: p.id, label: p.label, accelerator: keys[0], click, ...(p.checkable ? { type: "checkbox" as const } : {}) };
+    return [...sep, item, ...keys.slice(1).map((acc) => ({ label: p.label, accelerator: acc, visible: false, acceleratorWorksWhenHidden: true, click }))];
+  });
+}
+
 export function menuTemplate(send: Send, bindings: Keybindings, o: MenuOptions): MenuItemConstructorOptions[] {
   const bySlot = new Map<string, CommandSpec[]>();
   for (const c of COMMANDS as readonly CommandSpec[]) bySlot.set(c.menu, [...(bySlot.get(c.menu) ?? []), c]);
   const part = (p: Part): MenuItemConstructorOptions[] => {
     if (typeof p !== "string" && "quick" in p) return [quickMenu(o, send, bindings, (bySlot.get(p.quick) ?? []).flatMap((c) => items(c, send, bindings)))];
+    if (typeof p !== "string" && "plugins" in p) return pluginItems(o, send, bindings);
     if (typeof p !== "string") return "recent" in p ? [recentMenu(o)] : "submenu" in p ? [{ label: p.submenu, submenu: (bySlot.get(p.slot) ?? []).flatMap((c) => items(c, send, bindings)) }] : [p];
     // The app's own DevTools: ⌥⌘I is a browser window's (Show Inspector). Reloading the app
     // reloads every window, so it isn't on ⌘R (the role's default), which refreshes the selected one.
     if (p === "@developer") return [{ label: "Developer", submenu: [{ role: "reload", accelerator: "Alt+Shift+Cmd+R" }, { role: "toggleDevTools", accelerator: "Alt+Shift+Cmd+I" }] }];
     return (bySlot.get(p) ?? []).flatMap((c) => items(c, send, bindings, o.lists));
   };
-  return layout(o.mac, o.appName).map((m) => {
+  return layout(o.mac, o.appName).flatMap((m) => {
     const groups = m.groups.map((g) => g.flatMap(part)).filter((g) => g.length);
     const submenu = groups.flatMap((g, i) => (i ? [{ type: "separator" as const }, ...g] : g));
-    return { ...(m.label ? { label: m.label } : {}), ...(m.role ? { role: m.role } : {}), submenu };
+    return submenu.length || m.role ? [{ ...(m.label ? { label: m.label } : {}), ...(m.role ? { role: m.role } : {}), submenu }] : [];
   });
 }
 

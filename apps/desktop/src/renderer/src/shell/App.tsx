@@ -33,6 +33,7 @@ import { openItems } from "./newItems.ts";
 import { useDock, useNotifications } from "./notifications.ts";
 import { Palette, SEARCH_PREFIX } from "./Palette.tsx";
 import { finishQuick, quickItems } from "./quick/quick.ts";
+import { pluginItems } from "../plugins/commands.ts";
 import { QuickSheet } from "./quick/QuickSheet.tsx";
 import { actionItems, commandItems, lineItems, searchAll, SEARCH_GROUPS, usePaletteActions, windowItems } from "./palette.ts";
 import { useSelectionFollows } from "./selection.ts";
@@ -108,7 +109,7 @@ export function App() {
   const shownPicker = usePresentValue(pickerProps && picker ? { kind: picker.kind, props: pickerProps } : null, !!(pickerProps && picker));
   const ctx = commandContext({}, all);
   const attention = ctx.attention;
-  const paletteItems = shownPalette.value === false || shownPalette.value === undefined ? [] : [...commandItems(ctx, keys.bindings), ...quickItems(ctx), ...actionItems(paletteActions, ctx), ...windowItems(ctx)];
+  const paletteItems = shownPalette.value === false || shownPalette.value === undefined ? [] : [...commandItems(ctx, keys.bindings), ...quickItems(ctx), ...pluginItems(ctx), ...actionItems(paletteActions, ctx), ...windowItems(ctx)];
 
   // Every Navigator window shows this (windows/navigator/Navigator.tsx).
   const navigatorData: NavigatorData = {

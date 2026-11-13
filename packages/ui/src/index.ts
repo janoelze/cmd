@@ -21,7 +21,7 @@ export { formatTime, Scrubber, TimeBar, type ScrubberProps, type TimeBarProps, t
 export { Ribbon, Timeline, TimelineEntry, type RibbonItem } from "./timeline.tsx";
 export { DataGrid, type DataGridProps, type GridCell, type GridColumn, type GridSort, type GridRowInfo } from "./grid.tsx";
 export { Chip, List, ListGroup, ListHeading, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, ListSection, ListValue, Mark, Panel, PanelBody, PanelHeader, PanelSummary, Twisty, TwistySpace, type ListRowProps } from "./list.tsx";
-export { ICON, ICONS, Icon, glyphPx, iconNode, iconOr, isIconName, type IconLike, type IconName, type IconProps, type IconWeight } from "./icon.tsx";
+export { ICON, ICONS, Icon, ImageIcon, glyphPx, iconNode, iconOr, iconOrImage, isIconName, type IconLike, type IconName, type IconProps, type IconWeight, type ImageIconProps } from "./icon.tsx";
 export { Callout, Card, Checklist, CodeBlock, Diff, EmptyState, FeatureList, FormActions, FormRow, FormSection, Group, InfoButton, KeyValue, PageIntro, Prose, QrCode, ResetButton, SectionHeading, Separator, SheetHeader, Spacer, Toolbar, type Step, type StepState } from "./layout.tsx";
 export { ConfirmDialog, Dialog, DialogLayer, Menu, Popover, Presence, Toast, Toaster, dismissToast, placePopover, toast, type Align, type MenuItemProps, type ToastOptions } from "./overlay.tsx";
 export { Badge, Kbd, LiveBadge, PageDots, Progress, ProgressRing, Spinner, StatusDot, type DotState, type Tone } from "./status.tsx";

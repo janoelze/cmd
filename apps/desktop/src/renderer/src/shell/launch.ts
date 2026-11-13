@@ -11,6 +11,7 @@ import { getState, onWindowFocus, workspaceOfWindow } from "../lib/store.ts";
 import { showSetup, stepsAtLaunch } from "../onboarding/Onboarding.tsx";
 import { runCommand } from "./commands/registry.ts";
 import { quickOfMenuId, runQuickCommand } from "./quick/quick.ts";
+import { isPluginCommand, runPluginCommand } from "../plugins/commands.ts";
 import { queueSheet } from "./sheets.ts";
 import { releasesSince } from "./WhatsNew.tsx";
 
@@ -22,6 +23,7 @@ export function useLaunch(title: string): void {
     const offCommand = cmd.onCommand((id) => {
       const quick = quickOfMenuId(id);
       if (quick) void runQuickCommand(quick);
+      else if (isPluginCommand(id)) runPluginCommand(id);
       else runCommand(id, "menu");
     });
     const offUrl = cmd.onOpenUrl(openLink);
