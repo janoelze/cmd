@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 if ($entry === null) {
     http_response_code(404);
-    page_start('cmd plugins', 'Widgets, windows, themes and commands for cmd.', 'plugins/', true, $css);
+    page_start('cmd plugins', 'Plugins and themes for cmd.', 'plugins/', true, $css);
     ?>
 <section class="missing">
   <h1>No plugin with that id</h1>
@@ -43,7 +43,6 @@ if ($c['badge'] === 'builtin' && !$c['widgets']) $adds[] = ['app-window', $c['ti
 foreach ($c['windows'] as $w) $adds[] = ['app-window', $w, 'Window or widget, in the Library'];
 foreach ($c['commands'] as $w) $adds[] = ['command', $w, 'Command, in the palette'];
 foreach ($c['settings'] as $w) $adds[] = ['sliders-horizontal', $w, 'Setting, in Settings → Plugins'];
-foreach ($c['themes'] as $w) $adds[] = ['palette', $w, 'Theme, in Settings → Appearance'];
 
 /** Up to 9 others: the same type first, then the same source; each scored, then by title. */
 $related = [];

@@ -1,7 +1,8 @@
 // Gets the plugin catalogue to the website (website/public/_data/, read by plugins/index.php):
 // registry/builtin.json (core windows and included plugins), registry/index.json (the bundled
 // fallback for the community index, used while the live one can't be fetched), an included
-// plugin's own icon file, and, with --icons, the Phosphor icon set the page draws names with.
+// plugin's own icon file, the built-in themes' colours (themes-builtin.json, from
+// packages/ui/src/themes) and, with --icons, the Phosphor icon set the page draws names with.
 //
 //   node scripts/website-catalog.mjs           copy the catalogue (website/deploy.sh runs this)
 //   node scripts/website-catalog.mjs --check   exit 1 when the copies are stale
@@ -47,6 +48,42 @@ for (const p of builtin.plugins) {
   p.icon = name;
 }
 put("builtin.json", JSON.stringify(builtin, null, 2) + "\n");
+
+// The themes that ship with cmd, in the order Settings lists them, with what the page draws their
+// previews from. Each theme file is plain data (it imports only types), so it loads without the
+// registry (which needs React); builtin.ts is read for the order only.
+const themeDir = path.join(root, "packages", "ui", "src", "themes");
+const order = [...fs.readFileSync(path.join(themeDir, "builtin.ts"), "utf8").match(/for \(const t of \[([\s\S]*?)\]\)/)[1].matchAll(/\w+/g)].map((m) => m[0]);
+const byName = {};
+for (const f of fs.readdirSync(themeDir)) {
+  if (!f.endsWith(".ts") || ["builtin.ts", "registry.ts", "types.ts"].includes(f)) continue;
+  Object.assign(byName, await import(path.join(themeDir, f)));
+}
+const themes = order.map((name) => {
+  const t = byName[name];
+  if (!t?.id || !t.colors || !t.terminal) throw new Error(`packages/ui/src/themes: ${name} is not a theme`);
+  const term = t.terminal;
+  const syn = t.syntax ?? {};
+  return {
+    id: t.id,
+    title: t.title,
+    appearance: t.appearance,
+    preview: {
+      background: term.background ?? t.colors.well,
+      foreground: term.foreground,
+      accent: t.colors.accent,
+      colors: [term.red, term.green, term.yellow, term.blue, term.magenta, term.cyan, term.brightBlack, term.white],
+      chrome: t.colors.bg,
+      dim: t.colors.textDim,
+      // Unset syntax colours come from the terminal palette, as in the app.
+      syntax: {
+        keyword: syn.keyword ?? term.magenta, string: syn.string ?? term.green, function: syn.function ?? term.blue,
+        comment: syn.comment ?? term.brightBlack, number: syn.number ?? term.yellow, type: syn.type ?? term.cyan,
+      },
+    },
+  };
+});
+put("themes-builtin.json", JSON.stringify({ version: 1, themes }, null, 2) + "\n");
 put("index.fallback.json", fs.readFileSync(path.join(root, "registry", "index.json"), "utf8"));
 
 if (process.argv.includes("--icons")) {

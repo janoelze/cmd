@@ -1,8 +1,10 @@
 <?php
-// The plugin catalogue for the plugins page: cmd's own windows and the plugins included with it
-// (_data/builtin.json, from registry/builtin.json) and the community index (fetched, cached,
+// The catalogue for the plugins page: cmd's own windows and the plugins included with it
+// (_data/builtin.json, from registry/builtin.json), the themes that ship with cmd
+// (_data/themes-builtin.json) and the community index's plugins and themes (fetched, cached,
 // with a bundled fallback). Everything from the index is untrusted input: entries are rebuilt
-// field by field here, so the page only ever sees plain strings, https links and Phosphor names.
+// field by field here, so the page only ever sees plain strings, https links, Phosphor names
+// and colours checked by plugin_color().
 // _data/ is refreshed by scripts/website-catalog.mjs (website/deploy.sh runs it).
 
 declare(strict_types=1);
@@ -113,7 +115,7 @@ function plugin_builtin(): array
             'icon' => plugin_icon($p['icon'] ?? null, true),
             'widgets' => plugin_list($p['widgets'] ?? []),
             'commands' => plugin_list($p['commands'] ?? []),
-            'windows' => [], 'settings' => [], 'themes' => [],
+            'windows' => [], 'settings' => [],
             'author' => null, 'repo' => null, 'version' => null, 'api' => null, 'permissions' => [],
         ];
     }
@@ -143,23 +145,41 @@ function plugin_index_raw(): ?array
     return plugin_data('index.fallback.json');
 }
 
-/** The community cards, rebuilt from the index; entries that don't parse or are blocked are left out. */
-function plugin_community(): array
+/** Ids the index blocks. */
+function plugin_blocked(array $raw): array
 {
-    $raw = plugin_index_raw() ?? [];
     $blocked = [];
     foreach (is_array($raw['blocked'] ?? null) ? $raw['blocked'] : [] as $b) {
         if (is_array($b) && is_string($b['id'] ?? null)) $blocked[$b['id']] = true;
     }
+    return $blocked;
+}
+
+/** $id when it is a valid community id (<publisher>.<name>), else null. */
+function plugin_id(mixed $id): ?string
+{
+    return is_string($id) && strlen($id) <= 80 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/', $id) ? $id : null;
+}
+
+/** "1.2.3", or null. */
+function plugin_version(mixed $v): ?string
+{
+    return is_string($v) && preg_match('/^\d{1,5}\.\d{1,5}\.\d{1,5}$/', $v) ? $v : null;
+}
+
+/** The community cards, rebuilt from the index; entries that don't parse or are blocked are left out. */
+function plugin_community(): array
+{
+    $raw = plugin_index_raw() ?? [];
+    $blocked = plugin_blocked($raw);
     $out = [];
     foreach (array_slice(is_array($raw['plugins'] ?? null) ? $raw['plugins'] : [], 0, 500) as $p) {
         if (!is_array($p)) continue;
-        $id = $p['id'] ?? null;
+        $id = plugin_id($p['id'] ?? null);
         $title = plugin_text($p['title'] ?? null, 60);
         $repo = plugin_https($p['repo'] ?? null);
-        $version = is_string($p['version'] ?? null) && preg_match('/^\d{1,5}\.\d{1,5}\.\d{1,5}$/', $p['version']) ? $p['version'] : null;
-        if (!is_string($id) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/', $id) || strlen($id) > 80 || isset($blocked[$id])) continue;
-        if (!$title || !$repo || !$version) continue;
+        $version = plugin_version($p['version'] ?? null);
+        if (!$id || isset($blocked[$id]) || !$title || !$repo || !$version) continue;
         $perms = [];
         foreach (is_array($p['permissions'] ?? null) ? $p['permissions'] : [] as $k) {
             if (is_string($k) && isset(PLUGIN_PERMISSIONS[$k])) $perms[$k] = true;
@@ -182,7 +202,6 @@ function plugin_community(): array
             'widgets' => [],
             'commands' => plugin_list($c['commands'] ?? []),
             'settings' => plugin_list($c['settings'] ?? []),
-            'themes' => plugin_list($c['themes'] ?? []),
         ];
     }
     return $out;
@@ -198,8 +217,8 @@ function plugin_catalog(): array
     return $cards;
 }
 
-/** The types the page filters by, in this order; what each covers is in plugin_types. */
-const PLUGIN_TYPES = ['widgets' => 'Widgets', 'windows' => 'Windows and viewers', 'themes' => 'Themes', 'commands' => 'Commands'];
+/** The types the page filters plugins by, in this order; what each covers is in plugin_types. */
+const PLUGIN_TYPES = ['widgets' => 'Widgets', 'windows' => 'Windows and viewers', 'commands' => 'Commands'];
 
 /**
  * What an entry adds, as PLUGIN_TYPES keys. A core window type without a widget is a window or
@@ -212,9 +231,126 @@ function plugin_types(array $c): array
     $t = [];
     if ($c['widgets'] || ($c['badge'] !== 'builtin' && $c['windows'])) $t[] = 'widgets';
     if ($c['badge'] === 'builtin' && !$c['widgets']) $t[] = 'windows';
-    if ($c['themes']) $t[] = 'themes';
     if ($c['commands']) $t[] = 'commands';
     return $t;
+}
+
+// ── themes ───────────────────────────────────────────────
+
+/** $v when it is a #rrggbb or #rrggbbaa colour, else null. The only index values a style attribute gets. */
+function plugin_color(mixed $v): ?string
+{
+    return is_string($v) && preg_match('/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/D', $v) ? $v : null;
+}
+
+/**
+ * A theme's preview colours: background, foreground, accent and up to 8 swatches, plus, for the
+ * themes that ship with cmd, chrome, dim and syntax. Null (a neutral preview) when any of them
+ * isn't a colour: a half-drawn preview would misrepresent the theme.
+ */
+function plugin_preview(mixed $p): ?array
+{
+    if (!is_array($p)) return null;
+    $out = [];
+    foreach (['background', 'foreground', 'accent'] as $k) {
+        if (!($out[$k] = plugin_color($p[$k] ?? null))) return null;
+    }
+    $out['colors'] = [];
+    foreach (is_array($p['colors'] ?? null) ? array_slice($p['colors'], 0, 8) : [] as $c) {
+        if (!($c = plugin_color($c))) return null;
+        $out['colors'][] = $c;
+    }
+    foreach (['chrome', 'dim'] as $k) {
+        if (array_key_exists($k, $p) && !($out[$k] = plugin_color($p[$k]))) return null;
+    }
+    if (isset($p['syntax'])) {
+        if (!is_array($p['syntax'])) return null;
+        foreach (['keyword', 'string', 'function', 'comment', 'number', 'type'] as $k) {
+            if (!($out['syntax'][$k] = plugin_color($p['syntax'][$k] ?? null))) return null;
+        }
+    }
+    return $out;
+}
+
+/** The themes that ship with cmd (_data/themes-builtin.json), in Settings' order. */
+function plugin_themes_builtin(): array
+{
+    $out = [];
+    foreach (plugin_data('themes-builtin.json')['themes'] ?? [] as $t) {
+        $id = plugin_text($t['id'] ?? null, 80);
+        $title = plugin_text($t['title'] ?? null, 80);
+        $look = $t['appearance'] ?? null;
+        if (!$id || !$title || !in_array($look, ['dark', 'light'], true)) continue;
+        $out[] = ['badge' => 'builtin', 'id' => $id, 'title' => $title, 'appearance' => $look, 'description' => null,
+            'author' => null, 'repo' => null, 'version' => null, 'preview' => plugin_preview($t['preview'] ?? null)];
+    }
+    return $out;
+}
+
+/** The index's themes (a missing `themes` is none), rebuilt like plugin_community(). */
+function plugin_themes_community(): array
+{
+    $raw = plugin_index_raw() ?? [];
+    $blocked = plugin_blocked($raw);
+    $out = [];
+    foreach (array_slice(is_array($raw['themes'] ?? null) ? $raw['themes'] : [], 0, 500) as $t) {
+        if (!is_array($t)) continue;
+        $id = plugin_id($t['id'] ?? null);
+        $title = plugin_text($t['title'] ?? null, 60);
+        $repo = plugin_https($t['repo'] ?? null);
+        $version = plugin_version($t['version'] ?? null);
+        $look = $t['appearance'] ?? null;
+        if (!$id || isset($blocked[$id]) || !$title || !$repo || !$version || !in_array($look, ['dark', 'light'], true)) continue;
+        $out[] = ['badge' => 'community', 'id' => $id, 'title' => $title, 'appearance' => $look,
+            'description' => plugin_text($t['description'] ?? null, 200), 'author' => plugin_text($t['author'] ?? null, 60),
+            'repo' => $repo, 'version' => $version, 'preview' => plugin_preview($t['preview'] ?? null)];
+    }
+    return $out;
+}
+
+/** Every theme: community first, then built in; each group by title. */
+function theme_catalog(): array
+{
+    $all = array_merge(plugin_themes_community(), plugin_themes_builtin());
+    usort($all, fn($a, $b) => ($a['badge'] === 'community' ? 0 : 1) <=> ($b['badge'] === 'community' ? 0 : 1) ?: strcasecmp($a['title'], $b['title']));
+    return $all;
+}
+
+/**
+ * A small cmd window in the theme's colours: a title bar, a few lines of text with the accent,
+ * and the swatches as a strip. $size: wide (a card's), sm (a tile), lg (the page's header), xl (the
+ * Overview's, with terminal and syntax colours). Every colour went through plugin_color().
+ */
+function theme_mock(array $t, string $size = 'wide'): string
+{
+    $p = $t['preview'];
+    if (!$p) return '<span class="mock ' . $size . ' neutral" aria-hidden="true"><span class="bar"><i></i><i></i><i></i></span><span class="body"><i></i><i></i><i></i></span></span>';
+    $vars = '--bg:' . $p['background'] . ';--fg:' . $p['foreground'] . ';--ac:' . $p['accent']
+        . (isset($p['chrome']) ? ';--ch:' . $p['chrome'] : '') . (isset($p['dim']) ? ';--dim:' . $p['dim'] : '');
+    $sw = '';
+    foreach ($p['colors'] as $c) $sw .= '<i style="background:' . $c . '"></i>';
+    $c = $p['colors'];
+    $at = fn(int $i) => $c[$i] ?? $p['accent'];
+    if ($size === 'sm') {
+        return '<span class="mock sm" style="' . $vars . '" aria-hidden="true"><span class="body"><i></i><i></i><i></i></span></span>';
+    }
+    if ($size === 'xl') {
+        $x = $p['syntax'] ?? ['keyword' => $at(4), 'string' => $at(1), 'function' => $at(3), 'comment' => $p['dim'] ?? $p['colors'][6] ?? $p['foreground'], 'number' => $at(2), 'type' => $at(5)];
+        $s = fn(string $k, string $txt) => '<span style="color:' . $x[$k] . '">' . $txt . '</span>';
+        $term = '<span class="ln"><span style="color:' . $p['accent'] . '">~/src/app</span> <span style="color:' . $at(1) . '">main</span> ❯ pnpm test</span>'
+            . '<span class="ln"><span style="color:' . $at(1) . '">✓</span> 128 passed <span style="color:' . $at(0) . '">✗ 1 failed</span> <span style="color:' . $at(2) . '">2 skipped</span></span>'
+            . '<span class="ln"><span style="color:' . $at(3) . '">info</span> watching for changes<span class="cur"></span></span>';
+        $code = '<span class="ln">' . $s('comment', '// what a theme is: plain data') . '</span>'
+            . '<span class="ln">' . $s('keyword', 'export const') . ' ' . $s('function', 'theme') . ': ' . $s('type', 'Theme') . ' = {</span>'
+            . '<span class="ln">  id: ' . $s('string', '"' . h(mb_strtolower(preg_replace('/[^\pL\pN]+/u', '-', $t['title']))) . '"') . ', size: ' . $s('number', '14') . ',</span>'
+            . '<span class="ln">};</span>';
+        return '<div class="mock xl" style="' . $vars . '" role="img" aria-label="' . h($t['title']) . ' in a terminal and the editor">'
+            . '<span class="bar"><i></i><i></i><i></i><b>Terminal</b><b>theme.ts</b></span>'
+            . '<span class="panes"><span class="pane">' . $term . '</span><span class="pane">' . $code . '</span></span>'
+            . '<span class="sw">' . $sw . '</span></div>';
+    }
+    return '<span class="mock ' . $size . '" style="' . $vars . '" aria-hidden="true"><span class="bar"><i></i><i></i><i></i></span>'
+        . '<span class="body"><i></i><i></i><i></i><i></i></span><span class="sw">' . $sw . '</span></span>';
 }
 
 // ── icons ────────────────────────────────────────────────
