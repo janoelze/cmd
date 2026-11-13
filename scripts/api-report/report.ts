@@ -291,6 +291,8 @@ export function sinceProblems(now: Surface, old: Surface | null, exempt: string[
 
 /** Types only cmd implements (a plugin is handed them): "out" wherever they appear, so they can grow. */
 export const SEALED = ["PluginContext", "ViewContext", "WindowHandle"];
+/** Types whose names cmd may add to in a minor; plugins ignore names they don't know (extract.ts `open`). */
+export const OPEN = ["AppEvents"];
 /** Entries whose members need no @since (the tokens: their names are the surface). */
 export const NO_SINCE = ["@cmd/api/tokens"];
 
@@ -319,7 +321,7 @@ export function currentSurface(p: Paths): Surface {
   const config = ts.getParsedCommandLineOfConfigFile(path.join(p.pkg, "tsconfig.json"), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (d) => { throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n")); } });
   if (!config) throw new Error("packages/api/tsconfig.json: can't read it");
   const program = ts.createProgram(entries.map((e) => e.file), config.options);
-  return { version: readVersion(p.version), entries: extract(program, entries, { sealed: SEALED }) };
+  return { version: readVersion(p.version), entries: extract(program, entries, { sealed: SEALED, open: OPEN }) };
 }
 
 export interface Analysis {

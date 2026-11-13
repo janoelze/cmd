@@ -25,9 +25,9 @@ describe("api-report.md", () => {
 });
 
 /** The surface of a small API: `index.ts` is the entry (each member on a line of its own: a JSDoc after `{` on the same line isn't the member's). */
-const surface = (src: string, version = "1.0.0"): Surface => {
+const surface = (src: string, version = "1.0.0", open: string[] = []): Surface => {
   const program = virtualProgram({ "/api/index.ts": src.replace(/([{;]) \/\*\*/g, "$1\n/**") });
-  return { version, entries: extract(program, [{ entry: "@x/api", file: "/api/index.ts" }], { sealed: ["Context"] }) };
+  return { version, entries: extract(program, [{ entry: "@x/api", file: "/api/index.ts" }], { sealed: ["Context"], open }) };
 };
 
 // cmd makes Context and Agent (out); a plugin makes Provider and passes Options (in).
@@ -103,6 +103,22 @@ describe("the classifier", () => {
     expect(levels(BASE.replace("cwd?: string", "cwd: string")).level).toBe("major");
     expect(levels(BASE.replace(`kind: "a" | "b"`, `kind?: "a" | "b"`)).level).toBe("minor");
     expect(levels(BASE.replace("id: string;", "id?: string;")).level).toBe("major");
+  });
+
+  it("a new event in a map whose names plugins pass in and get back: major, unless its names are open", () => {
+    // As AppEvents: payloads cmd makes, names (keyof) a plugin passes to on() and reads from a list.
+    const events = (more = "") => `
+/** @since 1.0.0 */ export interface Agent { /** @since 1.0.0 */ id: string }
+/** @since 1.0.0 */ export interface Events { /** @since 1.0.0 */ "agent.started": { agent: Agent }; ${more} }
+/** @since 1.0.0 */ export type EventType = keyof Events;
+/** @since 1.0.0 */ export const EVENTS: readonly EventType[] = ["agent.started"];
+/** @since 1.0.0 */ export interface Context { /** @since 1.0.0 */ on<E extends EventType>(type: E, fn: (e: Events[E]) => void): void }`;
+    const added = events(`/** @since 1.1.0 */ "agent.stopped": { agent: Agent };`);
+    expect(classify(surface(events()), surface(added)).changes.map((c) => `${c.level} ${c.where.replace("@x/api: ", "")}`)).toEqual(["major Events.\"agent.stopped\""]);
+    const open = classify(surface(events(), "1.0.0", ["Events"]), surface(added, "1.1.0", ["Events"]));
+    expect(open.changes.map((c) => `${c.level} ${c.where.replace("@x/api: ", "")}`)).toEqual(["minor Events.\"agent.stopped\""]);
+    // Removing one still breaks plugins that follow it.
+    expect(classify(surface(added, "1.1.0", ["Events"]), surface(events(), "1.1.0", ["Events"])).level).toBe("major");
   });
 
   it("reads unions at their top level only", () => {

@@ -188,7 +188,9 @@ export type OpenOptions = ({ kind: string; input?: Record<string, Json> } | { pa
 // ── app events ───────────────────────────────────────────
 
 /**
- * The app events a plugin can follow with `cmd.events.on`.
+ * The app events a plugin can follow with `cmd.events.on`. The set is open: a minor version of
+ * the API may add events (never remove or change one), so a plugin that handles events by
+ * name, from AppEventType or APP_EVENTS, must ignore names it doesn't know.
  * @since 1.0.0
  */
 export interface AppEvents {
@@ -208,10 +210,10 @@ export interface AppEvents {
   "workspace.changed": { workspace: Workspace };
 }
 
-/** @since 1.0.0 */
+/** An app event's name. More may come in a minor version: ignore the ones you don't know. @since 1.0.0 */
 export type AppEventType = keyof AppEvents;
 
-/** The names of AppEvents, for code that checks one at run time. @since 1.0.0 */
+/** The names of AppEvents, for code that checks one at run time (it grows in minor versions). @since 1.0.0 */
 export const APP_EVENTS: readonly AppEventType[] = ["agent.started", "agent.stopped", "agent.waiting", "command.finished", "window.opened", "window.closed", "workspace.changed"];
 
 // ── the context ──────────────────────────────────────────

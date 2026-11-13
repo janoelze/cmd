@@ -27,7 +27,7 @@ interface Agent  // out, since 1.0.0
 type AgentId = string  // in/out, since 1.0.0
 type AgentState = "starting" | "working" | "idle" | "needs_input" | "done" | "exited" | "failed"  // out, since 1.0.0
 type AppEventType = keyof AppEvents  // in/out, since 1.0.0
-interface AppEvents  // out, names in/out, since 1.0.0
+interface AppEvents  // out, since 1.0.0
   "agent.started": {…}  // since 1.0.0
     agent: Agent
   "agent.stopped": {…}  // since 1.0.0

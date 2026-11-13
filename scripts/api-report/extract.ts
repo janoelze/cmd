@@ -72,6 +72,12 @@ const isDecl = (n: ts.Node): n is Decl => ts.isInterfaceDeclaration(n) || ts.isT
 export interface ExtractOptions {
   /** Types only cmd implements, whatever positions they appear in (a plugin is handed them, never makes one): always "out". */
   sealed?: Iterable<string>;
+  /**
+   * Types whose set of names is open: cmd may add one in a minor (an app event), and plugins
+   * must ignore names they don't know (said in each one's JSDoc). Their names count as "out"
+   * even where `keyof` hands them to plugins, so a new one is an addition, not a break.
+   */
+  open?: Iterable<string>;
 }
 
 /**
@@ -82,6 +88,7 @@ export interface ExtractOptions {
 export function extract(program: ts.Program, entries: { entry: string; file: string }[], options: ExtractOptions = {}): EntrySurface[] {
   const checker = program.getTypeChecker();
   const sealed = new Set(options.sealed ?? []);
+  const open = new Set(options.open ?? []);
   const dir = path.dirname(path.resolve(entries[0]!.file)) + path.sep;
   const own = (n: ts.Node) => path.resolve(n.getSourceFile().fileName).startsWith(dir);
   const printer = ts.createPrinter({ removeComments: true, omitTrailingSemicolon: true });
@@ -110,7 +117,7 @@ export function extract(program: ts.Program, entries: { entry: string; file: str
 
   /** Who makes a declaration's names (through `keyof`), where that differs from who makes its values. */
   const keyPols = new Map<Decl, number>();
-  const markKeys = (d: Decl, pol: number) => void keyPols.set(d, (keyPols.get(d) ?? 0) | (sealed.has(nameOf(d)) ? OUT : pol));
+  const markKeys = (d: Decl, pol: number) => void keyPols.set(d, (keyPols.get(d) ?? 0) | (sealed.has(nameOf(d)) || open.has(nameOf(d)) ? OUT : pol));
 
   /** How a generic uses each of its type parameters, as polarities relative to its own. */
   const variance = (d: Decl): number[] => {
