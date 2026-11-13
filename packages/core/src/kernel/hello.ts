@@ -8,12 +8,14 @@ import { PROTOCOL, type CoreHello, type Method } from "@cmd/protocol";
 import { API_VERSION } from "../plugins/api.ts";
 import { REMOTE_ACCESS } from "../remote/policy.ts";
 import type { Connection } from "./connection.ts";
+import type { CoreServer } from "./server.ts";
 
 /**
  * A paired device hears of the methods a device may ever call: its scope can
  * change while it's connected, and a call beyond it is still refused (RemoteDenied).
  */
-export function coreHello(handlers: object, o: { socketPath: string; build?: string; stateDir?: string }, conn: Connection | null): CoreHello {
+export function coreHello(handlers: object, o: { socketPath: string; build?: string; stateDir?: string }, conn: Connection | null, p?: { client?: "app" }, server?: CoreServer): CoreHello {
+  if (conn && server && p?.client === "app") server.state(conn).client = "app";
   const methods = (Object.keys(handlers) as Method[]).filter((m) => !conn || conn.access === "local" || REMOTE_ACCESS[m] !== "never");
   return {
     protocol: PROTOCOL,

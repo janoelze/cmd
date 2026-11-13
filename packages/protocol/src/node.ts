@@ -50,13 +50,14 @@ export interface Connection {
 
 /**
  * Connect and ask core.hello first, so `client.has()` knows what the core
- * serves. `hello: false` skips the round trip (the hook, which runs per event).
+ * serves. `hello: false` skips the round trip (the hook, which runs per event); `client: "app"`:
+ * this is the app (core.hello).
  */
-export async function connect(socketPath = defaultSocketPath(), o: { hello?: boolean } = {}): Promise<Connection> {
+export async function connect(socketPath = defaultSocketPath(), o: { hello?: boolean; client?: "app" } = {}): Promise<Connection> {
   const conn = await open(socketPath);
   if (o.hello === false) return conn;
   try {
-    conn.hello = await conn.client.hello();
+    conn.hello = await conn.client.hello(o.client ? { client: o.client } : {});
   } catch (err) {
     // A core without core.hello still serves; one that hung up doesn't.
     if (!(err instanceof RpcError)) throw (conn.close(), err);

@@ -290,8 +290,8 @@ export interface PluginsMethods {
   "plugins.setEnabled": { params: { id: string; enabled: boolean }; result: PluginInfo };
   /** Deactivate and load a plugin again from its folder (the dev loop; linked plugins also reload when their files change). */
   "plugins.reload": { params: { id: string }; result: PluginInfo };
-  /** Call a method a plugin's core half handles (rpc.handle): from its view half or `cmd plugin call`. `from` and `workspaceId` are what the handler's `caller` says (default "cli"). */
-  "plugins.call": { params: { plugin: string; method: string; params?: unknown; from?: "view" | "cli"; workspaceId?: string }; result: unknown };
+  /** Call a method a plugin's core half handles (rpc.handle): from its view half or `cmd plugin call`. The handler's `caller` says which, from the connection (core.hello's `client`). */
+  "plugins.call": { params: { plugin: string; method: string; params?: unknown }; result: unknown };
   /** Run a command a plugin's core half registered, by its app command id ("plugin:jan.pomodoro.start"). */
   "plugins.command": { params: { id: string; args?: unknown[] }; result: unknown };
   /** The community index (the plugins.registry setting), read again when `refresh` or at most daily. */

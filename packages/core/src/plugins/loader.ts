@@ -47,10 +47,18 @@ export async function importPlugin(file: string, dir: string, version: number): 
   return (await import(/* @vite-ignore */ `${pathToFileURL(file).href}?cmdv=${version}`)) as Record<string, unknown>;
 }
 
-/** Whether an error came from code in `dir` (its stack names a file there): a plugin's, for the crash handlers. */
+/**
+ * Whether an error came from code in `dir`, for the crash handlers: a frame of its stack (an
+ * "    at …" line) names a file there. Its message doesn't count: a core error may name a
+ * plugin's file (ENOENT reading one) without being the plugin's.
+ */
 export function thrownFrom(err: unknown, dir: string): boolean {
   const stack = err instanceof Error ? err.stack : undefined;
   if (!stack) return false;
+  const msg = (err as Error).message;
+  const after = msg && stack.includes(msg) ? stack.slice(stack.indexOf(msg) + msg.length) : stack;
+  const frames = after.split("\n").filter((l) => /^\s+at /.test(l));
   const url = pathToFileURL(dir).href.replace(/\/?$/, "/");
-  return stack.includes(url) || stack.includes(dir.replace(/\/?$/, "/"));
+  const plain = dir.replace(/\/?$/, "/");
+  return frames.some((f) => f.includes(url) || f.includes(plain));
 }

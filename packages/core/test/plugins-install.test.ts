@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { RPC_CODES } from "@cmd/protocol";
 import { packTgz, sha256 } from "../src/plugins/archive.ts";
-import { rig, tempDir, writePlugin, type Rig } from "./plugin-fixtures.ts";
+import { rig, startPlugins, tempDir, writePlugin, type Rig } from "./plugin-fixtures.ts";
 
 let r: Rig;
 afterEach(async () => {
@@ -41,7 +41,7 @@ describe("the store through plugins.*", () => {
   it("installs from the index, updates, and uninstalls", async () => {
     r = rig();
     const web = tempDir("plugins-web");
-    await r.core.plugins.start();
+    await startPlugins(r);
     serve(web, "1.0.0");
 
     const list = await r.core.call("plugins.registry", { refresh: true });
@@ -71,7 +71,7 @@ describe("the store through plugins.*", () => {
   it("turns off an installed plugin the index blocks, and refuses to install it", async () => {
     r = rig();
     const web = tempDir("plugins-web");
-    await r.core.plugins.start();
+    await startPlugins(r);
     serve(web, "1.0.0");
     await r.core.call("plugins.install", { id: ID });
     expect(info()!.state).toBe("active");
@@ -89,7 +89,7 @@ describe("the store through plugins.*", () => {
     r = rig();
     writePlugin(r.builtin, "cmd.builtin");
     const linked = writePlugin(tempDir("linked"), "jan.linked");
-    await r.core.plugins.start();
+    await startPlugins(r);
     await r.core.call("plugins.link", { path: linked });
 
     const tgz = path.join(tempDir("plugins-tgz"), "pomodoro.tgz");
@@ -104,7 +104,7 @@ describe("the store through plugins.*", () => {
   it("refuses to install a plugin of cmd's own publisher, by id, from a folder or a .tgz", async () => {
     r = rig();
     writePlugin(r.builtin, "cmd.thing", { folder: "thing" });
-    await r.core.plugins.start();
+    await startPlugins(r);
     const impostor = writePlugin(tempDir("impostor"), "cmd.thing");
     await expect(r.core.call("plugins.install", { id: "cmd.thing" })).rejects.toMatchObject({ code: RPC_CODES.invalidParams, message: expect.stringMatching(/comes with cmd/) });
     await expect(r.core.call("plugins.install", { path: impostor })).rejects.toMatchObject({ code: RPC_CODES.invalidParams, message: expect.stringMatching(/a plugin that comes with cmd/) });

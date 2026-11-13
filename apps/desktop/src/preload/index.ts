@@ -72,7 +72,7 @@ function open(): Promise<Connection> {
     // attempts fail; retry quickly at first, then back off to 500 ms.
     for (let attempt = 0; ; attempt++) {
       try {
-        const c = await connect(socketPath);
+        const c = await connect(socketPath, { client: "app" });
         bootMark("boot:socket");
         conn = c;
         c.client.onEvent((e) => {

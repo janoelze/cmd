@@ -5,7 +5,7 @@
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppNotification } from "@cmd/protocol";
-import { rig, type Rig } from "./plugin-fixtures.ts";
+import { rig, startPlugins, type Rig } from "./plugin-fixtures.ts";
 
 const PLUGINS = path.join(import.meta.dirname, "../../../plugins");
 
@@ -18,7 +18,7 @@ afterEach(async () => {
 async function started(): Promise<Rig> {
   r = rig();
   r.core.plugins.configure({ builtin: PLUGINS });
-  await r.core.plugins.start();
+  await startPlugins(r);
   return r;
 }
 
@@ -59,8 +59,8 @@ describe("Now Playing", () => {
     expect(core.plugins.list().find((p) => p.id === "cmd.nowplaying")).toMatchObject({ source: "builtin", state: "active", contributes: { windows: [{ kind: "nowplaying" }] } });
     expect(core.windowTypes.get("nowplaying")).toMatchObject({ plugin: "cmd.nowplaying", builtin: true, title: "Now Playing", icon: "music-note" });
     // No window open: the adapter isn't running, so nothing is known to play.
-    expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "get", from: "view" })).toBeNull();
-    expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "control", params: { command: "nope" }, from: "view" })).toBeNull();
+    expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "get" })).toBeNull();
+    expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "control", params: { command: "nope" } })).toBeNull();
   });
 });
 

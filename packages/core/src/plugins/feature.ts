@@ -2,14 +2,16 @@
 // startup job (find, contribute, activate: after the core answers, docs/34), its teardown,
 // and every plugins.* method (protocol plugins.ts). The store (install.ts, registry.ts) is
 // made here once the host knows its folders; whenever the community index is read, its
-// blocklist and newer versions reach the host (PluginInfo.blocked/update; a blocked plugin stops).
+// blocklist and newer versions reach the host (PluginInfo.update; a blocked plugin stops, state
+// "blocked"). At startup the copy read last time applies before any plugin activates.
 
 import path from "node:path";
 import { RpcError, type PluginsMethods, type RpcCode } from "@cmd/protocol";
 import type { CoreContext } from "../kernel/context.ts";
 import type { Feature } from "../kernel/features.ts";
-import type { HandlerSlice } from "../kernel/handlers.ts";
-import { API_VERSION } from "./api.ts";
+import { IN_CORE, type HandlerSlice } from "../kernel/handlers.ts";
+import type { Connection } from "../kernel/connection.ts";
+import { API_VERSION, type Caller } from "./api.ts";
 import { defaultRoots } from "./discover.ts";
 import { PluginHost } from "./host.ts";
 import { createPluginStore, PluginStoreError, type PluginStore } from "./install.ts";
@@ -44,6 +46,12 @@ async function rpc<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Who calls a plugin's rpc handler, from the connection: inside the core, the app (its view half), else a client such as the CLI. */
+export function callerOf(core: Pick<CoreContext, "server">, conn: Connection | null): Caller {
+  if (!conn) return { from: "core" };
+  return { from: core.server.state(conn).client === "app" ? "view" : "cli" };
+}
+
 const stores = new WeakMap<PluginHost, PluginStore>();
 
 /** The host's store, made the first time it's needed (the host's folders are known once it started). */
@@ -76,7 +84,7 @@ export const pluginsFeature = {
     "plugins.list": () => ({ api: API_VERSION, enabled: !core.plugins.safeMode, plugins: core.plugins.list() }),
     "plugins.setEnabled": (p) => core.plugins.setEnabled(p.id, p.enabled),
     "plugins.reload": (p) => core.plugins.reload(p.id),
-    "plugins.call": (p) => core.plugins.call(p.plugin, p.method, p.params, { from: p.from ?? "cli", ...(p.workspaceId ? { workspace: p.workspaceId } : {}) }),
+    "plugins.call": (p, { conn } = IN_CORE) => core.plugins.call(p.plugin, p.method, p.params, callerOf(core, conn)),
     "plugins.command": (p) => core.plugins.command(p.id, p.args),
     "plugins.registry": async (p) => {
       const s = storeOf(core);
@@ -112,14 +120,15 @@ export const pluginsFeature = {
   startup: {
     label: "Loading plugins",
     run: async (core: CoreContext) => {
-      await core.plugins.start();
-      // The index read last time (no download at startup): its blocklist applies from the first moment.
+      // The index read last time (no download at startup): its blocklist applies before anything activates.
       try {
         const s = storeOf(core);
         if (s.registry.cached()) await applyIndex(core, s);
       } catch {
         // An in-memory core has no store.
       }
+      // Not waiting for activations: the startup jobs after this one go on meanwhile.
+      await core.plugins.start();
     },
   },
   dispose: (core: CoreContext) => core.plugins.dispose(),

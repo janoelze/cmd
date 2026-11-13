@@ -10,6 +10,12 @@
 //
 // Safe mode (the plugins.enabled setting off, or CMD_NO_PLUGINS=1) stops installed and
 // linked plugins; built-in ones still run: they are part of cmd.
+//
+// One change to a plugin at a time: loading, stopping, reloading and turning it on or off go
+// through its queue (#serial), as rescans (installing, uninstalling, linking) and the
+// blocklist do, so an operation never starts on a plugin another one is still stopping.
+// Callers wait for that, not for activate: they get the plugin's state while it may still
+// be starting (start, at startup, waits for nothing).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -86,6 +92,10 @@ export class PluginHost {
   #updates = new Map<string, string>();
   #watchers = new Map<string, { close(): void }>();
   #undo: (() => void)[] = [];
+  /** Each plugin's queue: one load, stop or reload at a time, in order. */
+  #queues = new Map<string, Promise<unknown>>();
+  /** Folders of plugins that were removed: their leftover code's errors are still theirs (claim). */
+  #gone = new Set<string>();
   #version = 0;
   #started = false;
   #disposed = false;
@@ -116,7 +126,10 @@ export class PluginHost {
     return !this.#core.settings.settings["plugins.enabled"] || process.env[PLUGINS_ENV.off] === "1";
   }
 
-  /** Find every plugin, apply what each contributes and activate it (a startup job: the core answers meanwhile). */
+  /**
+   * Find every plugin, apply what each contributes and start activating it (a startup job:
+   * the core answers meanwhile; activations aren't waited for). Set the blocklist before.
+   */
   async start(): Promise<void> {
     if (this.#started || this.#disposed) return;
     this.#started = true;
@@ -132,7 +145,12 @@ export class PluginHost {
     let ready = false;
     this.#undo.push(core.settings.bind(["plugins.enabled"], () => ready && void this.#syncAll()));
     ready = true;
-    await this.rescan();
+    await this.#rescan();
+  }
+
+  /** Activations under way now, settled (or ACTIVATE_WAIT_MS passed): what tests and tools wait for after start. */
+  settled(): Promise<void> {
+    return settle([...this.#recs.values()].flatMap((r) => (r.run ? [r.run.done] : [])), ACTIVATE_WAIT_MS);
   }
 
   /**
@@ -140,28 +158,41 @@ export class PluginHost {
    * package.json changed load again. What installing or removing a folder calls.
    */
   async rescan(): Promise<void> {
-    if (!this.#started || this.#disposed) return;
+    await settle(await this.#rescan(), ACTIVATE_WAIT_MS);
+  }
+
+  /** rescan, each plugin's change in its queue; the activations it started. */
+  async #rescan(): Promise<Promise<void>[]> {
+    if (!this.#started || this.#disposed) return [];
     const found = discover(this.roots, this.#prefs.links());
-    for (const [id, rec] of this.#recs) {
-      if (found.has(id)) continue;
-      await this.#stop(rec);
-      this.#recs.delete(id);
-      this.#unwatch(id);
-    }
-    const waits: Promise<void>[] = [];
-    for (const [id, f] of found) {
-      const had = this.#recs.get(id);
-      if (had && had.found.dir === f.dir && had.found.raw === f.raw) continue;
-      if (had) await this.#stop(had);
-      if (had?.found.dir !== f.dir) this.#unwatch(id);
-      const rec: Rec = { id, found: f, state: "disabled", run: null, version: 0 };
-      this.#recs.set(id, rec);
-      this.#load(rec);
-      if (rec.run) waits.push(rec.run.done);
-      this.#watch(rec);
-    }
+    const ids = new Set([...this.#recs.keys(), ...found.keys()]);
+    const runs = await Promise.all(
+      [...ids].map((id) =>
+        this.#serial(id, async () => {
+          if (this.#disposed) return null;
+          const f = found.get(id);
+          const had = this.#recs.get(id);
+          if (had && f && had.found.dir === f.dir && had.found.raw === f.raw) return null;
+          if (had) await this.#stop(had);
+          if (had && had.found.dir !== f?.dir) {
+            this.#unwatch(id);
+            this.#gone.add(had.found.dir);
+          }
+          if (!f) {
+            this.#recs.delete(id);
+            return null;
+          }
+          const rec: Rec = { id, found: f, state: "disabled", run: null, version: 0 };
+          this.#recs.set(id, rec);
+          this.#gone.delete(f.dir);
+          this.#load(rec);
+          this.#watch(rec);
+          return rec.run;
+        }),
+      ),
+    );
     this.#changed();
-    await settle(waits, ACTIVATE_WAIT_MS);
+    return runs.flatMap((r) => (r ? [r.done] : []));
   }
 
   list(): PluginInfo[] {
@@ -174,35 +205,44 @@ export class PluginHost {
 
   /** Turn a plugin on or off (kept per instance). */
   async setEnabled(id: string, on: boolean): Promise<PluginInfo> {
-    const rec = this.#must(id);
-    this.#prefs.setEnabled(id, on);
-    if (!on) await this.#stop(rec);
-    else if (!rec.run) {
-      rec.error = undefined;
-      this.#load(rec);
-    }
-    this.#gateState(rec);
-    this.#changed();
-    if (rec.run) await settle([rec.run.done], ACTIVATE_WAIT_MS);
-    return this.#info(rec);
+    this.#must(id);
+    const run = await this.#serial(id, async () => {
+      const rec = this.#must(id);
+      this.#prefs.setEnabled(id, on);
+      if (!on) await this.#stop(rec);
+      else if (!rec.run) {
+        rec.error = undefined;
+        this.#load(rec);
+      }
+      this.#gateState(rec);
+      this.#changed();
+      return rec.run;
+    });
+    if (run) await settle([run.done], ACTIVATE_WAIT_MS);
+    return this.info(id);
   }
 
   /** Stop a plugin and load it again from its folder: fresh package.json, fresh code. */
   async reload(id: string): Promise<PluginInfo> {
-    const rec = this.#must(id);
-    await this.#stop(rec);
-    const f = readPlugin(rec.found.dir, rec.found.source);
-    if (f.id !== id) {
-      // It is another plugin now: as if it had been removed and that one added.
+    this.#must(id);
+    const r = await this.#serial(id, async () => {
+      const rec = this.#must(id);
+      await this.#stop(rec);
+      const f = readPlugin(rec.found.dir, rec.found.source);
+      // It is another plugin now: as if it had been removed and that one added (rescan, below).
+      if (f.id !== id) return { other: f.id, run: null };
+      rec.found = f;
+      rec.error = undefined;
+      this.#load(rec);
+      this.#changed();
+      return { other: undefined, run: rec.run };
+    });
+    if (r.other !== undefined) {
       await this.rescan();
-      return this.info(f.id);
+      return this.info(r.other);
     }
-    rec.found = f;
-    rec.error = undefined;
-    this.#load(rec);
-    this.#changed();
-    if (rec.run) await settle([rec.run.done], ACTIVATE_WAIT_MS);
-    return this.#info(rec);
+    if (r.run) await settle([r.run.done], ACTIVATE_WAIT_MS);
+    return this.info(id);
   }
 
   /** Load a plugin from a folder you develop in (kept per instance); it reloads when its files change. */
@@ -260,11 +300,21 @@ export class PluginHost {
     this.#changed();
   }
 
-  /** Whether an uncaught error came from a plugin's code: if so, that plugin stops and the core carries on. */
+  /**
+   * Whether an uncaught error came from a plugin's code (a frame of its stack is in a plugin's
+   * folder): if so, a running plugin stops, and the core carries on. Code a stopped or removed
+   * plugin left behind (a timer it didn't clear) is the plugin's too: logged, never the core's end.
+   */
   claim(err: unknown): boolean {
     for (const rec of this.#recs.values()) {
-      if (!rec.run || !thrownFrom(err, rec.found.dir)) continue;
-      this.#fail(rec, rec.run, err, "its code");
+      if (!thrownFrom(err, rec.found.dir)) continue;
+      if (rec.run) this.#fail(rec, rec.run, err, "its code");
+      else logger(`plugin:${rec.id}`).warn("code left running after it stopped threw", err);
+      return true;
+    }
+    for (const dir of this.#gone) {
+      if (!thrownFrom(err, dir)) continue;
+      log.warn(`code left running by a removed plugin (${dir}) threw`, err);
       return true;
     }
     return false;
@@ -440,18 +490,30 @@ export class PluginHost {
 
   /** Bring every plugin in line with its gate (safe mode switched, the blocklist changed). */
   async #syncAll(): Promise<void> {
-    const waits: Promise<void>[] = [];
-    for (const rec of this.#recs.values()) {
-      const g = this.#gate(rec);
-      if (g && rec.run) await this.#stop(rec);
-      if (!g && !rec.run && rec.state !== "failed") {
-        this.#load(rec);
-        if (rec.run) waits.push((rec.run as Run).done);
-      }
-      this.#gateState(rec);
-    }
+    const runs = await Promise.all(
+      [...this.#recs.keys()].map((id) =>
+        this.#serial(id, async () => {
+          const rec = this.#recs.get(id);
+          if (!rec || this.#disposed) return null;
+          const g = this.#gate(rec);
+          if (g && rec.run) await this.#stop(rec);
+          if (!g && !rec.run && rec.state !== "failed") this.#load(rec);
+          this.#gateState(rec);
+          return rec.run;
+        }),
+      ),
+    );
     this.#changed();
-    await settle(waits, ACTIVATE_WAIT_MS);
+    await settle(runs.flatMap((r) => (r ? [r.done] : [])), ACTIVATE_WAIT_MS);
+  }
+
+  /** Run `job` in plugin `id`'s queue: after every change to it asked for before. */
+  #serial<T>(id: string, job: () => Promise<T>): Promise<T> {
+    const next = (this.#queues.get(id) ?? Promise.resolve()).then(job, job);
+    const tail = next.catch(() => {});
+    this.#queues.set(id, tail);
+    void tail.then(() => this.#queues.get(id) === tail && this.#queues.delete(id));
+    return next;
   }
 
   #deps() {

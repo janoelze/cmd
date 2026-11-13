@@ -6,7 +6,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Change, PluginContext, Window } from "@cmd/api";
 import { pluginKind, type AppNotification } from "@cmd/protocol";
-import { rig, tempDir, tick, writePlugin, type Rig } from "./plugin-fixtures.ts";
+import type { Connection } from "../src/kernel/connection.ts";
+import { rig, startPlugins, tempDir, tick, writePlugin, type Rig } from "./plugin-fixtures.ts";
 
 const ID = "test.all";
 const KIND = pluginKind(ID, "note");
@@ -33,7 +34,7 @@ beforeAll(async () => {
     },
     files: { "view.js": "", "main.js": `export default { activate(cmd) { (globalThis.pluginCtx ??= {})[cmd.plugin.id] = cmd; } };` },
   });
-  await r.core.plugins.start();
+  await startPlugins(r);
   cmd = g.pluginCtx![ID]!;
 });
 afterAll(() => r.core.close());
@@ -181,10 +182,16 @@ describe("PluginContext", () => {
     expect(await cmd.storage.secrets.get("token")).toBeUndefined();
   });
 
-  it("rpc: handle answers plugins.call with its caller; emit reaches its views", async () => {
+  it("rpc: handle answers plugins.call with its caller (from the connection); emit reaches its views", async () => {
     const d = cmd.rpc.handle("echo", (params, caller) => ({ params, caller }));
-    expect(await r.core.call("plugins.call", { plugin: ID, method: "echo", params: { n: 1 } })).toEqual({ params: { n: 1 }, caller: { from: "cli" } });
-    expect(await r.core.call("plugins.call", { plugin: ID, method: "echo", from: "view", workspaceId: "w1" })).toEqual({ params: null, caller: { from: "view", workspace: "w1" } });
+    const client = (): Connection => ({ access: "local", send() {}, close() {} });
+    const app = client();
+    const cli = client();
+    await r.core.handlers["core.hello"]({ client: "app" }, { conn: app });
+    await r.core.handlers["core.hello"]({}, { conn: cli });
+    expect(await r.core.handlers["plugins.call"]({ plugin: ID, method: "echo", params: { n: 1 } }, { conn: cli })).toEqual({ params: { n: 1 }, caller: { from: "cli" } });
+    expect(await r.core.handlers["plugins.call"]({ plugin: ID, method: "echo" }, { conn: app })).toEqual({ params: null, caller: { from: "view" } });
+    expect(await r.core.call("plugins.call", { plugin: ID, method: "echo" })).toEqual({ params: null, caller: { from: "core" } });
     expect(() => cmd.rpc.handle("echo", () => 1)).toThrow('already handles "echo"');
     cmd.rpc.emit("tick", { n: 2 });
     expect(r.events.at(-1)).toEqual({ type: "plugins.event", plugin: ID, event: "tick", data: { n: 2 } });

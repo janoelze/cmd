@@ -36,8 +36,8 @@ export class RpcClient {
   #methods: Set<string> | null = null;
 
   /** Ask the core what it is and what it serves: `has()` and `call()` know from then on. */
-  async hello(): Promise<CoreHello> {
-    const h = await this.call("core.hello", {});
+  async hello(params: { client?: "app" } = {}): Promise<CoreHello> {
+    const h = await this.call("core.hello", params);
     this.core = h;
     this.#methods = h.methods ? new Set(h.methods) : null;
     return h;

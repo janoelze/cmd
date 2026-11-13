@@ -30,6 +30,8 @@ export interface ConnState {
   follows: ReadonlySet<string>;
   /** Paths it watches (fs.watch), let go when it closes. */
   watches: string[];
+  /** "app": the app said so at core.hello. */
+  client?: "app";
 }
 
 export interface ServerOptions {

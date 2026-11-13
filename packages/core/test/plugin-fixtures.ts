@@ -44,5 +44,11 @@ export function rig(): Rig {
   return { core, builtin, home, state, events };
 }
 
+/** Start the rig's plugins and wait for their activations (start doesn't: it's a startup job). */
+export async function startPlugins(r: Rig): Promise<void> {
+  await r.core.plugins.start();
+  await r.core.plugins.settled();
+}
+
 /** Lets queued microtasks (coalesced broadcasts) run. */
 export const tick = () => new Promise<void>((r) => setImmediate(r));

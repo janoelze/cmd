@@ -251,7 +251,7 @@ export class Core {
   }
 
   readonly handlers: Handlers = {
-    "core.hello": (_p, { conn } = IN_CORE) => coreHello(this.handlers, this.#opts, conn),
+    "core.hello": (p, { conn } = IN_CORE) => coreHello(this.handlers, this.#opts, conn, p, this.server),
     "core.info": async () => {
       const mem = process.memoryUsage();
       const cpu = process.cpuUsage();

@@ -219,14 +219,14 @@ export const APP_EVENTS: readonly AppEventType[] = ["agent.started", "agent.stop
 // ── the context ──────────────────────────────────────────
 
 /**
- * Who calls an rpc handler: the plugin's own view half, or the CLI (`cmd plugin call`).
+ * Who calls an rpc handler, as cmd knows it from the connection the call came in on. Nothing
+ * says which workspace: a view half serves every workspace of its app window, so a handler
+ * that needs one takes it in its params.
  * @since 1.0.0
  */
 export interface Caller {
-  /** @since 1.0.0 */
-  from: "view" | "cli";
-  /** The workspace it was called from, when known. @since 1.0.0 */
-  workspace?: WorkspaceId;
+  /** "view": the app (a view half's rpc.call); "core": inside cmd's core; "cli": any other client (`cmd plugin call`, a script). @since 1.0.0 */
+  from: "view" | "cli" | "core";
 }
 
 /**
