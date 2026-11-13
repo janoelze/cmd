@@ -1,15 +1,18 @@
 // Plugins as one feature (kernel/features.ts): the host (`core.plugins`, host.ts), its
 // startup job (find, contribute, activate: after the core answers, docs/34), its teardown,
-// and every plugins.* method (protocol plugins.ts). The store's methods (registry, install,
-// uninstall, update) are its own files' and stay unavailable until they are wired here.
+// and every plugins.* method (protocol plugins.ts). The store (install.ts, registry.ts) is
+// made here once the host knows its folders; whenever the community index is read, its
+// blocklist and newer versions reach the host (PluginInfo.blocked/update; a blocked plugin stops).
 
-import { RpcError, type PluginsMethods } from "@cmd/protocol";
+import path from "node:path";
+import { RpcError, type PluginsMethods, type RpcCode } from "@cmd/protocol";
 import type { CoreContext } from "../kernel/context.ts";
 import type { Feature } from "../kernel/features.ts";
 import type { HandlerSlice } from "../kernel/handlers.ts";
 import { API_VERSION } from "./api.ts";
 import { defaultRoots } from "./discover.ts";
 import { PluginHost } from "./host.ts";
+import { createPluginStore, PluginStoreError, type PluginStore } from "./install.ts";
 
 export type { PluginHost };
 
@@ -18,9 +21,54 @@ export function createPluginHost(core: CoreContext, stateDir: () => string | nul
   return new PluginHost(core, () => defaultRoots(stateDir() ?? null), { watchLinked: true });
 }
 
-const notYet = (): never => {
-  throw RpcError.of("unavailable", "Installing plugins isn't available in this version of cmd yet.");
+/** How each refusal of the store reaches a client. */
+const CODES: Record<PluginStoreError["code"], RpcCode> = {
+  "not-found": "notFound",
+  blocked: "denied",
+  unsafe: "denied",
+  mismatch: "failed",
+  incompatible: "conflict",
+  "up-to-date": "conflict",
+  invalid: "invalidParams",
+  "too-large": "invalidParams",
+  unreachable: "unavailable",
 };
+
+/** A store call, its refusals as RPC errors (their messages are for people, as they are). */
+async function rpc<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof PluginStoreError) throw RpcError.of(CODES[e.code], e.message);
+    throw e;
+  }
+}
+
+const stores = new WeakMap<PluginHost, PluginStore>();
+
+/** The host's store, made the first time it's needed (the host's folders are known once it started). */
+function storeOf(core: CoreContext): PluginStore {
+  const host = core.plugins;
+  let s = stores.get(host);
+  if (s) return s;
+  const { home, state } = host.roots;
+  if (!home || !state) throw RpcError.of("unavailable", "Installing plugins needs a cmd that keeps its state on disk.");
+  s = createPluginStore({
+    pluginsHome: home,
+    stateDir: path.dirname(state),
+    indexUrl: () => core.settings.settings["plugins.registry"],
+    onChanged: () => host.rescan(),
+  });
+  stores.set(host, s);
+  return s;
+}
+
+/** The copy of the index in hand, applied: blocked plugins stop, installed ones learn their updates. */
+async function applyIndex(core: CoreContext, s: PluginStore): Promise<void> {
+  const updates = s.updatesFor(s.installed());
+  core.plugins.setUpdates(Object.fromEntries(Object.entries(updates).map(([id, u]) => [id, u.version])));
+  await core.plugins.setBlocked(s.registry.cached()?.blocked ?? []);
+}
 
 export const pluginsFeature = {
   id: "plugins",
@@ -30,13 +78,49 @@ export const pluginsFeature = {
     "plugins.reload": (p) => core.plugins.reload(p.id),
     "plugins.call": (p) => core.plugins.call(p.plugin, p.method, p.params, { from: p.from ?? "cli", ...(p.workspaceId ? { workspace: p.workspaceId } : {}) }),
     "plugins.command": (p) => core.plugins.command(p.id, p.args),
-    "plugins.registry": () => ({ url: core.settings.settings["plugins.registry"], entries: [], blocked: [], fetchedAt: null }),
-    "plugins.install": notYet,
-    "plugins.uninstall": notYet,
-    "plugins.update": notYet,
+    "plugins.registry": async (p) => {
+      const s = storeOf(core);
+      const list = await s.list({ refresh: p.refresh });
+      await applyIndex(core, s);
+      return list;
+    },
+    "plugins.install": async (p) => {
+      const s = storeOf(core);
+      const r = await rpc(() => s.install(p));
+      await applyIndex(core, s);
+      return core.plugins.info(r.id);
+    },
+    "plugins.update": async (p) => {
+      const s = storeOf(core);
+      const r = await rpc(() => s.update(p.id));
+      await applyIndex(core, s);
+      return core.plugins.info(r.id);
+    },
+    "plugins.uninstall": async (p) => {
+      const had = core.plugins.list().find((x) => x.id === p.id);
+      if (had && had.source !== "installed") {
+        throw RpcError.of("denied", had.source === "linked" ? `${had.title} is linked, not installed: unlink it instead.` : `${had.title} comes with cmd: turn it off instead.`);
+      }
+      const s = storeOf(core);
+      await rpc(() => s.uninstall(p.id));
+      await applyIndex(core, s);
+      return null;
+    },
     "plugins.link": (p) => core.plugins.link(p.path),
     "plugins.unlink": async (p) => (await core.plugins.unlink(p.id), null),
   }),
-  startup: { label: "Loading plugins", run: (core: CoreContext) => core.plugins.start() },
+  startup: {
+    label: "Loading plugins",
+    run: async (core: CoreContext) => {
+      await core.plugins.start();
+      // The index read last time (no download at startup): its blocklist applies from the first moment.
+      try {
+        const s = storeOf(core);
+        if (s.registry.cached()) await applyIndex(core, s);
+      } catch {
+        // An in-memory core has no store.
+      }
+    },
+  },
   dispose: (core: CoreContext) => core.plugins.dispose(),
 } satisfies Feature;

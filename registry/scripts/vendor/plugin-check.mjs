@@ -259,7 +259,8 @@ export function parsePluginManifest(json         )                              
   if (id !== undefined && !PLUGIN_ID.test(id)) c.fail("cmd.id", `"${id}" must be "<publisher>.<name>", lowercase letters, digits and dashes ("jan.pomodoro")`);
   const title = c.string(m, "title", "cmd", true);
   const icon             = c.pluginIcon(m, "icon", "cmd") ?? { type: "generated" };
-  const files                           = { main: [".js", ".mjs"], view: [".js", ".mjs"], styles: [".css"] };
+  // A core half may be TypeScript: the core runs on Node, which strips types (a view half the app imports can't be).
+  const files                           = { main: [".js", ".mjs", ".ts", ".mts"], view: [".js", ".mjs"], styles: [".css"] };
   const paths      = {};
   for (const [k, exts] of Object.entries(files)) {
     if (m[k] === undefined) continue;
