@@ -61,7 +61,7 @@ for (const name of Object.keys(cliPkg.dependencies)) if (name.startsWith("@cmd/"
 fs.cpSync(path.join(root, "plugins"), path.join(out, "plugins"), {
   recursive: true,
   dereference: true,
-  filter: (src) => !/\/plugins\/(node_modules|package\.json$|tsconfig\.json$)|\/plugins\/[^/]+\/(src|test|node_modules)(\/|$)|\/native\/.+\.[mhc]$/.test(src.slice(root.length)),
+  filter: (src) => !/\/plugins\/(node_modules|package\.json$|tsconfig\.json$)|\/plugins\/[^/]+\/(src|test|node_modules)(\/|$)|\/native\/.+\.[mhc]$|\/\.DS_Store$/.test(src.slice(root.length)),
 });
 // @cmd/api's types as declarations (packages/api/types), for the tsconfig `cmd plugin new` writes
 // (packages/cli/src/plugins.ts apiTypesDir): the sources import the kit, which isn't staged.
