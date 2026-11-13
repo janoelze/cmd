@@ -38,7 +38,7 @@ A plugin's `package.json` is its manifest. The standard fields are checked; ever
 |---|---|
 | `name` | Required. A valid npm package name. |
 | `version` | Required. `1.2.3` (no prereleases). |
-| `engines.cmd` | Required. The **plugin API** versions it works with: `"^1.0.0"`. Not cmd's version. npm range syntax without prereleases (`^`, `~`, `>=1.0.0 <2`, `1.x`, `\|\|`, `*`). Outside the range, the plugin is listed as incompatible and doesn't load. |
+| `engines.cmd` | Required. The **plugin API** versions it works with: `"^1.0.0"`. Not cmd's version. `"^1.2.0"` (1.2.0 and any later 1.x) or an exact `"1.2.0"`; no other range forms. Outside the range, the plugin is listed as incompatible and doesn't load. |
 | `description`, `license`, `homepage` | Optional strings. `description` is the Library's line. |
 | `author` | Optional: a string, or `{ "name": … }`. |
 | `repository` | Optional, not read by cmd; `cmd plugin pack` uses it to write the index entry. |
@@ -64,7 +64,7 @@ Paths are relative to the plugin's folder: no leading `/`, no `\`, no `..`.
 
 | Field | |
 |---|---|
-| `name` | Required. Lowercase letters, digits, dashes. The window's kind is `plugin:<id>/<name>`. |
+| `name` | Required. Lowercase letters, digits, dashes. The window's kind is `plugin:<id>/<name>`. (`legacyKind` keeps a kind of cmd's own; only plugins that come with cmd may set it.) |
 | `title` | Required. |
 | `icon` | Its own icon (same forms as above); the plugin's by default. |
 | `role` | `"window"` (default): where you work, offered like cmd's own windows and by `open`. `"widget"`: shown at a glance; it is in the Library's widgets. |
@@ -154,15 +154,15 @@ The core half runs in the core process. Imports from `@cmd/api` resolve to cmd's
 | `commands.register(name, handler)` | Handle a command from the manifest by its name. It runs from the palette, the menu, its shortcut, `cmd plugin run` and `execute`. |
 | `commands.execute(id, …args)` | Run a command: `"plugin:<id>.<name>"`, or one of yours by its name. Resolves with its result. |
 | `windows.registerType(name, { create, update?, fromTarget?, remoteState? })` | The core half of a window type. `create(input)` returns `{ state, title }` (throw to refuse the input); `update(state, patch)` returns `{ state, title? }`; `fromTarget(target)` turns what `open` routed to you (`{ type: "path", path, isDir, ext }` or `{ type: "url", url, scheme }`) into `create`'s input; `remoteState(state)` is what a paired phone may see (nothing by default). |
-| `windows.list()`, `get(id)`, `open(options)`, `update(id, patch)`, `close(id)`, `onDidChange(fn)` | Windows in every workspace. `open({ kind: "panel" })` takes one of your own names or another kind (`"browser"`); `open({ path })` and `open({ url })` route like `open`; add `workspace` to choose where. |
-| `workspaces.list()`, `current()`, `onDidChange(fn)` | `{ id, name, root, home, open, branch }`. |
+| `windows.list()`, `get(id)`, `open(options)`, `update(id, patch)`, `close(id)`, `onDidChange(fn)` | Windows in every workspace. `open({ kind: "panel" })` takes one of your own names or one of cmd's kinds that are API (`WINDOW_KINDS`: `"terminal"`, `"browser"`, `"files"`, `"text"`); a window's `kind` is an opaque string: compare it, don't parse it, and don't rely on cmd's other kinds; `open({ path })` and `open({ url })` route like `open`; add `workspace` to choose where. |
+| `workspaces.list()`, `current()`, `onDidChange(fn)` | `{ id, name, root, home, open, branch }`; `branch` is what its terminals at the repository's top have checked out (null while none is there). |
 | `agents.list()`, `onDidChange(fn)`, `start({ kind, prompt?, cwd?, name?, workspace? })`, `send(id, text, { submit? })` | Agents: `{ id, kind, name, state, since, workspace, cwd, terminal, parent, lastMessage }`; `state` is `starting`, `working`, `idle`, `needs_input`, `done`, `exited` or `failed`. |
 | `terminals.list()`, `read(id, { lines? })`, `open({ cwd?, command?, workspace? })`, `type(id, text)`, `onDidChange(fn)` | `{ id, workspace, title, cwd, foreground, agent, exitCode }`. `type` types as if you did (add `"\r"` for Return). |
-| `settings.get(key)`, `onDidChange(key, fn)`, `getApp(key)` | Your settings by their manifest key (the default until changed). `getApp("theme.appearance")` reads cmd's own, read only; secrets are never readable. |
-| `notifications.notify({ title, body, window? })` | Through cmd's notifications; cmd decides whether it is a system notification. `window` marks that window. |
+| `settings.get(key)`, `onDidChange(key, fn)`, `getApp(key)` | Your settings by their manifest key (the default until changed). `getApp(key)` reads one of cmd's own settings that are API (`AppSettings`: `theme.appearance`, `theme.dark`, `theme.light`, `font.code`, `font.codeSize`, `font.text`, `font.textSize`), typed, read only; any other key throws. |
+| `notifications.notify({ title, body, window?, alarm? })` | Through cmd's notifications; cmd decides whether it is a system notification. `window` marks that window. `alarm: true` rings like cmd's timers: a sound, and it stays until dismissed. |
 | `storage.get(key)`, `set`, `delete`, `keys()` | Your own key-value store, JSON values, kept per plugin on this Mac. |
-| `storage.secrets.get(key)`, `set`, `delete` | Keys and tokens, kept apart from storage and settings. Declare `secrets` in `permissions`. |
-| `rpc.handle(method, (params, caller) => result)` | Answer your view half's `rpc.call` and `cmd plugin call`. `caller` is `{ from: "view" \| "cli", workspace? }`. |
+| `storage.secrets.get(key)`, `set`, `delete` | Keys and tokens, kept apart from storage and settings in a file only your macOS user can read (not encrypted). Declare `secrets` in `permissions`. |
+| `rpc.handle(method, (params, caller) => result)` | Answer your view half's `rpc.call` and `cmd plugin call`. `caller.from` is `"view"` (your view half, in the app), `"cli"` (`cmd plugin call`, any other client) or `"core"` (from inside cmd). It doesn't say a workspace: pass one in `params` when you need it. |
 | `rpc.emit(event, data?)` | Tell your views (their `rpc.on(event)`). |
 | `events.on(type, fn)` | Follow an app event. |
 
@@ -230,12 +230,12 @@ export default defineView({
 | | |
 |---|---|
 | `api`, `plugin`, `subscriptions` | As in the core half. |
-| `windows` | `registerView`, `list()`, `onDidChange(fn)`, `open(options)`, `close(id)`, `select(id)`, `setState(id, patch)`, `setStatus(id, status)`. `open({ kind })` takes the **full kind** (`"plugin:<id>/<name>"`) here. |
+| `windows` | `registerView`, `list()`, `onDidChange(fn)`, `open(options)`, `close(id)`, `select(id)`, `setState(id, patch)`, `setStatus(id, status)`. `open({ kind })` takes your window's short name or a `WINDOW_KINDS` kind, as in the core half. |
 | `workspaces`, `agents`, `terminals` | `current()`/`list()`/`get(id)` and `onDidChange(fn)`. The listener gets the new list. |
 | `commands.register(name, { run, when?, checked? })` | The view half of a command from the manifest. `run(c)`, `when(c)` (whether it applies; off, it is disabled in menus and left out of the palette) and `checked(c)` get a `CommandContext`: `{ workspace, window, folder, editing }`. With a view handler, it replaces the core's for that command. |
-| `settings` | `get(key)`, `onDidChange(key, fn)`, `getApp(key)`. |
+| `settings` | `get(key)`, `onDidChange(key, fn)`, `getApp(key)` (the `AppSettings`, as in the core half). |
 | `rpc.call(method, params?)`, `rpc.on(event, fn)` | Your core half. A plugin without one can't be called. |
-| `ui.toast(message, { tone?, action?, duration? })` | A brief message at the bottom of the app window. `duration` in ms (default 4000, 0 keeps it). |
+| `ui.toast(message, { tone?, action?, duration?, icon? })` | A brief message at the bottom of the app window. `duration` in ms (default 4000, 0 keeps it). The same `ToastOptions` as `@cmd/api/ui`'s `toast`. |
 
 A throw in your handlers (menus, commands, listeners, `mount`) is logged under your id and never reaches the app; a `mount` that throws shows its error in the window.
 
@@ -278,12 +278,14 @@ export default defineView({
 
 | | |
 |---|---|
-| Window pieces | `View` (`toolbar`, `footer`, `inset`, `scroll`), `Stack`, `Inline`, `Toolbar`, `List`, `ListRow`, `ListRowIcon`, `ListRowContent`, `ListRowEnd` |
+| Window pieces | `View` (`toolbar`, `footer`, `inset`, `scroll`, `state` for loading, empty and error), `Stack`, `Inline`, `Toolbar`, `List`, `ListRow`, `ListRowIcon`, `ListRowContent`, `ListRowEnd` |
+| A window's toolbar | `WindowToolbar`, `ToolbarButton`, `ToolbarSegmented`, `ToolbarSpacer` |
+| Time | `Dial`, `TimeBar` |
 | Text and data | `Text`, `Stat`, `KeyValue`, `Badge`, `StatusDot`, `Callout`, `EmptyState`, `CodeBlock`, `Spinner`, `Progress`, `Icon` |
 | Controls | `Button`, `IconButton`, `Switch`, `Checkbox`, `Segmented`, `Select`, `TextField`, `SearchField`, `NumberField` |
 | Overlays | `Menu`, `Dialog`, `toast` |
 
-Props and their types are in the exports (`ButtonProps`, `StackProps`, …) and in `api-report.md`. Spacing props take a step of the 4 px scale (`0 0.5 1 1.5 2 3 4 5 6 8 10 12`), tones are `neutral`, `accent`, `success`, `warning`, `danger`, icons are [Phosphor](https://phosphoricons.com) names.
+Props and their types are in the exports (`ButtonProps`, `StackProps`, …) and in `api-report.md`. Spacing props take a step of the 4 px scale (`0 0.5 1 1.5 2 3 4 5 6 8 10 12`), tones are `neutral`, `accent`, `success`, `warning`, `danger`, icons are [Phosphor](https://phosphoricons.com) names (`IconName`, a union of them all: tsc catches a name that isn't one).
 
 **The cost of opting in.** React is the app's React, so **a host React major is an API major for plugins that use `@cmd/api/react` or `/ui`**: cmd would ship a new API major for it. A plugin that draws with DOM and tokens is unaffected.
 
@@ -326,7 +328,7 @@ const n = await cmd.rpc.call<number>("count", { since: 0 });
 const off = cmd.rpc.on("count", (data) => draw(data as number));
 
 // core: answer, and tell
-cmd.rpc.handle("count", (params, caller) => count);   // caller.from is "view" or "cli"
+cmd.rpc.handle("count", (params, caller) => count);   // caller.from: "view", "cli" or "core"
 cmd.rpc.emit("count", count);
 ```
 
@@ -352,7 +354,7 @@ cmd plugin reload <id>     # load it again by hand
 cmd plugin validate        # package.json, and that the files it names exist
 ```
 
-A linked plugin reloads by itself about 300 ms after files in its folder stop changing (not `node_modules` or `.git`): both halves re-read, and open windows draw the new view. A failure shows in `cmd plugin ls`, the Library (Failed, with the error) and cmd's logs under `plugin:<id>` (`~/Library/Logs/cmd` or `cmd-dev`). Linked plugins win over an installed or built-in one with the same id. A `cmd` started with `CMD_NO_PLUGINS=1` loads none (built-in ones aside).
+A linked plugin reloads by itself about 300 ms after files in its folder stop changing (not `node_modules` or `.git`): both halves re-read, and open windows draw the new view. A failure shows in `cmd plugin ls`, the Library (Failed, with the error) and cmd's logs under `plugin:<id>` (`~/Library/Logs/cmd` or `cmd-dev`). A linked plugin wins over an installed or built-in one with the same id. A `cmd` started with `CMD_NO_PLUGINS=1` loads none (the ones that come with cmd aside). A view half that failed to load is tried again whenever the plugin list changes.
 
 ## Bundle format
 
@@ -389,7 +391,7 @@ npm run build
 cmd plugin pack            # writes <name>-<version>.tgz, prints its sha256 and an entry for the community index
 ```
 
-`pack` checks the manifest and that the files it names exist, then packs `package.json`, the README, LICENSE and CHANGELOG, and either what `files` in `package.json` lists (files and folders, no globs) or, without `files`, the folders of `main`, `view` and `styles` plus the icon files and themes the manifest names. **If you set `files`, list your icon and theme files too** (the scaffold's `["dist"]` fits a plugin that has none). Never dot-files or `node_modules`; links are refused. The same files, in the same order, give the same bytes. Limits cmd installs: 20 MB download, 100 MB unpacked, 2,000 files.
+`pack` checks the manifest and that the files it names exist, then packs `package.json`, the README, LICENSE and CHANGELOG, and either what `files` in `package.json` lists (files and folders, no globs) or, without `files`, the folders of `main`, `view` and `styles`; and always every file the manifest names (`main`, `view`, `styles`, icons, theme files), whatever `files` says. Installing refuses a plugin without one of them. Never dot-files or `node_modules`; links are refused (a linked README or LICENSE too). The index entry `pack` prints lists each window with its `role`. The same files, in the same order, give the same bytes. Limits cmd installs: 20 MB download, 100 MB unpacked, 2,000 files.
 
 Install your own pack to try it: `cmd plugin install ./name-1.0.0.tgz`.
 
@@ -409,7 +411,7 @@ A released version's asset never changes: release a new version. People see upda
 `API_VERSION` (exported by every entry; 1.0.0 today) is semver and independent of the app's. A plugin says which versions it works with in `engines.cmd`; cmd loads it only when the API it provides is in that range.
 
 - **Within a major, the API only grows.** Members and exports aren't removed or changed in a way that breaks existing plugins; a minor version adds. Every member says when it came (`@since`). Deprecated members (`@deprecated since x.y`) keep working for the rest of the major.
-- **The surface is checked in.** `packages/api/api-report.md` lists every export and member with its type; a test fails when the surface differs from it, and the version must be bumped to match (a minor for additions, a major for anything else).
+- **The surface is checked in.** `packages/api/api-report.md` lists every export and member with its type; a test fails when the surface differs from it. When it changes the version goes up; when a line was removed or changed rather than added, a new major.
 - **A major** is the one place things may break. Which things break: removed or changed members; a required member a plugin must now provide; and, for plugins that use `@cmd/api/react` or `/ui`, a new React major in the app. Plugins that use DOM, the tokens and the core API are not touched by a React or kit change.
 - **Tokens** follow the same rule: none removed or changed in meaning within a major.
 - **Events** are an open set; ignore names you don't know.

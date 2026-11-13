@@ -2,7 +2,7 @@
 
 **Status:** partly built: the plugin API (`@cmd/api` 1.0.0), the host in the core and the app, the Library's Plugins area, `cmd plugin`, the community index template and the store are built and merged on branch `plugins`. What has moved into built-in plugins is listed in `plugins/` (see its README). The public community index repository, `@cmd/api` on npm and everything under "Not in 1.0" are not done.
 
-> Status (2026-11-13), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), the Library (`renderer/src/shell/library/`), Settings → Plugins, the Plugins menu, plugin themes, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`. Open: the decisions in "Open decisions".
+> Status (2026-11-14), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), the Library (`renderer/src/shell/library/`), Settings → Plugins, the Plugins menu, plugin themes, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`; Timer and Now Playing are built-in plugins. Open: the decisions in "Open decisions".
 
 Plugins let anyone add windows, widgets, commands, settings and themes to cmd, and let cmd's own widgets and viewers be built the same way. A plugin is a folder with a `package.json` and up to two bundles: a core half that runs in the core, and a view half that draws in the app. Both talk to cmd through one versioned API, `@cmd/api`, which has its own version number and a checked-in report of its surface so it cannot change by accident. Plugins are trusted code with no sandbox; people see what a plugin says it does before they install it.
 
@@ -46,7 +46,7 @@ A **plugin** is the package you install. **Widgets, windows, commands, settings 
 | Thing | Name | Example |
 |---|---|---|
 | Plugin id | `<publisher>.<name>`, lowercase letters, digits, inner dashes | `jan.pomodoro` |
-| Window kind | `plugin:<id>/<name>` | `plugin:jan.pomodoro/timer` |
+| Window kind | `plugin:<id>/<name>` (a built-in plugin's window may keep a kind of cmd's: `legacyKind`) | `plugin:jan.pomodoro/timer` |
 | Command id | `plugin:<id>.<name>` | `plugin:jan.pomodoro.start` |
 | Setting key | `plugins.<id>.<key>`, key in camelCase words joined by dots | `plugins.jan.pomodoro.minutes` |
 | Theme id | `plugin:<id>/<name>` | `plugin:test.hello/sunrise` |
@@ -57,7 +57,7 @@ Names inside a plugin (`timer`, `start`) are lowercase letters, digits and dashe
 
 ## The manifest
 
-A plugin's `package.json` is its manifest. `engines.cmd` is a semver range of the **API** version, not of the app. The `cmd` block holds the rest. `parsePluginManifest` (`protocol/src/plugin-check.ts`) is the one parser: the core, `cmd plugin validate` and the registry's CI all use it, and it names every problem with where it is. Unknown fields in the `cmd` block are errors (a typo would do nothing).
+A plugin's `package.json` is its manifest. `engines.cmd` is a range of the **API** version, not of the app: `^1.2.0` (1.2.0 and later 1.x; for 0.x the same minor, npm's caret) or an exact `1.2.0`, nothing else. The `cmd` block holds the rest. `parsePluginManifest` (`protocol/src/plugin-check.ts`) is the one parser: the core, `cmd plugin validate` and the registry's CI all use it, and it names every problem with where it is. Unknown fields in the `cmd` block are errors (a typo would do nothing).
 
 ```json
 {
@@ -90,6 +90,8 @@ The full field reference is in `packages/api/README.md`. Three rules matter for 
 - `permissions` is a fixed vocabulary (`network`, `files`, `shell`, `terminals`, `agents`, `secrets`) with one line of copy each, shown before install. It is disclosure; nothing enforces it.
 - `scripts` is never run, install scripts included. Plugins arrive prebuilt.
 
+A window's `legacyKind` (`"timer"`) makes its type's kind that word instead of `plugin:<id>/<name>`, so a feature that moved out of the app into a built-in plugin keeps the windows saved on boards, `cmd open` scripts, tools and tests. Only built-in plugins may set it; anyone else's plugin fails to load with it. Such a type is listed with cmd's own widgets in New… and the Library.
+
 ## The two halves
 
 ```
@@ -98,7 +100,7 @@ apps/desktop renderer  ──  view half  (browser, DOM, optional React)   ─�
 packages/core          ──  core half  (Node, in the core process)       ─┘
 ```
 
-They mirror the app. The **core half** (`@cmd/api`) runs in the core process with the state: the window type's `create` and `update`, command handlers, rpc handlers, app events, storage, agents, terminals. The **view half** (`@cmd/api/view`) runs in each app window with the screen: what a window draws, its menus, view commands, toasts. A plugin can have either or both. The halves talk through `rpc`: the view half calls `rpc.call(method, params)`, which reaches the core half's `rpc.handle(method, …)` over `plugins.call`; the core half sends events with `rpc.emit`, which arrive as `plugins.event` to `rpc.on(event, …)` in every window. `cmd plugin call <id> <method> [JSON]` reaches the same handlers.
+They mirror the app. The **core half** (`@cmd/api`) runs in the core process with the state: the window type's `create` and `update`, command handlers, rpc handlers, app events, storage, agents, terminals. The **view half** (`@cmd/api/view`) runs in each app window with the screen: what a window draws, its menus, view commands, toasts. A plugin can have either or both. The halves talk through `rpc`: the view half calls `rpc.call(method, params)`, which reaches the core half's `rpc.handle(method, (params, caller) => …)` over `plugins.call`; `caller.from` is `"view"` (the app said it is the app when it connected, at `core.hello`), `"cli"` (any other client) or `"core"` (from inside the core), and says no workspace: a view half serves every workspace of its app window, so a handler that needs one takes it in its params. The core half sends events with `rpc.emit`, which arrive as `plugins.event` to `rpc.on(event, …)` in every window. `cmd plugin call <id> <method> [JSON]` reaches the same handlers.
 
 Every `activate(cmd)` gets one context (`PluginContext` or `ViewContext`). Everything registered returns a `Disposable`; `cmd.subscriptions` is disposed when the half deactivates, and the host takes back whatever a plugin forgot to.
 
@@ -108,7 +110,7 @@ Every `activate(cmd)` gets one context (`PluginContext` or `ViewContext`). Every
 
 | Entry | For | Holds |
 |---|---|---|
-| `@cmd/api` | core half | `definePlugin`, `PluginContext`, the model types, `AppEvents`, `APP_EVENTS`, `API_VERSION` |
+| `@cmd/api` | core half | `definePlugin`, `PluginContext`, the model types, `AppEvents`, `APP_EVENTS`, `AppSettings`, `APP_SETTINGS`, `WindowKind`, `WINDOW_KINDS`, `API_VERSION` |
 | `@cmd/api/view` | view half | `defineView`, `ViewContext`, `WindowHandle`, `WindowViewProvider`, `Command`, menu and status types. DOM and the context only: no hooks, no components |
 | `@cmd/api/react` | view half, opt-in | `reactView`, `useWindow`, `useView`, `useWindows`, `useWorkspace`, `useAgents`, `useTerminals`, `useSetting`, `useRpc`, `useRpcEvent` |
 | `@cmd/api/ui` | view half, opt-in | The kit under API-owned prop types (below) |
@@ -126,8 +128,8 @@ Every `activate(cmd)` gets one context (`PluginContext` or `ViewContext`). Every
 | `workspaces` | `list`, `current`, `onDidChange` |
 | `agents` | `list`, `onDidChange`, `start({ kind, prompt?, cwd?, name?, workspace? })`, `send(id, text, { submit? })` |
 | `terminals` | `list`, `read(id, { lines? })`, `open({ cwd?, command?, workspace? })`, `type(id, text)`, `onDidChange` |
-| `settings` | `get(key)` (own keys, typed), `onDidChange(key, fn)`, `getApp(key)` (cmd's own, read only) |
-| `notifications` | `notify({ title, body, window? })` |
+| `settings` | `get(key)` (own keys, typed), `onDidChange(key, fn)`, `getApp(key)` (only the settings in `AppSettings`: appearance, the dark and light themes, the code and text fonts and their sizes) |
+| `notifications` | `notify({ title, body, window?, alarm? })`; `alarm` rings like cmd's own timers (a sound, and it stays until dismissed) |
 | `storage` | `get`, `set`, `delete`, `keys`; `secrets.get`, `secrets.set`, `secrets.delete` |
 | `rpc` | `handle(method, fn)`, `emit(event, data?)` |
 | `events` | `on(type, fn)` for `agent.started`, `agent.stopped`, `agent.waiting`, `command.finished`, `window.opened`, `window.closed`, `workspace.changed` |
@@ -146,6 +148,8 @@ Every `activate(cmd)` gets one context (`PluginContext` or `ViewContext`). Every
 | `rpc` | `call(method, params?)`, `on(event, fn)` |
 | `ui` | `toast(message, options?)` |
 
+`Window.kind` is an opaque string: compare it, don't parse it. The kinds that are API are `WINDOW_KINDS` (`terminal`, `browser`, `files`, `text`) and the plugin's own; `windows.open({ kind })` takes a plugin's own window by its short name in both halves. Other kinds of cmd's windows aren't API and may change. A workspace's `branch` comes from its terminals at its repository's top, the same in both halves (`workspaceBranch` in protocol). `storage.secrets` is kept apart from storage in a file only your macOS user can read (mode 0600); it isn't encrypted.
+
 Registered names must be declared in the manifest: `commands.register("start", …)` and `windows.registerType("timer", …)` throw when `start` or `timer` isn't in `contributes`. A command can have a core handler, a view handler, or both; the view's runs (and says when it applies) if there is one, else the core's through `plugins.command`.
 
 **App events** are an open set: a minor version may add events, never remove or change one, so a plugin that handles events by name must ignore names it doesn't know. `command.finished` comes from shell integration. `agent.started` fires for agents that appear while the plugin runs, not for ones restored at startup.
@@ -162,26 +166,27 @@ A window type's view is `mount(container, win)`: plain DOM, framework-agnostic. 
 
 **What is opt-in.** `@cmd/api/react` (`reactView(Component)` makes a `mount` from a component, plus hooks) and `@cmd/api/ui` (31 kit components and `toast`, with props the API owns) are provided by the app at run time: one React, one kit, the app's, never bundled. Because they are the app's React, **a host React major is an API major** for plugins that opt in. A plugin that only uses DOM and tokens is unaffected.
 
-The UI facade: each component is the kit's, bound under API-owned props with a compile-time check (`bind` in `ui.ts`): a kit refactor that stops accepting the facade's props fails tsc, and gets an adapter instead of breaking plugins. It has the window pieces (View, Stack, Inline, Toolbar, List, ListRow, ListRowIcon, ListRowContent, ListRowEnd), text and data (Text, Stat, KeyValue, Badge, StatusDot, Callout, EmptyState, CodeBlock, Spinner, Progress, Icon), controls (Button, IconButton, Switch, Checkbox, Segmented, Select, TextField, SearchField, NumberField) and overlays (Menu, Dialog, `toast`). Window designs follow the `window-design` skill.
+The UI facade: each component is the kit's, bound under API-owned props with a compile-time check (`bind` in `ui.ts`): a kit refactor that stops accepting the facade's props fails tsc, and gets an adapter instead of breaking plugins. It has the window pieces (View, Stack, Inline, Toolbar, List, ListRow, ListRowIcon, ListRowContent, ListRowEnd), a window's toolbar (WindowToolbar, ToolbarButton, ToolbarSegmented, ToolbarSpacer, and View's `state` for loading, empty and error), Dial and TimeBar, text and data (Text, Stat, KeyValue, Badge, StatusDot, Callout, EmptyState, CodeBlock, Spinner, Progress, Icon), controls (Button, IconButton, Switch, Checkbox, Segmented, Select, TextField, SearchField, NumberField) and overlays (Menu, Dialog, `toast`; one `ToastOptions` with the view half's `ui.toast`). `IconName` is a real union of the icon names, generated with the kit's (`pnpm symbols` writes `packages/api/src/icons.gen.ts`), so a plugin's tsc catches a name that isn't an icon. Window designs follow the `window-design` skill.
 
 ## How modules reach a bundle
 
 A plugin is built with esbuild into **one ES module per half**: no code splitting, nothing imported relative to it at run time. `@cmd/api`, `@cmd/api/*`, `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` stay bare imports (external). The template's `build.mjs` is the one place that says how (`cmd plugin new` writes it; a CLI test keeps it equal to the test plugin's).
 
 - **Core half.** The core `import()`s `main` (`.js`, `.mjs`, or `.ts`/`.mts`, which Node strips of types). A resolve hook (`module.registerHooks`, in `core/src/plugins/loader.ts`) maps `@cmd/api` to the core's own copy and carries a reload counter (`?cmdv=N`) onto the plugin's relative imports, so a reload gets fresh code. Only `@cmd/api` resolves there; `@cmd/api/view`, `/react` and `/ui` are view-half entries.
-- **View half.** The app's `index.html` carries an **import map** (`apps/desktop/src/renderer/index.html`, built from `HOST_MODULES` in `renderer/src/plugins/modules.ts`; a test compares them and the CSP hash) that sends each bare specifier to `cmd-plugin://host/<file>.js`. Those shim modules are written by the renderer, which re-exports the app's own modules from a global (`__cmdPluginHost`) before the first plugin loads, in a chunk of their own so an app with no plugins never parses the kit facade. The view `import()`s from `cmd-plugin://<id>/<path>`.
-- **`cmd-plugin://`** is a privileged scheme (`main/plugins.ts`, registered before app ready, default session only, so browser windows' pages cannot reach it). It serves files of a plugin's folder, asking the core where the folder is: no `..`, no dot-files, only types a page has use for (js, css, json, images, fonts, short audio), and the real path must stay inside the folder after links are followed.
+- **View half.** The app's `index.html` carries an **import map** (`apps/desktop/src/renderer/index.html`, built from `HOST_MODULES` in `renderer/src/plugins/modules.ts`; a test compares them and the CSP hash) that sends each bare specifier to `cmd-plugin://host/<file>.js`. Those shim modules are written by the renderer, which re-exports the app's own modules from a global (`__cmdPluginHost`) before the first plugin loads, in a chunk of their own so an app with no plugins never parses the kit facade. They stay made at run time, not at build time: their export names are the names the bundled modules have at run time (React's CommonJS namespace, the kit facade, which imports CSS and TSX that Node can't load), and listing them at build time would be a second resolver that could drift from what Vite bundles. The view `import()`s from `cmd-plugin://<id>/<path>`.
+- **`cmd-plugin://`** is a privileged scheme (`main/plugins.ts`, registered before app ready, default session only, so browser windows' pages cannot reach it). It serves files of a plugin's folder, asking the core where the folder is (at most once a second, and once more for an id the list in hand lacks, so a plugin installed a moment ago loads): no `..`, no dot-files, only types a page has use for (js, css, json, images, fonts, short audio), and the real path must stay inside the folder after links are followed.
 
 ## Lifecycle and errors
 
-The core finds plugins at startup as a startup job (after `listen()`, docs/34): built-in (`plugins/<name>/` in the code folder), installed (`~/.cmd/plugins/<id>/`; `CMD_PLUGINS_HOME` moves it) and linked folders (per instance). One id loads once: **linked over installed over built-in**.
+The core finds plugins at startup as a startup job (after `listen()`, docs/34): built-in (`plugins/<name>/` in the code folder), installed (`~/.cmd/plugins/<id>/`; `CMD_PLUGINS_HOME` moves it) and linked folders (per instance). One id loads once: **linked over built-in over installed**; an installed folder never takes a built-in plugin's place (installing refuses `cmd.*` ids), only `cmd plugin link` stands in for one, to develop it.
 
-For each plugin the host decides whether it runs, in this order: a valid manifest (else `failed`); `engines.cmd` includes this cmd's API (else `incompatible`); the community index doesn't block this version (else `blocked`); you haven't turned it off (else `disabled`); and safe mode is off, which built-in plugins don't need (else `disabled`). If it runs, its **declarative contributions apply first** (window types, settings), so the Library and Settings know it before any code runs; then its core half's `activate`, and the app loads its view half.
+For each plugin the host decides whether it runs, in this order: a valid manifest (else `failed`); `engines.cmd` includes this cmd's API (else `incompatible`); the community index doesn't block this version, which built-in plugins don't need (else `blocked`; at startup the index read last time applies before any plugin activates); you haven't turned it off (else `disabled`); and safe mode is off, which built-in plugins don't need (else `disabled`). If it runs, its **declarative contributions apply first** (window types, settings), so the Library and Settings know it before any code runs; then its core half's `activate`, and the app loads its view half.
 
-- **Activation** is awaited up to 3 s by whoever asked (start, reload, enable); it carries on after that. `deactivate` gets 2 s.
+- **One change at a time.** Loading, stopping, reloading, turning on and off, rescans (installing, uninstalling, linking) and the blocklist go through a queue per plugin, so one never starts on a plugin another is still stopping.
+- **Activation** is awaited up to 3 s by whoever asked (reload, enable, a call); it carries on after that. The startup job doesn't wait for it, so the startup jobs after it aren't held up. `deactivate` gets 2 s.
 - **Stopping** (off, reload, uninstall, failure, core stop): subscriptions are disposed newest first, then `deactivate`, then everything else the plugin registered.
 - **Reload** (`cmd plugin reload`, or automatic for linked plugins 300 ms after their files stop changing) re-reads `package.json` and the code.
-- **Error isolation.** A throw or rejection from code nobody waits on (`activate`, a listener, a timer) turns the plugin off with state `failed` and the message; an uncaught error whose stack names a file in the plugin's folder is claimed the same way. A throw from code someone called (an rpc handler, a command, a window type's `create`) goes back to that caller and the plugin stays on. Plugin code runs under the scheduler's mark `plugin: <id>`, so the lag watchdog names it. A view half that fails to load is shown in its windows, never in the app. A window whose plugin is off, failed or loading says so and offers what brings it back.
+- **Error isolation.** A throw or rejection from code nobody waits on (`activate`, a listener, a timer) turns the plugin off with state `failed` and the message; an uncaught error with a stack frame in the plugin's folder is claimed the same way (frames only: a core error whose message names a plugin's file isn't the plugin's), and one from code a stopped or removed plugin left running (a timer it didn't clear) is logged and never ends the core. A throw from code someone called (an rpc handler, a command, a window type's `create`) goes back to that caller and the plugin stays on. Plugin code runs under the scheduler's mark `plugin: <id>`, so the lag watchdog names it. A view half that fails to load is shown in its windows, never in the app, and is tried again with the next `plugins.changed`. A window whose plugin is off, failed or loading says so and offers what brings it back.
 
 Per-instance state is under `$CMD_HOME/plugins/`: `plugins.json` (turned-off ids, linked folders), `storage/<id>.json`, `secrets.json` (mode 0600), `registry.json` (the kept index). Installed plugins themselves are shared by instances.
 
@@ -194,10 +199,10 @@ What keeps that safe enough:
 | Measure | What it does |
 |---|---|
 | **Disclosure** | Before install the dialog shows what the plugin adds and what it says it does, in the words of `PLUGIN_PERMISSIONS` |
-| **Your choice** | Nothing installs without you; the plugin's source link is in the dialog |
+| **Your choice** | Nothing installs without you; the plugin's source link is in the dialog. An update that asks for more permissions asks you again |
 | **Pinned sha256** | The index pins each release; an asset that doesn't match is refused |
 | **Review by PR** | Every plugin and every update enters the community index through a pull request reviewed against a checklist (`registry/README.md`); a released version's asset can't change |
-| **No scripts** | cmd never runs install scripts or installs dependencies; a strict archive reader refuses links and paths outside the folder, with size and file caps |
+| **No scripts** | cmd never runs install scripts or installs dependencies; a strict archive reader refuses links, paths outside the folder and two entries at one path (case and Unicode normalisation folded), with size and file caps |
 | **Blocklist** | The index's `blocked` list stops a plugin (or versions of it) on the next read and shows why |
 | **Switches** | Per plugin in the Library; Settings → Plugins → Load plugins off, or `CMD_NO_PLUGINS=1`, starts cmd with none but the built-in ones |
 | **Isolation** | A failing plugin stops alone |
@@ -207,11 +212,11 @@ Linked and built-in plugins are not reviewed by anyone but you and us; linking a
 
 ## Versioning
 
-`API_VERSION` (`packages/api/src/version.ts`, 1.0.0) is semver and independent of the app's version. `plugins.list` reports it. A plugin's `engines.cmd` is checked against it with an npm-style range parser without prereleases and without a dependency (`satisfiesApi`); outside the range, the plugin is `incompatible` and the Library says "Needs a newer cmd" when updating cmd would help (`wantsNewerApi`) and "Made for an older cmd" when it wouldn't.
+`API_VERSION` (`packages/api/src/version.ts`, 1.0.0) is semver and independent of the app's version. `plugins.list` reports it. A plugin's `engines.cmd` (`^x.y.z` or `x.y.z`) is checked against it (`satisfiesApi`); outside the range, the plugin is `incompatible` and the Library and `cmd plugin ls` say "Needs a newer cmd" when updating cmd would help (`wantsNewerApi`) and "Made for an older cmd" when it wouldn't (`apiMismatch`).
 
-**Within a major, the API only grows.** Additions need a minor bump; anything else is a major. `@deprecated since x.y` stays for the rest of the major.
+**Within a major, the API only grows.** Additions need a higher version; anything else is a major. `@deprecated since x.y` stays for the rest of the major.
 
-**The ratchet** (like `design-debt` and `layout-debt`): `packages/api/api-report.md` is the checked-in surface of `@cmd/api`, `/view`, `/react`, `/ui` and `/tokens`, written by `pnpm api-report` from the TypeScript compiler (`scripts/api-report.ts`, rules in `scripts/api-report/report.ts`). Each export and member says who makes its values: `out` (cmd), `in` (the plugin), `in/out`. An addition (a new export, an optional member, a required member of a type only cmd makes, a union plugins pass values into that gets wider) is a minor change; anything else (removed, renamed, a changed type, a required member a plugin must now provide, a union cmd hands out that gets wider) is a major. The test fails while the report is stale and says which bump is needed; the script refuses to write the report until the bump is big enough, and every export and member needs an `@since` no newer than `API_VERSION`, new ones exactly it. `AppEvents`' names are an open set: a new event is a minor change, removing one is a major.
+**The ratchet** (like `design-debt` and `layout-debt`): `packages/api/api-report.md` is the checked-in surface of `@cmd/api`, `/view`, `/react`, `/ui` and `/tokens`, written by `pnpm api-report` from the TypeScript compiler (`scripts/api-report.ts`, `scripts/api-report/`): each export and member on a line with its type and `@since`. One rule: the report must match the code; when it changes, `API_VERSION` must be higher than the report's; when a line was removed or changed (not only added), a new major. Nothing works out who makes a type's values: adding a required member to a type plugins pass in is only a line added, so the reviewer judges that, and the test plugin and the built-in plugins compile against the API. The test fails while the report is stale and says what changed; the script refuses to write the report until the version is far enough, and every export and member needs an `@since` no newer than `API_VERSION`, new ones exactly it. `AppEvents`' names are an open set: plugins ignore events they don't know.
 
 The host provides one API major; how two would coexist is not designed. Until a second exists, `engines.cmd` is the only gate.
 
@@ -219,7 +224,7 @@ The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hel
 
 ## The store
 
-**The index** is one JSON file, `index.json`, in a repository (template: `registry/`, with `schema.json`, a validation script and a pull-request workflow). `{ "version": 1, "plugins": [entry…], "blocked": [{ id, versions?, reason }…] }`. An entry: `id`, `title`, `description`, `author`, `repo`, optional `homepage` and `icon`, `version`, `api`, `asset` (URL of a `.tgz`), `sha256`, `permissions` and a summary of what it `contributes` (titles). The setting `plugins.registry` holds its URL (default `https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json`).
+**The index** is one JSON file, `index.json`, in a repository (template: `registry/`, with a validation script that is the format's definition and a pull-request workflow that runs the target branch's copy of it). `{ "version": 1, "plugins": [entry…], "blocked": [{ id, versions?, reason }…] }`. An entry: `id`, `title`, `description`, `author`, `repo`, optional `homepage` and `icon`, `version`, `api`, `asset` (URL of a `.tgz`), `sha256`, `permissions` and a summary of what it `contributes` (each window's `title` and `role`, `widget` or `window`; titles of the rest). `blocked[].versions` is `^x.y.z` or `x.y.z`. The setting `plugins.registry` holds its URL (default `https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json`).
 
 **Reading it.** At most once a day (`REGISTRY_TTL`), or when asked ("Check for Updates" in the Library, `cmd plugin search --refresh`). A kept copy (`$CMD_HOME/plugins/registry.json`) serves offline with `error` set, and a failed read isn't retried for a minute. At startup the kept copy's blocklist and updates apply without a download. A broken entry is left out and logged (the registry's CI fails on any problem); a broken index (not version 1) is refused whole. Size cap 5 MB.
 
@@ -227,14 +232,14 @@ The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hel
 
 1. Resolve: by id from the index, a folder or `.tgz` on this Mac, or a `.tgz` URL (with an optional sha256).
 2. Refuse when the index blocks the version, or its `api` range excludes this cmd.
-3. Download (https anywhere; http only to this Mac; `file:`), at most 20 MB, timeout 60 s. Compare sha256 with the entry's; refuse a mismatch.
-4. Unpack into a staging folder in the plugins home: plain files and folders only; no links, devices, `..` or absolute paths; at most 100 MB unpacked and 2,000 files. `package.json` at the root or under `package/`.
-5. Check the manifest: it parses; its id and version are the entry's; its API range includes this cmd; `main`, `view` and `styles` exist.
+3. Download (https; an index on this Mac, `file:` or http to localhost, may also name assets on this Mac), at most 20 MB, timeout 60 s. Compare sha256 with the entry's; refuse a mismatch.
+4. Unpack into a staging folder in the plugins home: plain files and folders only; no links, devices, `..` or absolute paths, no two entries at one path; at most 100 MB unpacked and 2,000 files. `package.json` at the root or under `package/`.
+5. Check the manifest: it parses; its id, version, permissions and contributions are the entry's; its API range includes this cmd; every file it names (`main`, `view`, `styles`, icons, theme files) exists.
 6. Move to `~/.cmd/plugins/<id>/` in one rename (an old copy stays until the new one is in place) and rescan.
 
-Installing from a folder copies the files `cmd plugin pack` would ship, with the same caps. Staging leftovers older than an hour are swept.
+Installing from a folder copies the files `cmd plugin pack` would ship (what `files` lists, or the built folders, plus every file the manifest names), with the same caps. Staging leftovers older than an hour are swept.
 
-**Updates.** The index read marks installed plugins with `update` when it holds a newer version this cmd can run and that isn't blocked. Updating is explicit (a button, `cmd plugin update <id>`): the same install. No auto-update. **Uninstalling** deletes the folder; the plugin's settings and storage stay in case you install it again. Built-in plugins are turned off, not uninstalled; linked ones are unlinked.
+**Updates.** The index read marks installed plugins with `update` when it holds a newer version this cmd can run and that isn't blocked. Updating is explicit (a button, `cmd plugin update <id>`): the same install. An update whose new version asks for permissions the installed one didn't is confirmed again in the Library, and `cmd plugin update` lists them. No auto-update. **Uninstalling** deletes the folder; the plugin's settings and storage stay in case you install it again. Built-in plugins are turned off, not uninstalled; linked ones are unlinked.
 
 ## The Library
 
@@ -272,18 +277,20 @@ A plugin's `icon` (and each window's, which falls back to the plugin's) is one o
 
 cmd's own features become built-in plugins when they can be built on the public API **without widening it just for them**. A built-in plugin lives in `plugins/<name>/`, is built like any plugin, may import only `@cmd/api*` and React, can be turned off but not uninstalled, and keeps running in safe mode. The API stays a thin facade; a feature that needs a seam only it uses stays in the app, with the internal registries it already has.
 
-Planned moves, in waves (see `plugins/` for what has moved; this doc does not track it):
+**Moved.** Timer (`plugins/timer`, `cmd.timer`) and Now Playing (`plugins/nowplaying`, `cmd.nowplaying`), each built only on `@cmd/api`. Their windows keep the kinds `timer` and `nowplaying` (`legacyKind`). What they needed went into the API as pieces any plugin can use: `notify({ alarm })`, the window-toolbar facade (WindowToolbar, ToolbarButton, ToolbarSegmented, ToolbarSpacer, View's `state`), Dial and TimeBar.
 
-| Wave | Moves |
+**Stays in the app, and why:**
+
+| Feature | Why |
 |---|---|
-| 1 | Timer, Now Playing, YouTube, Jam, Visualizer |
-| 2 | The viewers: JSON, Image, Markdown, Video, PDF, SQLite |
-| 3 | The data widgets: Recent Commands, Resources, Events, Stats, Journal, Live Diff, Workspace Actions, Agent Activity |
-| Stays | Terminal, browser and inspector, files, text, the navigator, notifications, Magic, Operator |
+| YouTube | It embeds the web session (the browser's partition and cookies); a view half has no such seam |
+| Jam, Visualizer | They run in sandboxed frames of their own (`cmd-jam://`, `cmd-visualizer://`) with audio capture; the API has neither |
+| JSON viewer, Recent Commands | Each needs API pieces not there yet (below) |
+| Terminal, browser and inspector, files, text, the navigator, notifications, Magic, Operator | The rest of the app is built around them, or they need seams no plugin should have |
 
-The staying features are the ones the rest of the app is built around, or that need seams no plugin should have.
+**Next for the API**, each only if another plugin could use it too: reading a file a window opens (with the `files` permission) and a tree/code view in the UI facade, for the JSON viewer; the command history (beyond `command.finished` from now on), for Recent Commands. Then the other viewers (Image, Markdown, Video, PDF, SQLite) and data widgets (Resources, Events, Stats, Journal, Live Diff, Workspace Actions, Agent Activity) are looked at one by one; `plugins/` shows what has moved.
 
-**The website catalogue.** `registry/builtin.json`, written by `node scripts/plugins-catalog.mjs` (a test fails while it is stale), lists what ships with cmd: the core's window types (`kind: "core"`) and the plugins in `plugins/` (`kind: "included"`). The website shows it beside the community index (`registry/index.json`): built-in, included and community.
+**The website catalogue.** `registry/builtin.json`, written by `node scripts/plugins-catalog.mjs` (a test fails while it is stale), lists what ships with cmd: the core's window types (`kind: "core"`) and the plugins in `plugins/` (`kind: "included"`); every core window type has a one-line `description` at its source (`windows/builtin.ts`, `browser.ts`), which the catalogue carries. The website shows it beside the community index (`registry/index.json`): built-in, included and community.
 
 ## Not in 1.0
 
@@ -302,7 +309,7 @@ Candidates for 1.1 and later, in no order:
 For Jan:
 
 1. **Publishing `@cmd/api` to npm.** It isn't on npm. `cmd plugin new` writes a `tsconfig.json` whose `paths` point at the running cmd's declarations (`packages/api/types` in the app, the sources in a checkout). Publishing would drop that and make `@cmd/api` a dev dependency. Its `package.json` says `AGPL-3.0-only`, unlike the plugin template's MIT; a plugin imports only types from it (the runtime comes from the app), but that wants a deliberate licence decision before publishing.
-2. **The public community index repository and its final URL.** The default `plugins.registry` points at `registry/index.json` in this repository's `master`; `schema.json`'s `$id` does too. `registry/` is written to be copied as is into a public repository (its workflow runs on `main`); creating it, and changing the default URL, is a decision and a release.
+2. **The public community index repository and its final URL.** The default `plugins.registry` points at `registry/index.json` in this repository's `master`. `registry/` is written to be copied as is into a public repository (its workflow runs on `main`); creating it, and changing the default URL, is a decision and a release.
 
 ## Where things are
 
@@ -310,7 +317,7 @@ For Jan:
 |---|---|
 | API | `packages/api/src/` (`index.ts`, `view.ts`, `react.ts`, `ui.ts`, `tokens.ts`, `version.ts`), `packages/api/api-report.md`, `scripts/api-report.ts` |
 | Contract | `packages/protocol/src/plugins.ts` (types, methods, events, settings), `plugin-check.ts` (parser, range check, generated icons) |
-| Core | `packages/core/src/plugins/`: `feature.ts` (handlers, startup), `host.ts`, `api.ts` (the core's adapter: the only file that maps `PluginContext` onto services), `discover.ts`, `contributions.ts`, `loader.ts`, `scope.ts`, `state.ts`, `install.ts`, `registry.ts`, `archive.ts` |
+| Core | `packages/core/src/plugins/`: `feature.ts` (handlers, startup), `host.ts`, `watch.ts` (linked folders), `api.ts` (the core's adapter: the only file that maps `PluginContext` onto services), `discover.ts`, `contributions.ts`, `loader.ts`, `scope.ts`, `state.ts`, `install.ts`, `registry.ts`, `archive.ts` |
 | App | `apps/desktop/src/renderer/src/plugins/` (`api.ts` the view adapter, `loader.ts`, `modules.ts`, `host.ts`, `PluginView.tsx`, `commands.ts`, `themes.ts`, `list.ts`, `app.ts`), `main/plugins.ts`, `shell/library/`, `settings/PluginSettings.tsx` |
 | CLI | `packages/cli/src/plugins.ts`, `packages/cli/templates/plugin/` |
 | Built-in | `plugins/` |
