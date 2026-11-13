@@ -17,7 +17,7 @@ import { exitCode } from "./exit.ts";
 import { hook } from "./hook.ts";
 import { TOOLS_HELP, toolsCommand } from "./tools.ts";
 import { QUICK_HELP, quickCommand } from "./quick.ts";
-import { PLUGINS_HELP, pluginsCommand, validatePlugin } from "./plugins.ts";
+import { PLUGINS_HELP, pluginLocal, pluginsCommand } from "./plugins.ts";
 
 const HELP = `cmd — terminal + agent workbench
 
@@ -156,7 +156,7 @@ async function main(): Promise<number> {
   // Magic and widgets build with the core's code: loaded for them only, so every other `cmd` (a hook's included) starts small.
   if (cmd === "magic") return (await import("./magic.ts")).magicCommand(argv.slice(1));
   if (cmd === "widget") return (await import("./widget.ts")).widgetCommand(argv.slice(1));
-  if (cmd === "plugin" && pos[0] === "validate") return validatePlugin(path.resolve(pos[1] ?? "."));
+  if (cmd === "plugin" && ["validate", "pack", "new"].includes(pos[0] ?? "")) return pluginLocal(pos, opt)!; // a plugin's folder, no core
 
   const conn = await connectWaiting().catch(() => {
     console.error(`cmd: no core running at ${defaultSocketPath()} (start it with: pnpm core)`);

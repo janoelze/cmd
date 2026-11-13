@@ -1,0 +1,26 @@
+# Checks every pull request to the index: index.json against cmd's own rules, and the release of
+# every new or changed entry (downloaded, sha256 compared, unpacked, package.json compared).
+name: validate
+on:
+  pull_request:
+    paths: ["index.json", "scripts/**"]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The index as it is on the target branch
+        if: github.event_name == 'pull_request'
+        run: git show "origin/${{ github.base_ref }}:index.json" > "$RUNNER_TEMP/base.json" || echo '{"version":1,"plugins":[]}' > "$RUNNER_TEMP/base.json"
+      - name: Validate
+        run: node scripts/validate.mjs ${{ github.event_name == 'pull_request' && '--base "$RUNNER_TEMP/base.json"' || '' }}

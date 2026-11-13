@@ -1,49 +1,68 @@
-// The Widget Library (docs/16-widgets.md): a sheet of cards, yours (by last
-// use) and built-in ones, with a New Widget button (Magic) beside the search field.
-// A click puts a widget on the board of this workspace; the search field only searches. Each card's menu adds, and
-// for yours renames, duplicates, shows the folder and deletes. Each card has
-// an avatar: a built-in widget's icon, else the widget's initial, in a colour
-// of its own from its name (as projects' chips in the sidebar).
+// The Library (docs/16-widgets.md): a sheet in two areas, Widgets and Plugins, with one search
+// field. Widgets: cards, yours (by last use), those plugins add (labelled with their plugin) and
+// built-in ones, with a New Widget button (Magic). A click puts a widget on the board of this
+// workspace; each card's menu adds, and for yours renames, duplicates, shows the folder and
+// deletes. Each card has an avatar: an icon (a plugin's own image when it has one), else the
+// widget's initial, in a colour of its own from its name (as projects' chips in the sidebar).
+// Plugins: what is installed and what the community index offers (library/PluginsArea.tsx).
 
-import { Button, Callout, Dialog, EmptyState, IconButton, Presence, SearchField, SectionHeading, TextField, iconNode, iconOr } from "@cmd/ui";
+import { Button, Callout, Dialog, EmptyState, IconButton, Presence, SearchField, SectionHeading, Tabs, TextField, iconNode, iconOr, toast } from "@cmd/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { WidgetEntry } from "@cmd/protocol";
+import type { PluginInfo, WidgetEntry } from "@cmd/protocol";
 import { cmd } from "../lib/bridge.ts";
 import { addWidget, newMagic } from "../lib/actions.ts";
 import { showContextMenu } from "../lib/context.ts";
 import { setLibrary, useStoreValue } from "../lib/store.ts";
 import { projectHue } from "../lib/model.ts";
+import { PluginsArea } from "./library/PluginsArea.tsx";
+import { livePluginsApi, matchesQuery, usePlugins, type PluginsApi } from "./library/plugins.ts";
 import "./library.css";
 
 /** "Weather · Lisbon" → "W": the first letter or digit. */
 const initial = (title: string) => (/[\p{L}\p{N}]/u.exec(title)?.[0] ?? "✦").toUpperCase();
-const sourceOf = (e: WidgetEntry) => (e.source === "builtin" ? "Built-in" : "Made with Magic");
 
-function matches(e: WidgetEntry, query: string): boolean {
-  const hay = [e.title, e.description, e.request].filter(Boolean).join(" ").toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((t) => hay.includes(t));
+export type LibraryArea = "widgets" | "plugins";
+
+export interface WidgetLibraryProps {
+  open?: boolean;
+  onClose: () => void;
+  /** The area it opens on. */
+  area?: LibraryArea;
+  /** Stories and tests: stand-ins for the core's plugins.* methods. */
+  pluginsApi?: PluginsApi;
+  /** Stories: widgets to show instead of the store's. */
+  widgets?: WidgetEntry[];
+  /** Stories: a search already typed. */
+  initialQuery?: string;
+  /** Stories: the install confirmation open for an index entry (PluginsArea). */
+  initialInstall?: { id: string; press?: boolean };
 }
 
-export function WidgetLibrary({ open = true, onClose }: { open?: boolean; onClose: () => void }) {
-  const library = useStoreValue((s) => s.library);
+export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets", pluginsApi = livePluginsApi, widgets, initialQuery = "", initialInstall }: WidgetLibraryProps) {
+  const stored = useStoreValue((s) => s.library);
+  const library = widgets ?? stored;
   const workspaceId = useStoreValue((s) => s.workspaceId);
-  const [query, setQuery] = useState("");
+  const [area, setArea] = useState<LibraryArea>(startArea);
+  const [query, setQuery] = useState(initialQuery);
   const [renaming, setRenaming] = useState<WidgetEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [api, setApi] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const plugins = usePlugins(pluginsApi);
   // Fresh on open (widget.library events keep it current while it's open).
-  useEffect(() => void cmd.call("widget.list", {}).then(setLibrary, () => {}), []);
+  useEffect(() => void (widgets || cmd.call("widget.list", {}).then(setLibrary, () => {})), [widgets]);
+  useEffect(() => void pluginsApi.list().then((l) => setApi(l.api), () => {}), [pluginsApi]);
 
-  const shown = useMemo(() => library.filter((e) => matches(e, query)), [library, query]);
+  const titles = useMemo(() => new Map((plugins.plugins ?? []).map((p: PluginInfo) => [p.id, p.title])), [plugins.plugins]);
+  const pluginTitle = (e: WidgetEntry) => (e.plugin ? (titles.get(e.plugin) ?? e.plugin) : "a plugin");
+  const shown = useMemo(() => library.filter((e) => matchesQuery([e.title, e.description, e.request, e.plugin && titles.get(e.plugin)], query)), [library, query, titles]);
   const yours = shown.filter((e) => e.source === "yours");
   const dev = (e: WidgetEntry) => !!e.tags?.includes("developer");
+  const fromPlugins = shown.filter((e) => e.source === "plugin");
   const builtin = shown.filter((e) => e.source === "builtin" && !dev(e));
   // Shown only with Settings → Magic Widgets → Developer widgets on (the core leaves them out otherwise).
   const developer = shown.filter((e) => e.source === "builtin" && dev(e));
+  const updates = (plugins.plugins ?? []).filter((p) => p.update).length;
 
   const fail = (err: unknown) => setError((err as Error).message);
   const add = async (e: WidgetEntry) => {
@@ -76,8 +95,8 @@ export function WidgetLibrary({ open = true, onClose }: { open?: boolean; onClos
   };
   const menu = (e: WidgetEntry) =>
     void showContextMenu(
-      e.source === "builtin"
-        ? [{ label: "Add to Workspace", run: () => void add(e) }]
+      e.source !== "yours"
+        ? [{ label: "Add to Workspace", run: () => void add(e) }, ...(e.source === "plugin" ? ["-" as const, { label: "Show Plugin", run: () => (setArea("plugins"), setQuery(pluginTitle(e))) }] : [])]
         : [
             { label: "Add to Workspace", run: () => void add(e) },
             "-",
@@ -89,62 +108,43 @@ export function WidgetLibrary({ open = true, onClose }: { open?: boolean; onClos
           ],
     );
 
+  const avatar = (e: WidgetEntry) =>
+    e.iconUrl ? (
+      <span className="wl-avatar" data-image>
+        <img src={e.iconUrl} alt="" draggable={false} />
+      </span>
+    ) : (
+      <span className="wl-avatar" data-source={e.source} style={{ ["--hue" as string]: projectHue(e.plugin ?? e.title) }}>
+        {e.source === "yours" ? <span className="wl-initial">{initial(e.title)}</span> : iconNode(iconOr(e.icon, e.source === "plugin" ? "puzzle-piece" : "sparkle"), 20)}
+      </span>
+    );
+
   const card = (e: WidgetEntry) => (
     <div key={e.ref} className="wl-card" role="button" tabIndex={0} onClick={() => void add(e)} onKeyDown={(k) => k.key === "Enter" && void add(e)} onContextMenu={(ev) => (ev.preventDefault(), menu(e))}>
-      <span className="wl-avatar" data-source={e.source} style={{ ["--hue" as string]: projectHue(e.title) }}>
-        {e.source === "builtin" ? iconNode(iconOr(e.icon, "sparkle"), 20) : <span className="wl-initial">{initial(e.title)}</span>}
-      </span>
+      {avatar(e)}
       <span className="wl-head">
         <span className="wl-title">
           <span className="wl-name">{e.title}</span>
         </span>
-        <span className="wl-source">{sourceOf(e)}</span>
+        <span className="wl-source">{e.source === "builtin" ? "Built-in" : e.source === "plugin" ? `From ${pluginTitle(e)}` : "Made with Magic"}</span>
       </span>
       {(e.description || e.request) && <span className="wl-desc">{e.description || e.request}</span>}
       <IconButton className="wl-more" icon="dots-three" size="sm" label="More" onClick={(ev) => (ev.stopPropagation(), menu(e))} />
     </div>
   );
 
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      window={{ icon: "squares-four", name: "Widget Library" }}
-      width={720}
-      height={640}
-      position="center"
-      className="widget-library"
-      divided
-      toolbar={
-        <SearchField
-          fill
-          ref={input}
-          size="lg"
-          value={query}
-          placeholder="Search widgets"
-          onChange={setQuery}
-          autoFocus
-          onKeyDown={(k) => {
-            if (k.key === "Enter" && shown[0]) void add(yours[0] ?? shown[0]);
-          }}
-        />
-      }
-      aside="Right-click a widget to rename, duplicate or delete it"
-      actions={
-        <Button variant="primary" icon="sparkle" onClick={make}>
-          New Widget
-        </Button>
-      }
-    >
-      {error && (
-        <Callout tone="danger" onDismiss={() => setError(null)}>
-          {error}
-        </Callout>
-      )}
+  const widgetsArea = (
+    <>
       {(yours.length > 0 || !query) && (
         <section className="wl-section">
           <SectionHeading>Your Widgets</SectionHeading>
           {yours.length > 0 ? <div className="wl-grid">{yours.map(card)}</div> : <EmptyState compact>Widgets you make with Magic are kept here.</EmptyState>}
+        </section>
+      )}
+      {fromPlugins.length > 0 && (
+        <section className="wl-section">
+          <SectionHeading>From Plugins</SectionHeading>
+          <div className="wl-grid">{fromPlugins.map(card)}</div>
         </section>
       )}
       {builtin.length > 0 && (
@@ -160,6 +160,78 @@ export function WidgetLibrary({ open = true, onClose }: { open?: boolean; onClos
         </section>
       )}
       {query && !shown.length && <EmptyState compact>Nothing matches “{query}”. New Widget makes one.</EmptyState>}
+    </>
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      window={{ icon: "squares-four", name: "Library" }}
+      width={720}
+      height={640}
+      position="center"
+      className="widget-library"
+      divided
+      toolbar={
+        <>
+          <Tabs
+            value={area}
+            onChange={setArea}
+            label="Library"
+            items={[
+              { id: "widgets", label: "Widgets", icon: "squares-four" },
+              { id: "plugins", label: "Plugins", icon: "puzzle-piece", ...(updates ? { badge: updates, tone: "accent" as const } : {}) },
+            ]}
+          />
+          <SearchField
+            fill
+            ref={input}
+            size="lg"
+            value={query}
+            placeholder={area === "widgets" ? "Search widgets" : "Search plugins"}
+            onChange={setQuery}
+            autoFocus
+            onKeyDown={(k) => {
+              if (area === "widgets" && k.key === "Enter" && shown[0]) void add(yours[0] ?? shown[0]);
+            }}
+          />
+        </>
+      }
+      aside={area === "widgets" ? "Right-click a widget to rename, duplicate or delete it" : "Plugins run with cmd's full access to your Mac"}
+      actions={
+        area === "widgets" ? (
+          <Button variant="primary" icon="sparkle" onClick={make}>
+            New Widget
+          </Button>
+        ) : (
+          <Button icon="arrow-clockwise" busy={plugins.reading} onClick={plugins.refresh}>
+            Check for Updates
+          </Button>
+        )
+      }
+    >
+      {error && (
+        <Callout tone="danger" onDismiss={() => setError(null)}>
+          {error}
+        </Callout>
+      )}
+      {area === "widgets" ? (
+        widgetsArea
+      ) : (
+        <PluginsArea
+          state={plugins}
+          query={query}
+          api={api}
+          confirm={(o) => cmd.confirm(o)}
+          menu={(items) => void showContextMenu(items)}
+          openUrl={(url) => cmd.openPath(url, { from: "user" })}
+          reveal={(p) => cmd.revealPath(p)}
+          openSettings={() => cmd.openSettings("plugins")}
+          onInstalled={(title) => toast(`${title} installed`, { tone: "success" })}
+          initialInstall={initialInstall}
+        />
+      )}
       <Presence when={renaming}>{(entry, open) => <RenameDialog open={open} entry={entry} onDone={() => setRenaming(null)} onError={fail} />}</Presence>
     </Dialog>
   );

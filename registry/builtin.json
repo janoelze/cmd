@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "api": "1.0.0",
+  "plugins": [
+    {
+      "id": "terminal",
+      "title": "Terminal",
+      "icon": "terminal-window",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "browser",
+      "title": "Browser",
+      "icon": "globe",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "inspector",
+      "title": "Inspector",
+      "icon": "code",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "files",
+      "title": "Files",
+      "icon": "folder",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "text",
+      "title": "Text Editor",
+      "icon": "file-text",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "markdown",
+      "title": "Markdown",
+      "icon": "article",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "json",
+      "title": "JSON",
+      "icon": "brackets-curly",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "pdf",
+      "title": "PDF",
+      "icon": "article",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "sqlite",
+      "title": "SQLite",
+      "icon": "database",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "image",
+      "title": "Image",
+      "icon": "image",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "video",
+      "title": "Video",
+      "icon": "film-strip",
+      "kind": "core",
+      "widgets": [],
+      "commands": []
+    },
+    {
+      "id": "magic",
+      "title": "Magic Widget",
+      "description": "Describe what you want to see, and watch it being made.",
+      "icon": "sparkle",
+      "kind": "core",
+      "widgets": [
+        "Magic Widget"
+      ],
+      "commands": []
+    },
+    {
+      "id": "agents",
+      "title": "Agent Activity",
+      "description": "Every agent at a glance: who is working, who waits for you, what just finished.",
+      "icon": "users",
+      "kind": "core",
+      "widgets": [
+        "Agent Activity"
+      ],
+      "commands": []
+    },
+    {
+      "id": "diff",
+      "title": "Live Diff",
+      "description": "The uncommitted changes in a folder's repository, updated as files change.",
+      "icon": "plus-minus",
+      "kind": "core",
+      "widgets": [
+        "Live Diff"
+      ],
+      "commands": []
+    },
+    {
+      "id": "actions",
+      "title": "Workspace Actions",
+      "description": "The project's scripts and commands, one click away: dev servers, tests, builds and deploys.",
+      "icon": "monitor-play",
+      "kind": "core",
+      "widgets": [
+        "Workspace Actions"
+      ],
+      "commands": []
+    },
+    {
+      "id": "youtube",
+      "title": "YouTube",
+      "description": "Paste a YouTube link, video id or embed code and watch it here.",
+      "icon": "monitor-play",
+      "kind": "core",
+      "widgets": [
+        "YouTube"
+      ],
+      "commands": []
+    },
+    {
+      "id": "navigator",
+      "title": "Navigator",
+      "description": "Search, and everything open in this workspace: agents, windows, widgets and recent sessions.",
+      "icon": "sidebar-simple",
+      "kind": "core",
+      "widgets": [
+        "Navigator"
+      ],
+      "commands": []
+    },
+    {
+      "id": "commands",
+      "title": "Commands",
+      "description": "Every command your terminals ran: how long it took and whether it worked.",
+      "icon": "terminal-window",
+      "kind": "core",
+      "widgets": [
+        "Commands"
+      ],
+      "commands": []
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "description": "The notifications cmd sent, including the ones you missed.",
+      "icon": "bell",
+      "kind": "core",
+      "widgets": [
+        "Notifications"
+      ],
+      "commands": []
+    },
+    {
+      "id": "journal",
+      "title": "Journal",
+      "description": "What happened, a few lines a day: releases, features, fixes and investigations, from your agents, terminals and git.",
+      "icon": "book",
+      "kind": "core",
+      "widgets": [
+        "Journal"
+      ],
+      "commands": []
+    },
+    {
+      "id": "stats",
+      "title": "Stats",
+      "description": "How you and your agents used cmd: time, turns, commands and what failed, tokens, commits.",
+      "icon": "chart-bar",
+      "kind": "core",
+      "widgets": [
+        "Stats"
+      ],
+      "commands": []
+    },
+    {
+      "id": "operator",
+      "title": "Operator",
+      "description": "Ask it to run your workspace: run the tests, start agents on what fails, wait for them and tell you. You watch every step and say yes before it types anything.",
+      "icon": "brain",
+      "kind": "core",
+      "widgets": [
+        "Operator"
+      ],
+      "commands": []
+    },
+    {
+      "id": "nowplaying",
+      "title": "Now Playing",
+      "description": "The cover and track your Mac is playing, with its controls.",
+      "icon": "music-note",
+      "kind": "core",
+      "widgets": [
+        "Now Playing"
+      ],
+      "commands": []
+    },
+    {
+      "id": "resources",
+      "title": "Resources",
+      "description": "What each terminal uses: CPU and memory of everything running in it.",
+      "icon": "gauge",
+      "kind": "core",
+      "widgets": [
+        "Resources"
+      ],
+      "commands": []
+    },
+    {
+      "id": "timer",
+      "title": "Timer",
+      "description": "A countdown that tells you when it's done.",
+      "icon": "timer",
+      "kind": "core",
+      "widgets": [
+        "Timer"
+      ],
+      "commands": []
+    },
+    {
+      "id": "visualizer",
+      "title": "Visualizer",
+      "description": "MilkDrop visuals that move to the music.",
+      "icon": "waveform",
+      "kind": "core",
+      "widgets": [
+        "Visualizer"
+      ],
+      "commands": []
+    },
+    {
+      "id": "jam",
+      "title": "Jam",
+      "description": "Make music with code, and ask the AI for changes as it plays.",
+      "icon": "music-note",
+      "kind": "core",
+      "widgets": [
+        "Jam"
+      ],
+      "commands": []
+    }
+  ]
+}

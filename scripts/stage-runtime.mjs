@@ -49,7 +49,7 @@ for (const name of Object.keys(corePkg.dependencies)) if (name.startsWith("@cmd/
 // node_modules: shims for the workspace packages (the core's source is already
 // staged), and its other dependencies.
 const cliModules = path.join(out, "packages/cli/node_modules");
-for (const p of ["package.json", "src"]) copy(`packages/cli/${p}`, `packages/cli/${p}`);
+for (const p of ["package.json", "src", "templates"]) copy(`packages/cli/${p}`, `packages/cli/${p}`);
 const cliPkg = JSON.parse(fs.readFileSync(path.join(root, "packages/cli/package.json"), "utf8"));
 for (const name of Object.keys(cliPkg.dependencies)) if (name.startsWith("@cmd/")) stageWorkspacePackage(name, cliModules);
 

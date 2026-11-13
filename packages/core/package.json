@@ -8,7 +8,9 @@
     "./magic": "./src/magic/index.ts",
     "./magic/lint": "./src/magic/lint.ts",
     "./activity/fixture": "./src/agents/activity/fixture.ts",
-    "./activity/view": "./src/data/views/activity.ts"
+    "./activity/view": "./src/data/views/activity.ts",
+    "./plugins/archive": "./src/plugins/archive.ts",
+    "./plugins/store": "./src/plugins/install.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.71",

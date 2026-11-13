@@ -1,0 +1,32 @@
+{
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "description": "{{title}} for cmd.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "cmd": "^{{api}}" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "pack": "cmd plugin pack"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "react": "^19.0.0",
+    "@types/react": "^19.0.0"
+  },
+  "cmd": {
+    "id": "{{id}}",
+    "title": "{{title}}",
+    "icon": "puzzle-piece",
+    "main": "dist/main.js",
+    "view": "dist/view.js",
+    "permissions": [],
+    "contributes": {
+      "windows": [{ "name": "panel", "title": "{{title}}", "role": "widget", "description": "Says hello, and counts how often." }],
+      "commands": [{ "name": "hello", "title": "Say Hello" }],
+      "settings": [{ "key": "greeting", "title": "Greeting", "type": "string", "default": "Hello", "description": "What Say Hello says." }]
+    }
+  }
+}
