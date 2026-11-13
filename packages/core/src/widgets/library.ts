@@ -1,14 +1,14 @@
-// The Widget Library (docs/16-widgets.md): built-in widget types, then the widgets made with
-// Magic by last use; clients get it again when it changes, once per burst.
+// The Widget Library (docs/16-widgets.md): built-in widget types, plugins' widget types, then
+// the widgets made with Magic by last use; clients get it again when it changes, once per burst.
 
 import type { WidgetEntry } from "@cmd/protocol";
 import type { CoreContext } from "../kernel/context.ts";
 
-/** A Widget Library ref: "magic:<widget id>" (made with Magic) or "type:<kind>" (a built-in widget). */
+/** A Widget Library ref: "magic:<widget id>" (made with Magic) or "type:<kind>" (a built-in widget, or a plugin's: "type:plugin:<id>/<name>"). */
 export function widgetRef(ref: string): { kind: string; widgetId?: string } {
-  const m = /^(magic|type):([\w-]+)$/.exec(ref);
+  const m = /^magic:([\w-]+)$|^type:([\w-]+|plugin:[a-z0-9.-]+\/[a-z0-9-]+)$/.exec(ref);
   if (!m) throw new Error(`not a widget: ${ref}`);
-  return m[1] === "magic" ? { kind: "magic", widgetId: m[2] } : { kind: m[2]! };
+  return m[1] ? { kind: "magic", widgetId: m[1] } : { kind: m[2]! };
 }
 
 /** The widget id of a Magic widget's ref; built-in widgets aren't the library's to change. */
@@ -36,7 +36,18 @@ export class WidgetLibrary {
     const builtin = windowTypes
       .all()
       .filter((t) => t.role === "widget" && t.kind !== "magic" && (!t.tags?.includes("developer") || settings.settings["widgets.developer"]))
-      .map((t): WidgetEntry => ({ ref: `type:${t.kind}`, source: "builtin", kind: t.kind, title: t.title, description: t.description, icon: t.icon, ...(t.tags?.length ? { tags: t.tags } : {}), windows: others.filter((w) => w.kind === t.kind).map((w) => w.id) }));
+      .map((t): WidgetEntry => ({
+        ref: `type:${t.kind}`,
+        source: t.plugin ? "plugin" : "builtin",
+        ...(t.plugin ? { plugin: t.plugin } : {}),
+        kind: t.kind,
+        title: t.title,
+        description: t.description,
+        icon: t.icon,
+        ...(t.iconUrl ? { iconUrl: t.iconUrl } : {}),
+        ...(t.tags?.length ? { tags: t.tags } : {}),
+        windows: others.filter((w) => w.kind === t.kind).map((w) => w.id),
+      }));
     const type = windowTypes.get("magic")!;
     const yours = magic.library().map((e): WidgetEntry => ({
       ref: `magic:${e.id}`,

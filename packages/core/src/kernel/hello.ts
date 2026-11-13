@@ -5,6 +5,7 @@
 
 import path from "node:path";
 import { PROTOCOL, type CoreHello, type Method } from "@cmd/protocol";
+import { API_VERSION } from "../plugins/api.ts";
 import { REMOTE_ACCESS } from "../remote/policy.ts";
 import type { Connection } from "./connection.ts";
 
@@ -23,5 +24,6 @@ export function coreHello(handlers: object, o: { socketPath: string; build?: str
     build: o.build ?? "",
     stateDir: o.stateDir,
     root: path.resolve(import.meta.dirname, "../../../.."),
+    api: API_VERSION,
   };
 }

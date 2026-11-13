@@ -18,6 +18,7 @@ import { pluginsFeature } from "../plugins/feature.ts";
 
 /** Services the core makes from a feature (its field), without an import of its own each. */
 export { createStats } from "../stats/feature.ts";
+export { createPluginHost } from "../plugins/feature.ts";
 
 export interface Feature {
   id: string;

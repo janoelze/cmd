@@ -1,7 +1,9 @@
 // Window type registry. Every kind of window (terminal, browser, files, text,
-// and later plugin-provided ones) is a WindowType: what it is, what it can open,
-// and how its state is created and updated. The core stores each window's state
-// as opaque JSON, so new types need no protocol or storage changes.
+// and the ones plugins add, plugin:<id>/<name>) is a WindowType: what it is, what
+// it can open, and how its state is created and updated. The core stores each
+// window's state as opaque JSON, so new types need no protocol or storage changes.
+// Types come and go (a plugin turned on or off): onChange hears it. Windows of a
+// type that is gone stay, with their state, until it comes back.
 //
 // The UI half of a type (its view, title-bar meta, menus) is registered
 // separately in the renderer (apps/desktop/src/renderer/src/windows/).
@@ -30,6 +32,10 @@ export interface WindowType<S extends Record<string, unknown> = Record<string, u
   title: string;
   /** Phosphor icon name. */
   icon: string;
+  /** An image to draw instead of `icon` (a plugin's: cmd-plugin://… or a generated data: URL). */
+  iconUrl?: string;
+  /** The plugin that adds it. */
+  plugin?: string;
   /**
    * "window" (default): where you work; File menu, `open`, routing.
    * "widget": shows something at a glance; offered in the Widget Library (docs/16-widgets.md).
@@ -59,10 +65,27 @@ export interface WindowType<S extends Record<string, unknown> = Record<string, u
 
 export class WindowTypes {
   #types = new Map<string, WindowType>();
+  #listeners = new Set<() => void>();
 
   register<S extends Record<string, unknown>>(type: WindowType<S>): void {
     if (this.#types.has(type.kind)) throw new Error(`window type already registered: ${type.kind}`);
     this.#types.set(type.kind, type as unknown as WindowType);
+    this.#changed();
+  }
+
+  /** Take a type out (its plugin was turned off); its windows stay. */
+  unregister(kind: string): void {
+    if (this.#types.delete(kind)) this.#changed();
+  }
+
+  /** Types were registered or taken out (after start: plugins). Returns the function that stops listening. */
+  onChange(fn: () => void): () => void {
+    this.#listeners.add(fn);
+    return () => void this.#listeners.delete(fn);
+  }
+
+  #changed(): void {
+    for (const fn of [...this.#listeners]) fn();
   }
 
   get(kind: string): WindowType | undefined {
@@ -75,7 +98,7 @@ export class WindowTypes {
 
   /** Serializable description for the UI, CLI and shell integration. */
   info(): WindowTypeInfo[] {
-    return this.all().map((t) => ({ kind: t.kind, title: t.title, icon: t.icon, opens: t.opens ?? {}, role: t.role ?? "window", ...(t.description ? { description: t.description } : {}), ...(t.tags?.length ? { tags: t.tags } : {}) }));
+    return this.all().map((t) => ({ kind: t.kind, title: t.title, icon: t.icon, ...(t.iconUrl ? { iconUrl: t.iconUrl } : {}), opens: t.opens ?? {}, role: t.role ?? "window", ...(t.description ? { description: t.description } : {}), ...(t.tags?.length ? { tags: t.tags } : {}) }));
   }
 
   /**

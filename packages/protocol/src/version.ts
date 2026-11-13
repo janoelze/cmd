@@ -50,4 +50,6 @@ export interface CoreHello {
   stateDir?: string;
   /** The code folder it runs from, so an app restarts a core of another checkout even when the code is the same. */
   root?: string;
+  /** The plugin API it provides (API_VERSION in @cmd/api); absent from cores before plugins. */
+  api?: string;
 }

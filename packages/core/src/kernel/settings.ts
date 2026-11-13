@@ -3,6 +3,8 @@
 // Core consumers that cache something derived from settings bind() to its keys.
 // A file that doesn't parse (mid hand edit) keeps the last good values and is
 // never written over; writes change one key in the text, so comments survive.
+// Plugins' settings (plugins.<id>.<key>) join while their plugin is on (contribute):
+// checked against their definitions, in the snapshot with cmd's own, set and reset alike.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +18,9 @@ import {
   parseJsoncObject,
   resolveSettings,
   SETTINGS_TEMPLATE,
+  validateDef,
   validateSetting,
+  type Def,
   type SettingKey,
   type Settings,
   type SettingsSnapshot,
@@ -31,6 +35,8 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
   /** The file's settings as last read when it parsed. */
   #raw: Record<string, unknown> = {};
   #watcher: fs.FSWatcher | null = null;
+  /** Settings plugins contribute, by full key (plugins.<id>.<key>). */
+  #contributed = new Map<string, Def>();
   #debounce: NodeJS.Timeout | undefined;
 
   /** file = null keeps settings in memory only (tests). */
@@ -50,17 +56,59 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
     return this.#snapshot;
   }
 
-  /** Run fn now and again whenever one of keys changes value. Returns an unsubscribe. */
-  bind(keys: readonly SettingKey[], fn: (settings: Settings) => void): () => void {
+  /** Run fn now and again whenever one of keys (cmd's, or a contributed plugins.<id>.<key>) changes value. Returns an unsubscribe. */
+  bind(keys: readonly (SettingKey | `plugins.${string}`)[], fn: (settings: Settings) => void): () => void {
     let prev = this.settings;
     const onUpdated = ({ settings }: SettingsSnapshot) => {
-      const changed = keys.some((k) => settings[k] !== prev[k]);
+      const changed = keys.some((k) => (settings as Record<string, unknown>)[k] !== (prev as Record<string, unknown>)[k]);
       prev = settings;
       if (changed) fn(settings);
     };
     this.on("updated", onUpdated);
     fn(prev);
     return () => void this.off("updated", onUpdated);
+  }
+
+  /**
+   * A plugin's settings join (full keys, plugins.<id>.<key>): their values (the file's when valid,
+   * else the default) are in the snapshot from now on, and set/reset take them. Returns the
+   * function that takes them out again.
+   */
+  contribute(defs: Readonly<Record<string, Def>>): () => void {
+    for (const [k, d] of Object.entries(defs)) this.#contributed.set(k, d);
+    this.#refresh();
+    return () => {
+      for (const [k, d] of Object.entries(defs)) if (this.#contributed.get(k) === d) this.#contributed.delete(k);
+      this.#refresh();
+    };
+  }
+
+  /** A contributed setting's definition. */
+  contributed(key: string): Def | undefined {
+    return this.#contributed.get(key);
+  }
+
+  #refresh(): void {
+    const next = this.#withContributed(this.#fromRaw(this.#raw, this.path));
+    if (JSON.stringify(next) === JSON.stringify(this.#snapshot)) return;
+    this.#snapshot = next;
+    this.emit("updated", next);
+  }
+
+  /** The snapshot with every contributed key's value, and the file's problems with them. */
+  #withContributed(s: SettingsSnapshot): SettingsSnapshot {
+    if (!this.#contributed.size) return s;
+    const settings = { ...s.settings } as Record<string, unknown>;
+    const errors = [...s.errors];
+    const overrides = [...s.overrides] as string[];
+    for (const [k, d] of this.#contributed) {
+      settings[k] = d.default;
+      if (!Object.hasOwn(this.#raw, k)) continue;
+      const r = validateDef(k, d, this.#raw[k]);
+      if ("error" in r) errors.push(r.error);
+      else (settings[k] = r.value), overrides.push(k);
+    }
+    return { ...s, settings: settings as Settings, errors, overrides: overrides as SettingKey[] };
   }
 
   /** Watch the directory, not the file: editors often replace the file on save. */
@@ -94,6 +142,12 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
 
   /** Old key names are accepted, and writing a key drops its old names from the file. */
   set(key: string, value: unknown): SettingsSnapshot {
+    const def = this.#contributed.get(key);
+    if (def) {
+      const r = validateDef(key, def, value);
+      if ("error" in r) throw new Error(r.error);
+      return this.#write(key, r.value);
+    }
     key = currentKey(key);
     const r = validateSetting(key, value);
     if ("error" in r) throw new Error(r.error);
@@ -102,6 +156,7 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
 
   /** Back to the default; also removes a key cmd doesn't know from the file. */
   reset(key: string): SettingsSnapshot {
+    if (this.#contributed.has(key)) return this.#write(key, undefined);
     if (!isSettingKey(currentKey(key)) && Object.hasOwn(this.#raw, key)) return this.#write(key, undefined);
     key = currentKey(key);
     if (!isSettingKey(key)) throw new Error(`unknown setting "${key}"`);
@@ -124,11 +179,11 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
         else errors.push(`${this.#name}: ${(err as Error).message}. Settings stay as they were until it's fixed.`);
       }
     }
-    const resolved = resolveSettings(this.#raw);
-    errors = [...errors, ...resolved.errors];
+    const s = this.#withContributed(this.#fromRaw(this.#raw, this.path));
+    errors = [...errors, ...s.errors];
     for (const e of errors) log.warn(e);
-    if (resolved.unknown.length) log.warn(`${this.#name}: settings cmd doesn't know, ignored`, resolved.unknown);
-    return { settings: resolved.settings, overrides: overridesOf(this.#raw), errors, unknown: resolved.unknown, path: this.path };
+    if (s.unknown?.length) log.warn(`${this.#name}: settings cmd doesn't know, ignored`, s.unknown);
+    return { ...s, errors };
   }
 
   get #name(): string {
@@ -141,7 +196,7 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
       const raw = Object.fromEntries(Object.entries(this.#raw).filter(([k]) => k !== key && RENAMED_SETTINGS[k] !== key));
       if (value !== undefined) raw[key] = value;
       this.#raw = raw;
-      this.#snapshot = this.#fromRaw(raw);
+      this.#snapshot = this.#withContributed(this.#fromRaw(raw, ""));
       this.emit("updated", this.#snapshot);
       return this.#snapshot;
     }
@@ -169,9 +224,9 @@ export class SettingsService extends EventEmitter<{ updated: [SettingsSnapshot] 
     return this.#snapshot;
   }
 
-  #fromRaw(raw: Record<string, unknown>): SettingsSnapshot {
+  #fromRaw(raw: Record<string, unknown>, file: string): SettingsSnapshot {
     const r = resolveSettings(raw);
-    return { settings: r.settings, overrides: overridesOf(raw), errors: r.errors, unknown: r.unknown, path: "" };
+    return { settings: r.settings, overrides: overridesOf(raw), errors: r.errors, unknown: r.unknown, path: file };
   }
 }
 

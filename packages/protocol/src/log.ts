@@ -265,6 +265,18 @@ export function recordCrash(r: Omit<CrashReport, "id" | "time" | "log" | "contex
   }
 }
 
+const claimers = new Set<(err: unknown) => boolean>();
+
+/**
+ * Take uncaught exceptions and unhandled rejections that `claim` says are its own (true: handled),
+ * before the crash handlers record them and exit: the core's plugin host, for errors thrown from a
+ * plugin's code. Returns the function that stops it.
+ */
+export function claimCrashes(claim: (err: unknown) => boolean): () => void {
+  claimers.add(claim);
+  return () => void claimers.delete(claim);
+}
+
 /**
  * Log and record uncaught exceptions and unhandled rejections. An uncaught
  * exception leaves the process in an unknown state; `exitOnException` exits
@@ -274,12 +286,15 @@ export function recordCrash(r: Omit<CrashReport, "id" | "time" | "log" | "contex
 export function installCrashHandlers(processName: CrashProcess, opts: { exitOnException: boolean; context?: () => Record<string, string> }): void {
   const log = logger("crash");
   const record = (kind: string, err: unknown) => {
+    // Someone owns it (a plugin's code threw: the core's plugin host turns that plugin off): no crash.
+    if ([...claimers].some((claim) => claim(err))) return true;
     const e = err instanceof Error ? err : new Error(formatValue(err));
     log.error(kind, e);
     recordCrash({ process: processName, kind, message: `${e.name}: ${e.message}`, stack: e.stack ?? null, context: opts.context?.() });
+    return false;
   };
   process.on("uncaughtException", (err) => {
-    record("uncaughtException", err);
+    if (record("uncaughtException", err)) return;
     if (opts.exitOnException) process.exit(70);
   });
   process.on("unhandledRejection", (reason) => record("unhandledRejection", reason));
