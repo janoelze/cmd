@@ -1840,15 +1840,15 @@ await scenario("magic", async () => {
     check(versions === 2 && tabs.join(",").startsWith("Changes,Settings,Files,Health") && fields.some((f) => f.includes("Start")) && !(await tile.locator(".magic-edit").count()), `⌘E shows a widget's edit view (versions, settings) and back (${versions}, ${tabs.join("/")})`);
     await call("window.close", { id: w.id });
 
-    // The Widget Library (docs/16-widgets.md): widgets have their own menu; a closed one stays in the library and comes back from it.
+    // The Library (docs/16-widgets.md): widgets have their own menu; a closed one stays in the library and comes back from it.
     const menuLabels = await app.evaluate(({ Menu }) => Object.fromEntries(Menu.getApplicationMenu().items.map((m) => [m.label, m.submenu?.items.filter((i) => i.visible && i.type !== "separator").map((i) => i.label) ?? []])));
-    check(!menuLabels.File.some((l) => /widget/i.test(l)) && menuLabels.Widgets?.[0] === "Widget Library…" && menuLabels.Widgets.includes("New Widget with Magic…"), `File has windows only; widgets have their own menu (${menuLabels.Widgets?.join(", ")})`);
+    check(!menuLabels.File.some((l) => /widget/i.test(l)) && menuLabels.Widgets?.[0] === "Library…" && menuLabels.Widgets.includes("New Widget with Magic…"), `File has windows only; widgets have their own menu (${menuLabels.Widgets?.join(", ")})`);
     await menu("widget.library");
     await win.waitForSelector(".widget-library .wl-card", { timeout: 10_000 });
     const cards = await until(() => win.locator(".widget-library .wl-name").allTextContents(), (c) => c[0] === "Counter" && c.includes("Agent Activity") && c.includes("Live Diff"), 5000);
     await shot(win, "widget-library.png");
     const magicButton = await win.locator(".widget-library .ui-dialog-foot button", { hasText: "New Widget" }).count();
-    check(magicButton === 1 && cards[0] === "Counter" && cards.includes("Agent Activity") && cards.includes("Live Diff"), `the Widget Library has New Widget in its footer, then the closed widget and the built-ins (${cards.join(", ")})`);
+    check(magicButton === 1 && cards[0] === "Counter" && cards.includes("Agent Activity") && cards.includes("Live Diff"), `the Library has New Widget in its footer, then the closed widget and the built-ins (${cards.join(", ")})`);
     await win.locator(".widget-library .wl-card", { hasText: "Counter" }).click();
     const back = await until(async () => (await call("window.list")).find((x) => x.kind === "magic" && x.title === "Counter" && x.state.phase === "ready"), Boolean);
     await gone(".widget-library");
@@ -1861,7 +1861,7 @@ await scenario("magic", async () => {
     await menu("file.close");
     // The command reaches the renderer over IPC after the click returns: wait for the sheet to go.
     const libraryClosed = await win.waitForSelector(".widget-library", { state: "detached", timeout: 10_000 }).then(() => true, () => false);
-    check(libraryClosed, "⌘W closes the Widget Library first");
+    check(libraryClosed, "⌘W closes the Library first");
     await call("window.close", { id: back.id });
 
     // New… (⌘N): windows first, then your widgets and the built-in ones, then Magic; typing finds one.

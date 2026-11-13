@@ -49,7 +49,7 @@ Or download the `.dmg` from the [latest release](https://github.com/janoelze/cmd
 - **Your history, kept.** cmd keeps its own copy of every agent session, with the commands you ran and what they printed, commits, pages and files: searchable, a year by default, on this Mac only. Credentials are redacted before anything is stored. Settings → Data says what's kept, for how long, and what never to record; `cmd data forget` deletes a session or a project for good.
 - **Stats.** How you and your agents used cmd: agent time and yours, turns and how they ended, the commands you run most and how often they fail, tokens, commits. The Stats widget reads like Screen Time, and every number opens its chart. `cmd stats` shows the same in a terminal.
 - **Session summaries.** Right-click an agent's title bar and choose Summarize Session: a Markdown window fills in with what the session did, ready to edit and paste into a message or ticket. Needs an AI provider (Settings → AI & Agents).
-- **Widgets.** Agent Activity and a Live Diff of your uncommitted changes come built in; with Magic, describe anything else and an agent builds a live widget for it. They live in the Widget Library (⇧⌘L). [More below](#magic-widgets).
+- **Widgets.** Agent Activity and a Live Diff of your uncommitted changes come built in; with Magic, describe anything else and an agent builds a live widget for it. They live in the Library (⇧⌘L), beside the plugins you install. [More below](#magic-widgets).
 - **Web browser** next to your terminals, with phone, tablet and desktop sizes, and Chrome's DevTools: ⌥⌘I, the toolbar's Inspector button or right-click › Inspect Element open the inspector in a window beside the page, so the page keeps its size, or inside its window (right-click the title bar › Open Inspector).
 - **Files and editor.** A file browser, a text editor, Markdown windows and JSON windows (a tree you fold, JSON Lines too). ⌘E switches a Markdown or JSON window to the editor and back, at the line you're on. The editor keeps a file's indentation and line endings, and a reload brings you back where you were. `open README.md` in a shell opens it in cmd.
 - **SQLite.** Open a `.sqlite` or `.db` file to browse its tables: rows sorted and filtered, the structure, and a read-only query. It updates as the file changes.
@@ -70,7 +70,7 @@ Or download the `.dmg` from the [latest release](https://github.com/janoelze/cmd
   <img alt="Magic widgets in a grid: GitHub Actions runs, the weather in Tokyo, a EUR to JPY chart, disk space, a tea timer, and an empty Magic widget asking what it should show" src="docs/screenshots/magic-light.png">
 </picture>
 
-Press ⇧⌘M and type what you want to see: "my open merge requests", "the last CI runs", a JSON URL, a command. An agent looks around with read-only commands, writes a small widget, checks that it works, and shows it in your theme. The widget refreshes on its own without calling the model. Change it by asking (⌘L), edit its versions, settings and files (⌘E), or take it off the board when you're done: it stays in your Widget Library (⇧⌘L), ready to put back in any workspace.
+Press ⇧⌘M and type what you want to see: "my open merge requests", "the last CI runs", a JSON URL, a command. An agent looks around with read-only commands, writes a small widget, checks that it works, and shows it in your theme. The widget refreshes on its own without calling the model. Change it by asking (⌘L), edit its versions, settings and files (⌘E), or take it off the board when you're done: it stays in your Library (⇧⌘L), ready to put back in any workspace.
 
 **Setup.** Magic widgets use your own Anthropic or OpenAI API key, asked for on first launch and kept in Settings → AI & Agents. cmd picks the newest models your key can use. Keys are stored outside `settings.json` and readable only by you. Widgets' data runs on [Deno](https://deno.com); cmd uses yours or downloads its own.
 
@@ -85,7 +85,7 @@ Every shortcut is a menu-bar item. Remap them under Settings → Keyboard Shortc
 | ⌘N | New…: any window or widget, or type a URL, a path, or a widget to make with Magic |
 | ⌘T | new terminal, in the folder of the selected window |
 | ⇧⌘M | new widget with Magic; in one, ⌘L changes it, ⌘E edits it, ⌘R refreshes it |
-| ⇧⌘L | Widget Library: your widgets, to put back on the board |
+| ⇧⌘L | Library: your widgets, to put back on the board, and plugins |
 | ⌘O / ⇧⌘N | open a workspace here / in a new window |
 | ⌘K | command palette: `>` commands, `@` sessions, `?` past sessions, `:` a line in the text editor |
 | ⌥⌘1 / 2 / 3 / 4 | focus / grid / strip / canvas |
@@ -135,7 +135,7 @@ cmd data query --type git. --since 7d # what cmd recorded (also: stats, explain,
 cmd stats --range month              # how cmd was used; `cmd stats commands.runs --by command` for one stat
 cmd quick run "Push Branch"          # a Quick Command; `cmd quick` lists them, `add NAME BODY`, `rm NAME`
 cmd magic "how full is my disk"      # build a Magic widget without the app
-cmd widget list                      # the Widget Library; `cmd widget add <widget>` puts one on the board
+cmd widget list                      # the Library's widgets; `cmd widget add <widget>` puts one on the board
 ```
 
 `cmd` is on the PATH in cmd's terminals. To use it elsewhere, link `~/Library/Application Support/cmd/bin/cmd` onto your PATH, or run it from a checkout ([DEVELOPMENT.md](DEVELOPMENT.md)).

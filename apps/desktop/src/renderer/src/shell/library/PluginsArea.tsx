@@ -5,7 +5,7 @@
 // with the reason). Offline, it lists what the index last held and says so.
 
 import { Badge, Button, Callout, EmptyState, IconButton, Presence, SectionHeading, Spinner, Switch } from "@cmd/ui";
-import { PLUGIN_PERMISSIONS, blockedBy, satisfiesApi, type PluginInfo, type RegistryEntry } from "@cmd/protocol";
+import { PLUGIN_PERMISSIONS, blockedBy, satisfiesApi, wantsNewerApi, type PluginInfo, type RegistryEntry } from "@cmd/protocol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { InstallDialog } from "./InstallDialog.tsx";
 import { PluginIcon } from "./PluginIcon.tsx";
@@ -79,7 +79,7 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
         ) : installed.length ? (
           <div className="lib-list">
             {installed.map((p) => (
-              <InstalledRow key={p.id} p={p} state={state} onMore={() => more(p)} onUninstall={() => void uninstall(p)} />
+              <InstalledRow key={p.id} p={p} api={api} state={state} onMore={() => more(p)} onUninstall={() => void uninstall(p)} />
             ))}
           </div>
         ) : (
@@ -136,12 +136,15 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
 }
 
 /** Why a plugin doesn't run, for its row; null when it does or is off by choice. */
-function trouble(p: PluginInfo): { tone: "danger" | "warning"; label: string } | null {
+function trouble(p: PluginInfo, api: string): { tone: "danger" | "warning"; label: string } | null {
   if (p.state === "failed") return { tone: "danger", label: "Failed" };
   if (p.state === "blocked") return { tone: "danger", label: "Blocked" };
-  if (p.state === "incompatible") return { tone: "warning", label: "Needs Another cmd" };
+  if (p.state === "incompatible") return { tone: "warning", label: apiMismatch(p.api, api) };
   return null;
 }
+
+/** A plugin made for another plugin API: updating cmd helps, or only the plugin's author can. */
+const apiMismatch = (range: string, api: string) => (wantsNewerApi(range, api) ? "Needs a newer cmd" : "Made for an older cmd");
 
 function Row({ icon, title, meta, badges, children, end, dim, flag }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; badges?: ReactNode; children?: ReactNode; end?: ReactNode; dim?: boolean; flag?: "danger" | "warning" }) {
   return (
@@ -160,9 +163,9 @@ function Row({ icon, title, meta, badges, children, end, dim, flag }: { icon: Re
   );
 }
 
-function InstalledRow({ p, state, onMore, onUninstall }: { p: PluginInfo; state: PluginsState; onMore: () => void; onUninstall: () => void }) {
+function InstalledRow({ p, api, state, onMore, onUninstall }: { p: PluginInfo; api: string; state: PluginsState; onMore: () => void; onUninstall: () => void }) {
   const busy = state.busy[p.id];
-  const t = trouble(p);
+  const t = trouble(p, api);
   const error = state.errors[p.id];
   const adds = addsLine(p.contributes);
   return (
@@ -220,8 +223,8 @@ function CommunityRow({ e, have, api, blocked, busy, error, onInstall, onUpdate 
       Unavailable
     </Badge>
   ) : !fits ? (
-    <Badge size="sm" tone="warning" tip={`Needs plugin API ${e.api}; this cmd has ${api}. Update cmd to install it.`}>
-      Needs Another cmd
+    <Badge size="sm" tone="warning" tip={wantsNewerApi(e.api, api) ? `Needs plugin API ${e.api}; this cmd has ${api}. Update cmd to install it.` : `Made for plugin API ${e.api}; this cmd has ${api}. Its author needs to update it.`}>
+      {apiMismatch(e.api, api)}
     </Badge>
   ) : have?.update ? (
     <Button size="sm" variant="primary" busy={busy === "updating"} onClick={onUpdate}>

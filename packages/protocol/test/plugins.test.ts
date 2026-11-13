@@ -16,6 +16,7 @@ import {
   pluginSettingKey,
   resolveSettings,
   satisfiesApi,
+  wantsNewerApi,
   SETTINGS_SCHEMA,
 } from "../src/index.ts";
 
@@ -284,4 +285,18 @@ describe("parseRegistryIndex", () => {
     expect(parseRegistryIndex({ version: 2, plugins: [] })).toEqual({ ok: false, errors: [expect.stringMatching(/^version: 2 isn't/)] });
     expect(parseRegistryIndex({ version: 1 })).toEqual({ ok: false, errors: ["plugins: must be an array"] });
   });
+});
+
+describe("wantsNewerApi", () => {
+  const cases: [string, string, boolean][] = [
+    ["^2.0.0", "1.0.0", true],
+    ["^1.4.0", "1.0.0", true],
+    [">=1.1.0", "1.0.0", true],
+    ["^0.9.0", "1.0.0", false],
+    ["<1.0.0", "1.0.0", false],
+    ["^1.0.0", "1.0.0", false],
+    ["^0.9.0 || ^2.0.0", "1.0.0", true],
+    ["latest", "1.0.0", false],
+  ];
+  it.each(cases)("%s with %s: %s", (range, version, want) => expect(wantsNewerApi(range, version)).toBe(want));
 });

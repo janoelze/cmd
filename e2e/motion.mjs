@@ -610,7 +610,7 @@ await scenario("palette: clear the filter", async () => { for (let i = 0; i < 3;
 await scenario("palette: close", () => win.keyboard.press("Escape"));
 // Sheets and pickers fade in and out (they stay mounted while they leave: Presence in @cmd/ui).
 for (const [name, id] of [
-  ["Widget Library", "widget.library"],
+  ["Library", "widget.library"],
   ["What's New", "help.whatsNew"],
   ["Feedback", "help.feedback"],
   ["Task Manager", "app.taskManager"],

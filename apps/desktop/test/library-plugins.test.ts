@@ -42,7 +42,7 @@ it("lists installed plugins with where they come from and why they don't run", a
   expect(r[0]).toContain("Scratch Notes");
   expect(r[0]).toContain("Built-in");
   expect(r[1]).toMatch(/Weather.*Linked.*Failed.*activate\(\) threw/);
-  expect(r[2]).toMatch(/Git Log.*Needs Another cmd.*\^0\.9\.0/);
+  expect(r[2]).toMatch(/Git Log.*Made for an older cmd.*\^0\.9\.0/);
   expect(r[3]).toMatch(/Helper.*Blocked/);
   expect(el.querySelectorAll(".lib-row[data-dim]")).toHaveLength(1); // the one turned off
   // A blocked plugin can't be turned on: it has no switch, the rest have one.
@@ -67,7 +67,7 @@ it("shows the index: installable, installed, needing another cmd, blocked", asyn
   expect(community[0]).toMatch(/Pomodoro.*Jan Oelze · 1\.2\.0.*Installed/);
   expect(community[1]).toMatch(/Linear Issues.*Network.*Secrets.*Agents.*Install$/);
   expect(community[2]).toContain("2 themes");
-  expect(community[3]).toContain("Needs Another cmd");
+  expect(community[3]).toContain("Needs a newer cmd");
   expect(community[4]).toMatch(/Helper.*Unavailable.*sent the files/);
   expect(el.textContent).toContain("Updated 2 h ago");
 });

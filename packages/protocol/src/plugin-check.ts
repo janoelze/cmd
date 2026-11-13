@@ -79,6 +79,23 @@ export function satisfiesApi(range: string, version: string): boolean {
   );
 }
 
+/**
+ * Whether a range `version` isn't in asks for a newer one: some comparator set fails only on
+ * its lower bounds (">=2.0.0", "^1.4.0" for 1.0.0). False when it is satisfied, doesn't parse,
+ * or only wants older versions ("^0.9.0" for 1.0.0): then updating cmd won't help.
+ */
+export function wantsNewerApi(range: string, version: string): boolean {
+  const v = parseVersion(version);
+  if (!v || !isVersionRange(range) || satisfiesApi(range, version)) return false;
+  return range.split("||").some((set) => {
+    const failing = comparators(set)!.filter(({ op, v: c }) => {
+      const d = cmp(v, c);
+      return !(op === "<" ? d < 0 : op === "<=" ? d <= 0 : op === ">" ? d > 0 : op === ">=" ? d >= 0 : d === 0);
+    });
+    return failing.length > 0 && failing.every(({ op, v: c }) => (op === ">" || op === ">=" || op === "=") && cmp(c, v) >= 0);
+  });
+}
+
 // ── icons ────────────────────────────────────────────────
 
 /**

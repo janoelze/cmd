@@ -49,7 +49,7 @@ export const COMMANDS = spec([
   { id: "file.openWorkspace", label: "Open Workspace…", keys: ["Cmd+O"], menu: "File/workspace" },
   { id: "file.newWindow", label: "New Window…", keys: ["Shift+Cmd+N"], menu: "File/workspace" },
   // Widgets (docs/16-widgets.md). Ids keep their old names: keybindings.json uses them.
-  { id: "widget.library", label: "Widget Library…", keys: ["Shift+Cmd+L"], menu: "Widgets/library" },
+  { id: "widget.library", label: "Library…", keys: ["Shift+Cmd+L"], menu: "Widgets/library" },
   { id: "file.newMagic", label: "New Widget with Magic…", keys: ["Shift+Cmd+M"], menu: "Widgets/library" },
   { id: "view.magicChange", label: "Change Widget…", keys: ["Cmd+L"], menu: "Widgets/widget" },
   { id: "view.magicStop", label: "Stop Making Widget", keys: ["Cmd+."], menu: "Widgets/widget" },
