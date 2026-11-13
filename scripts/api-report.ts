@@ -1,7 +1,7 @@
 // `pnpm api-report`: writes packages/api/api-report.md, the checked-in surface of the plugin
 // API (@cmd/api), from packages/api/src. It refuses (exit 1) while API_VERSION in
 // packages/api/src/version.ts isn't bumped far enough for what changed since the report
-// (an addition: a minor; anything else: a major) or a `@since` is missing or wrong.
+// (only lines added: higher; a line removed or changed: a new major) or a `@since` is missing or wrong.
 // `--check`: writes nothing, exit 1 when the report isn't the surface. The rules: report.ts.
 
 import fs from "node:fs";
@@ -32,10 +32,9 @@ if (a.text === a.reportedText) {
   process.exit(0);
 }
 fs.writeFileSync(report, a.text);
-const counts = { minor: 0, major: 0, none: 0 };
-for (const c of a.diff.changes) counts[c.level]++;
+const added = a.diff.changes.filter((c) => c.level === "added").length;
 console.log(
   a.reported
-    ? `api-report.md written at API_VERSION ${a.version}: ${counts.minor} additions, ${counts.major} breaking changes${counts.none ? `, ${counts.none} without effect` : ""}.`
+    ? `api-report.md written at API_VERSION ${a.version}: ${added} lines added, ${a.diff.changes.length - added} removed or changed.`
     : `api-report.md written at API_VERSION ${a.version} (the first one).`,
 );

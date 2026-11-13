@@ -6,12 +6,12 @@
 
 import type { ReactElement, ReactNode, RefObject } from "react";
 import * as Kit from "@cmd/ui";
+import type { IconName } from "./icons.gen.ts";
 import { bind } from "./ui-bind.ts";
 
 export * from "./ui-window.ts";
 
-/** A Phosphor icon's name ("timer", "caret-down"). @since 1.0.0 */
-export type IconName = Kit.IconName;
+export type { IconName };
 /** An icon by name, or any element as a mark of its own. @since 1.0.0 */
 export type IconLike = IconName | ReactElement;
 /** A tone: what a badge, callout, progress or toast says by colour. @since 1.0.0 */

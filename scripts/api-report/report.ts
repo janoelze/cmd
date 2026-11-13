@@ -1,20 +1,19 @@
 // The plugin API's ratchet: packages/api/api-report.md is the checked-in surface of @cmd/api
-// (extract.ts), and this compares the surface in packages/api/src with it. Every difference
-// is classified: an addition (a new export, a new optional member, a new required member of
-// a type only cmd makes, a wider union where plugins only pass values in) needs a minor bump
-// of API_VERSION; anything else (removed, changed, renamed, a required member a plugin must
-// now provide, or what this can't prove additive) needs a major. `pnpm api-report`
-// (scripts/api-report.ts) rewrites the report only when API_VERSION is bumped far enough;
-// packages/api/test/api-report.test.ts fails while the report and the surface differ.
+// (extract.ts), and this compares the surface in packages/api/src with it, line by line (each
+// line keyed by its entry and its path of names). The one rule: the report must be the code's
+// surface. When it changes, API_VERSION must be higher than the report's; when any line was
+// removed or changed (not only added), a new major. `pnpm api-report` (scripts/api-report.ts)
+// rewrites the report only then; packages/api/test/api-report.test.ts fails while they differ.
+// Every export and member says when it came (`@since`).
 //
 // The report's format is read back here, so it stays stable: per entry a block of lines,
 // two spaces of indent per level, `<kind> <name><sig>` for an export and `<name>[?]<sig>`
-// for a member, then `  // <polarity>, since x.y.z` (exports) or `  // since x.y.z`.
+// for a member, then `  // since x.y.z`.
 
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { cmp, extract, type EntrySurface, type Item, type Pol } from "./extract.ts";
+import { cmp, extract, type EntrySurface, type Item } from "./extract.ts";
 
 export interface Surface {
   version: string;
@@ -27,15 +26,12 @@ const INTRO = `# @cmd/api: the public surface
 
 <!-- Written by \`pnpm api-report\` from packages/api/src; checked by packages/api/test/api-report.test.ts. Don't edit by hand. -->
 
-Everything a plugin can import, per entry: each export with its kind and signature, each member (sorted by name), and when it came (\`@since\`). An export's polarity says who makes its values: \`out\` cmd (adding a member is an addition), \`in\` the plugin (adding a required member breaks plugins), \`in/out\` both. \`{…}\`: an inline object type, its members below it; \`(name)\` is a parameter's, \`(return)\` the return value's.
+Everything a plugin can import, per entry: each export with its kind and signature, each member (sorted by name), and when it came (\`@since\`). \`{…}\`: an inline object type, its members below it; \`(name)\` is a parameter's, \`(return)\` the return value's.
 
-Within a major version the API only grows: an addition needs a minor bump of API_VERSION (packages/api/src/version.ts), anything else a major. See DEVELOPMENT.md, "The plugin API".
+Within a major version the API only grows: a report that only gains lines needs a higher API_VERSION (packages/api/src/version.ts), one that loses or changes a line a new major. See DEVELOPMENT.md, "The plugin API".
 `;
 
-const line = (it: Item, depth: number) => {
-  const meta = [it.pol, it.keyPol ? `names ${it.keyPol}` : null, it.since !== null ? `since ${it.since}` : null].filter(Boolean).join(", ");
-  return `${"  ".repeat(depth)}${it.prefix}${it.key}${it.optional ? "?" : ""}${it.sig}${meta ? `  // ${meta}` : ""}`;
-};
+const line = (it: Item, depth: number) => `${"  ".repeat(depth)}${it.prefix}${it.key}${it.optional ? "?" : ""}${it.sig}${it.since !== null ? `  // since ${it.since}` : ""}`;
 
 export function format(s: Surface): string {
   const out = [INTRO, `API_VERSION ${s.version}`, ""];
@@ -81,14 +77,12 @@ export function parse(text: string): Surface {
     let meta = "";
     const m = body.lastIndexOf("  // ");
     if (m >= 0) [body, meta] = [body.slice(0, m), body.slice(m + 5)];
-    const pol = /^(in\/out|in|out)\b/.exec(meta)?.[1] as Pol | undefined;
     const since = /since (\S+)/.exec(meta)?.[1] ?? null;
-    const keyPol = /names (in\/out|in|out)\b/.exec(meta)?.[1] as Pol | undefined;
     let it: Item;
     if (depth === 0) {
       const x = EXPORT.exec(body);
       if (!x) throw new Error(`api-report.md: can't read "${raw}"`);
-      it = { prefix: x[1]!, key: x[2]!, optional: false, sig: x[3]!, since, children: [], ...(pol ? { pol } : {}), ...(keyPol ? { keyPol } : {}) };
+      it = { prefix: x[1]!, key: x[2]!, optional: false, sig: x[3]!, since, children: [] };
     } else {
       const x = MEMBER.exec(body);
       if (!x) throw new Error(`api-report.md: can't read "${raw}"`);
@@ -108,15 +102,12 @@ export interface Row {
   entry: string;
   path: string[];
   item: Item;
-  /** Who makes it: its export's polarity, flipped under each parameter (`(name)`). */
-  pol: Pol;
   /** Its `@since`, else its parent's. */
   since: string | null;
-  /** Who makes the object it is a member of, names included: "out" lets one more such member come in a minor. */
-  added: Pol;
+  /** Its line in the report, without the indent. */
+  text: string;
 }
 
-const FLIP: Record<Pol, Pol> = { in: "out", out: "in", "in/out": "in/out" };
 const SEP = "\u0000";
 export const keyOf = (r: { entry: string; path: string[] }) => [r.entry, ...r.path].join(SEP);
 export const where = (r: { entry: string; path: string[] }) => `${r.entry}: ${r.path.join(".")}`;
@@ -125,122 +116,42 @@ const isSegment = (key: string) => key.startsWith("(") && key !== "(call)" && ke
 export function rows(s: Surface): Map<string, Row> {
   const out = new Map<string, Row>();
   for (const e of s.entries) {
-    // A member's own polarity is its export's, flipped under each parameter; whether one more
-    // may be added to an export also depends on who makes its names (`keyPol`).
-    const put = (items: Item[], path: string[], pol: Pol, names: Pol | null, since: string | null) => {
+    const put = (items: Item[], path: string[], since: string | null) => {
       for (const it of items) {
-        const p = it.pol ?? (isSegment(it.key) && it.key !== "(return)" ? FLIP[pol] : pol);
-        const row: Row = { entry: e.entry, path: [...path, it.key], item: it, pol: p, since: it.since ?? since, added: names ?? p };
+        const row: Row = { entry: e.entry, path: [...path, it.key], item: it, since: it.since ?? since, text: line(it, 0) };
         out.set(keyOf(row), row);
-        put(it.children, row.path, p, it.keyPol ?? null, row.since);
+        put(it.children, row.path, row.since);
       }
     };
-    put(e.items, [], "in/out", null, null);
+    put(e.items, [], null);
   }
   return out;
 }
 
-// ── the classifier ──────────────────────────────────────
+// ── what changed ────────────────────────────────────────
 
-/** "minor": an addition; "major": a removal or a change; "none": nothing a plugin sees changed (a reordered union). */
-export type Level = "none" | "minor" | "major";
+/** "added": the report only gains lines; "changed": a line was removed or changed. */
+export type Level = "none" | "added" | "changed";
 export interface Change {
-  level: Level;
+  level: "added" | "changed";
   where: string;
   what: string;
 }
-const RANK: Record<Level, number> = { none: 0, minor: 1, major: 2 };
-const max = (a: Level, b: Level): Level => (RANK[a] >= RANK[b] ? a : b);
 
-/** The type a row's signature is, when it is just a type (`: T`, a type alias's `= T`): what a union comparison can read. */
-const plainType = (it: Item) => (it.sig.startsWith(": ") ? it.sig.slice(2) : it.prefix === "type " && it.sig.startsWith(" = ") ? it.sig.slice(3) : null);
-
-/** The members of a printed union at its top level ("A | (B | C) | D" → A, (B | C), D). */
-export function unionParts(t: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let quote: string | null = null;
-  let start = 0;
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i]!;
-    if (quote) {
-      if (c === "\\") i++;
-      else if (c === quote) quote = null;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") quote = c;
-    else if ("([{<".includes(c)) depth++;
-    else if (")]}".includes(c) || (c === ">" && t[i - 1] !== "=")) depth--;
-    else if (c === "|" && depth === 0) {
-      parts.push(t.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  parts.push(t.slice(start).trim());
-  return parts.filter(Boolean);
-}
-
-function compare(o: Row, n: Row): Change | null {
-  const a = o.item;
-  const b = n.item;
-  const at = where(n);
-  if (a.prefix !== b.prefix) return { level: "major", where: at, what: `changed from "${a.prefix.trim() || "member"}" to "${b.prefix.trim() || "member"}"` };
-  let level: Level = "none";
-  const what: string[] = [];
-  if (a.optional !== b.optional) {
-    // Optional where a plugin passes it in: it may now leave it out. Anything else: a change.
-    const ok = !a.optional && b.optional && n.pol === "in";
-    level = max(level, ok ? "minor" : "major");
-    what.push(b.optional ? "made optional" : "made required");
-  }
-  if (a.sig !== b.sig) {
-    const ta = plainType(a);
-    const tb = plainType(b);
-    const pa = ta === null ? null : unionParts(ta);
-    const pb = tb === null ? null : unionParts(tb);
-    const was = new Set(pa ?? []);
-    const now = new Set(pb ?? []);
-    if (pa && pb && pa.length === pb.length && pa.every((x) => now.has(x)) && was.size === now.size) what.push("reordered (same type)");
-    else if (pa && pb && pa.every((x) => now.has(x)) && n.pol === "in") {
-      level = max(level, "minor");
-      what.push(`widened to also take ${pb.filter((x) => !was.has(x)).join(" | ")}`);
-    } else {
-      level = "major";
-      what.push(`changed from \`${a.sig.replace(/^: /, "")}\` to \`${b.sig.replace(/^: /, "")}\``);
-    }
-  }
-  return what.length ? { level, where: at, what: what.join("; ") } : null;
-}
-
-/** What changed from the `old` surface to `now`, each change with the bump it needs, and the bump all of them need. */
-export function classify(old: Surface, now: Surface): { level: Level; changes: Change[] } {
+/** Each line the report gains, loses or changes from `old` to `now`, and whether any was lost or changed. */
+export function compare(old: Surface, now: Surface): { level: Level; changes: Change[] } {
   const a = rows(old);
   const b = rows(now);
   const changes: Change[] = [];
-  const parent = (r: Row) => keyOf({ entry: r.entry, path: r.path.slice(0, -1) });
   for (const [k, o] of a) {
-    if (b.has(k)) continue;
-    if (o.path.length > 1 && !b.has(parent(o))) continue; // its parent went: one change
-    changes.push({ level: "major", where: where(o), what: o.path.length === 1 ? "export removed" : "member removed" });
+    const n = b.get(k);
+    if (!n) changes.push({ level: "changed", where: where(o), what: `removed: \`${o.text}\`` });
+    else if (n.text !== o.text) changes.push({ level: "changed", where: where(o), what: `\`${o.text}\` → \`${n.text}\`` });
   }
-  for (const [k, n] of b) {
-    const o = a.get(k);
-    if (o) {
-      const c = compare(o, n);
-      if (c) changes.push(c);
-      continue;
-    }
-    if (n.path.length === 1) {
-      changes.push({ level: "minor", where: where(n), what: "export added" });
-      continue;
-    }
-    if (!a.has(parent(n))) continue; // part of something added
-    if (n.item.optional) changes.push({ level: "minor", where: where(n), what: "optional member added" });
-    else if (n.added === "out") changes.push({ level: "minor", where: where(n), what: "member added (cmd makes these)" });
-    else changes.push({ level: "major", where: where(n), what: `required member added where plugins make the value (${n.added}): make it optional` });
-  }
-  changes.sort((x, y) => RANK[y.level] - RANK[x.level] || cmp(x.where, y.where));
-  return { level: changes.reduce<Level>((l, c) => max(l, c.level), "none"), changes };
+  for (const [k, n] of b) if (!a.has(k)) changes.push({ level: "added", where: where(n), what: `added: \`${n.text}\`` });
+  changes.sort((x, y) => cmp(x.level, y.level) || cmp(x.where, y.where));
+  const level: Level = changes.some((c) => c.level === "changed") ? "changed" : changes.length ? "added" : "none";
+  return { level, changes };
 }
 
 // ── versions ────────────────────────────────────────────
@@ -251,10 +162,11 @@ export const compareVersions = (a: string, b: string) => {
   const [x, y] = [parts(a), parts(b)];
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
-/** The lowest API_VERSION a change at `level` allows after `reported`. */
-export function required(level: Level, reported: string): string {
-  const [M, m] = parts(reported);
-  return level === "major" ? `${M + 1}.0.0` : level === "minor" ? `${M}.${m + 1}.0` : reported;
+/** Whether API_VERSION `now` may follow the report's `reported` after changes at `level`. */
+export function allowed(level: Level, reported: string, now: string): boolean {
+  if (level === "none") return compareVersions(now, reported) >= 0;
+  if (level === "added") return compareVersions(now, reported) > 0;
+  return parts(now)[0] > parts(reported)[0];
 }
 
 /**
@@ -289,10 +201,6 @@ export function sinceProblems(now: Surface, old: Surface | null, exempt: string[
 
 // ── @cmd/api ────────────────────────────────────────────
 
-/** Types only cmd implements (a plugin is handed them): "out" wherever they appear, so they can grow. */
-export const SEALED = ["PluginContext", "ViewContext", "WindowHandle"];
-/** Types whose names cmd may add to in a minor; plugins ignore names they don't know (extract.ts `open`). */
-export const OPEN = ["AppEvents"];
 /** Entries whose members need no @since (the tokens: their names are the surface). */
 export const NO_SINCE = ["@cmd/api/tokens"];
 
@@ -321,7 +229,7 @@ export function currentSurface(p: Paths): Surface {
   const config = ts.getParsedCommandLineOfConfigFile(path.join(p.pkg, "tsconfig.json"), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (d) => { throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n")); } });
   if (!config) throw new Error("packages/api/tsconfig.json: can't read it");
   const program = ts.createProgram(entries.map((e) => e.file), config.options);
-  return { version: readVersion(p.version), entries: extract(program, entries, { sealed: SEALED, open: OPEN }) };
+  return { version: readVersion(p.version), entries: extract(program, entries) };
 }
 
 export interface Analysis {
@@ -334,7 +242,7 @@ export interface Analysis {
   /** The report the surface makes. */
   text: string;
   diff: { level: Level; changes: Change[] };
-  /** What's wrong with the @since tags, against API_VERSION or the version it has to be bumped to. */
+  /** What's wrong with the @since tags. */
   since: string[];
   /** Why API_VERSION isn't far enough for the changes; null when it is. */
   bump: string | null;
@@ -345,21 +253,18 @@ export function analyse(root: string): Analysis {
   const surface = currentSurface(p);
   const reportedText = fs.existsSync(p.report) ? fs.readFileSync(p.report, "utf8") : null;
   const reported = reportedText === null ? null : parse(reportedText);
-  const diff = reported ? classify(reported, surface) : { level: "none" as Level, changes: [] };
+  const diff = reported ? compare(reported, surface) : { level: "none" as Level, changes: [] };
   let bump: string | null = null;
-  // The version @since is checked against: API_VERSION, or what it has to become.
-  let target = surface.version;
-  if (reported) {
-    const need = required(diff.level, reported.version);
-    if (compareVersions(need, target) > 0) target = need;
-    if (compareVersions(surface.version, reported.version) < 0) bump = `API_VERSION ${surface.version} is older than the report's ${reported.version}: versions only go up.`;
-    else if (compareVersions(surface.version, need) < 0)
-      bump =
-        diff.level === "major"
-          ? `That breaks plugins: within a major, @cmd/api only grows. Keep what you removed or changed (add the new beside it and deprecate the old), or, to break plugins on purpose, set API_VERSION in packages/api/src/version.ts to ${need} (a major bump) and run \`pnpm api-report\`.`
-          : `These are additions: set API_VERSION in packages/api/src/version.ts to ${need} (a minor bump), give what you added \`@since ${need}\`, and run \`pnpm api-report\`.`;
+  if (reported && !allowed(diff.level, reported.version, surface.version)) {
+    const [M, m] = parts(reported.version);
+    bump =
+      diff.level === "changed"
+        ? `That breaks plugins: within a major, @cmd/api only grows. Keep what you removed or changed (add the new beside it and deprecate the old), or, to break plugins on purpose, set API_VERSION in packages/api/src/version.ts to ${M + 1}.0.0 (a new major) and run \`pnpm api-report\`.`
+        : diff.level === "added"
+          ? `These are additions: set API_VERSION in packages/api/src/version.ts higher than ${reported.version} (${M}.${m + 1}.0), give what you added \`@since\` that version, and run \`pnpm api-report\`.`
+          : `API_VERSION ${surface.version} is older than the report's ${reported.version}: versions only go up.`;
   }
-  return { version: surface.version, reported, reportedText, surface, text: format(surface), diff, since: sinceProblems({ ...surface, version: target }, reported, NO_SINCE), bump };
+  return { version: surface.version, reported, reportedText, surface, text: format(surface), diff, since: sinceProblems(surface, reported, NO_SINCE), bump };
 }
 
 /** Says what differs and what to do, for the test and the script. */
@@ -367,11 +272,10 @@ export function explain(a: Analysis): string {
   if (!a.reported) return "packages/api/api-report.md is missing: run `pnpm api-report` to write it.";
   if (a.text === a.reportedText) return "packages/api/api-report.md is up to date.";
   const lines = [`The plugin API (packages/api/src) differs from packages/api/api-report.md (API_VERSION ${a.reported.version}):`];
-  for (const c of a.diff.changes) lines.push(`  ${c.level === "none" ? "same " : c.level}  ${c.where}: ${c.what}`);
-  if (!a.diff.changes.length) lines.push("  (nothing a plugin sees: wording or order)");
+  for (const c of a.diff.changes) lines.push(`  ${c.where}: ${c.what}`);
+  if (!a.diff.changes.length) lines.push("  (only the report's wording)");
   lines.push("");
   if (a.bump) lines.push(a.bump);
-  else if (a.diff.level === "none") lines.push("Nothing a plugin sees changed: run `pnpm api-report` to rewrite the report.");
   else lines.push(`API_VERSION is ${a.version}, enough for these: run \`pnpm api-report\` to write the report.`);
   if (a.since.length) lines.push("", "@since:", ...a.since.map((s) => `  ${s}`));
   return lines.join("\n");

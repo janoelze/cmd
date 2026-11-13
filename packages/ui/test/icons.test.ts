@@ -14,6 +14,7 @@ describe("icons", () => {
     const out = build();
     expect(fs.readFileSync(path.join(UI, "src/icons.gen.ts"), "utf8")).toBe(out.ts);
     expect(fs.readFileSync(path.join(UI, "../protocol/src/icons.gen.ts"), "utf8")).toBe(out.names);
+    expect(fs.readFileSync(path.join(UI, "../api/src/icons.gen.ts"), "utf8")).toBe(out.api);
     for (const [weight, src] of Object.entries(FONTS)) {
       const font = fs.readFileSync(path.join(UI, `src/fonts/phosphor-${weight}.woff2`));
       expect(font.equals(fs.readFileSync(path.join(UI, "node_modules/@phosphor-icons/web/src", src))), weight).toBe(true);

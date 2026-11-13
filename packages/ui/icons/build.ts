@@ -4,6 +4,8 @@
 //   ../src/fonts/phosphor-*.woff2    the fonts, one per weight the kit offers (icon.tsx)
 //   protocol/src/icons.gen.ts        the names alone, so the core can check a name it's given
 //                                    (a workspace's icon, a widget's manifest)
+//   api/src/icons.gen.ts             IconName for plugins: the names as a union type (the API
+//                                    doesn't ship the kit, so it can't alias the kit's)
 // Run `pnpm symbols` after updating @phosphor-icons/core or /web; `pnpm symbols --check`
 // (and a test) fails when the generated files are stale.
 
@@ -15,6 +17,7 @@ const DIR = import.meta.dirname;
 const OUT_TS = path.join(DIR, "../src/icons.gen.ts");
 const OUT_FONTS = path.join(DIR, "../src/fonts");
 const OUT_NAMES = path.join(DIR, "../../protocol/src/icons.gen.ts");
+const OUT_API = path.join(DIR, "../../api/src/icons.gen.ts");
 
 /** The kit's weights → the web package's fonts. */
 export const FONTS = { regular: "regular/Phosphor.woff2", light: "light/Phosphor-Light.woff2", bold: "bold/Phosphor-Bold.woff2", fill: "fill/Phosphor-Fill.woff2" } as const;
@@ -33,7 +36,7 @@ function lines(items: string[], per: number): string {
   return out.join("\n");
 }
 
-export function build(): { ts: string; names: string } {
+export function build(): { ts: string; names: string; api: string } {
   const sorted = [...icons].sort((a, b) => (a.name < b.name ? -1 : 1));
   const ts =
     header("every icon and its codepoint in the Phosphor fonts") +
@@ -49,12 +52,19 @@ export function build(): { ts: string; names: string } {
       sorted.map((i) => i.name),
       8,
     )}\n\`\n    .trim()\n    .split(/\\s+/),\n);\n`;
-  return { ts, names };
+  const api =
+    header("the icons' names, for plugins") +
+    `/**\n * A Phosphor icon's name ("timer", "caret-down"; phosphoricons.com shows them all).\n * @since 1.0.0\n */\n` +
+    `export type IconName =\n${lines(
+      sorted.map((i) => `| "${i.name}"`),
+      6,
+    )};\n`;
+  return { ts, names, api };
 }
 
 if (import.meta.main) {
   const check = process.argv.includes("--check");
-  const { ts, names } = build();
+  const { ts, names, api } = build();
   const stale: string[] = [];
   const write = (file: string, body: string | Buffer) => {
     const same = fs.existsSync(file) && Buffer.compare(fs.readFileSync(file), Buffer.from(body)) === 0;
@@ -64,6 +74,7 @@ if (import.meta.main) {
   };
   write(OUT_TS, ts);
   write(OUT_NAMES, names);
+  write(OUT_API, api);
   for (const [weight, src] of Object.entries(FONTS)) write(path.join(OUT_FONTS, `phosphor-${weight}.woff2`), fs.readFileSync(path.join(webSrc(), src)));
   if (stale.length) {
     console.error(`stale, run pnpm symbols: ${stale.join(", ")}`);

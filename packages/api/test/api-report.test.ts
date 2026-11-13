@@ -1,10 +1,11 @@
 // The plugin API's ratchet (scripts/api-report/report.ts): packages/api/api-report.md is the
-// surface of packages/api/src, every member says when it came (@since), and the classifier
-// tells additions (a minor bump) from everything else (a major), checked on small surfaces.
+// surface of packages/api/src, every member says when it came (@since), and the rule holds on
+// small surfaces: a report that changes needs a higher API_VERSION, one that loses or changes
+// a line a new major.
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { extract, virtualProgram } from "../../../scripts/api-report/extract.ts";
-import { analyse, classify, explain, format, parse, required, sinceProblems, unionParts, type Surface } from "../../../scripts/api-report/report.ts";
+import { allowed, analyse, compare, explain, format, parse, sinceProblems, type Surface } from "../../../scripts/api-report/report.ts";
 
 const root = path.join(import.meta.dirname, "../../..");
 
@@ -25,108 +26,40 @@ describe("api-report.md", () => {
 });
 
 /** The surface of a small API: `index.ts` is the entry (each member on a line of its own: a JSDoc after `{` on the same line isn't the member's). */
-const surface = (src: string, version = "1.0.0", open: string[] = []): Surface => {
+const surface = (src: string, version = "1.0.0"): Surface => {
   const program = virtualProgram({ "/api/index.ts": src.replace(/([{;]) \/\*\*/g, "$1\n/**") });
-  return { version, entries: extract(program, [{ entry: "@x/api", file: "/api/index.ts" }], { sealed: ["Context"], open }) };
+  return { version, entries: extract(program, [{ entry: "@x/api", file: "/api/index.ts" }]) };
 };
 
-// cmd makes Context and Agent (out); a plugin makes Provider and passes Options (in).
 const BASE = `
 /** @since 1.0.0 */ export interface Agent { /** @since 1.0.0 */ id: string; /** @since 1.0.0 */ state: "idle" | "working" }
-/** @since 1.0.0 */ export interface Options { /** @since 1.0.0 */ kind: "a" | "b"; /** @since 1.0.0 */ cwd?: string }
-/** @since 1.0.0 */ export interface Context { /** @since 1.0.0 */ list(): Agent[]; /** @since 1.0.0 */ start(options: Options): Agent; /** @since 1.0.0 */ send(id: string, o: { submit?: boolean }): void }
-/** @since 1.0.0 */ export interface Provider { /** @since 1.0.0 */ create(input: string): string; /** @since 1.0.0 */ update?(s: string): string }
-/** @since 1.0.0 */ export function register(p: Provider): void {}
-/** @since 1.0.0 */ export function definePlugin(p: { activate(cmd: Context): void }) { return p; }
+/** @since 1.0.0 */ export interface Context { /** @since 1.0.0 */ list(): Agent[]; /** @since 1.0.0 */ send(id: string, o: { submit?: boolean }): void }
+/** @since 1.0.0 */ export function register(p: Context): void {}
 `;
-const diff = (next: string) => classify(surface(BASE), surface(next));
-const levels = (next: string) => {
-  const d = diff(next);
+const diff = (next: string) => {
+  const d = compare(surface(BASE), surface(next));
   return { level: d.level, changes: d.changes.map((c) => `${c.level} ${c.where.replace("@x/api: ", "")}`) };
 };
 
-describe("the classifier", () => {
-  it("finds who makes each type", () => {
-    const items = Object.fromEntries(surface(BASE).entries[0]!.items.map((i) => [i.key, i.pol]));
-    expect(items).toMatchObject({ Agent: "out", Context: "out", Options: "in", Provider: "in" });
-  });
-
+describe("the rule", () => {
   it("nothing changed: none", () => expect(diff(BASE)).toEqual({ level: "none", changes: [] }));
 
-  it("a new export: minor", () => {
-    expect(levels(`${BASE}\n/** @since 1.1.0 */ export type Id = string;`)).toEqual({ level: "minor", changes: ["minor Id"] });
+  it("only lines added (an export, a member, a member of an inline type): added", () => {
+    expect(diff(`${BASE}\n/** @since 1.1.0 */ export type Id = string;`)).toEqual({ level: "added", changes: ["added Id"] });
+    expect(diff(BASE.replace("id: string;", "id: string; /** @since 1.1.0 */ cwd: string;"))).toEqual({ level: "added", changes: ["added Agent.cwd"] });
+    expect(diff(BASE.replace("o: { submit?: boolean }", "o: { submit?: boolean; at?: number }"))).toEqual({ level: "added", changes: ["added Context.send.(o).at"] });
   });
 
-  it("an optional member, on a type either side makes: minor", () => {
-    expect(levels(BASE.replace("cwd?: string", "cwd?: string; /** @since 1.1.0 */ name?: string"))).toEqual({ level: "minor", changes: ["minor Options.name"] });
-    expect(levels(BASE.replace("update?(s: string): string", "update?(s: string): string; /** @since 1.1.0 */ remove?(): void")).level).toBe("minor");
-    expect(levels(BASE.replace("send(id: string, o: { submit?: boolean })", "send(id: string, o: { submit?: boolean; at?: number })"))).toEqual({ level: "minor", changes: ["minor Context.send.(o).at"] });
+  it("a line removed or changed: changed", () => {
+    expect(diff(BASE.replace(" /** @since 1.0.0 */ id: string;", ""))).toEqual({ level: "changed", changes: ["changed Agent.id"] });
+    expect(diff(BASE.replace("id: string;", "id: number;"))).toEqual({ level: "changed", changes: ["changed Agent.id"] });
+    expect(diff(BASE.replace(`"idle" | "working"`, `"idle" | "working" | "done"`)).level).toBe("changed");
+    expect(diff(BASE.replace("export function register(", "export function registerContext(")).changes).toEqual(["added registerContext", "changed register"]);
   });
 
-  it("a required member on a type cmd makes: minor", () => {
-    expect(levels(BASE.replace("id: string;", "id: string; /** @since 1.1.0 */ cwd: string;"))).toEqual({ level: "minor", changes: ["minor Agent.cwd"] });
-  });
-
-  it("a required member on a type a plugin makes or passes in: major", () => {
-    expect(levels(BASE.replace("cwd?: string", "cwd?: string; /** @since 1.1.0 */ name: string"))).toEqual({ level: "major", changes: ["major Options.name"] });
-    expect(levels(BASE.replace("create(input: string): string;", "create(input: string): string; /** @since 1.1.0 */ dispose(): void;")).level).toBe("major");
-  });
-
-  it("a member removed: major", () => {
-    expect(levels(BASE.replace("/** @since 1.0.0 */ cwd?: string", ""))).toEqual({ level: "major", changes: ["major Options.cwd"] });
-  });
-
-  it("an export removed: major (its members with it, as one change)", () => {
-    expect(levels(BASE.replace("/** @since 1.0.0 */ export function register(p: Provider): void {}", ""))).toEqual({ level: "major", changes: ["major register"] });
-  });
-
-  it("a type changed: major", () => {
-    expect(levels(BASE.replace("id: string;", "id: number;"))).toEqual({ level: "major", changes: ["major Agent.id"] });
-    expect(levels(BASE.replace("create(input: string)", "create(input: string, more: number)")).level).toBe("major");
-  });
-
-  it("an export renamed: major (the old name is gone, the new one an addition)", () => {
-    expect(levels(BASE.replace("export function register(", "export function registerProvider("))).toEqual({ level: "major", changes: ["major register", "minor registerProvider"] });
-  });
-
-  it("a union widened where plugins pass values in: minor; where cmd hands them out: major", () => {
-    expect(levels(BASE.replace(`kind: "a" | "b"`, `kind: "a" | "b" | "c"`))).toEqual({ level: "minor", changes: ["minor Options.kind"] });
-    expect(levels(BASE.replace(`state: "idle" | "working"`, `state: "idle" | "working" | "done"`))).toEqual({ level: "major", changes: ["major Agent.state"] });
-  });
-
-  it("a union narrowed: major; reordered: none", () => {
-    expect(levels(BASE.replace(`kind: "a" | "b"`, `kind: "a"`)).level).toBe("major");
-    expect(diff(BASE.replace(`kind: "a" | "b"`, `kind: "b" | "a"`)).level).toBe("none");
-  });
-
-  it("optional made required: major; required made optional where plugins pass it: minor", () => {
-    expect(levels(BASE.replace("cwd?: string", "cwd: string")).level).toBe("major");
-    expect(levels(BASE.replace(`kind: "a" | "b"`, `kind?: "a" | "b"`)).level).toBe("minor");
-    expect(levels(BASE.replace("id: string;", "id?: string;")).level).toBe("major");
-  });
-
-  it("a new event in a map whose names plugins pass in and get back: major, unless its names are open", () => {
-    // As AppEvents: payloads cmd makes, names (keyof) a plugin passes to on() and reads from a list.
-    const events = (more = "") => `
-/** @since 1.0.0 */ export interface Agent { /** @since 1.0.0 */ id: string }
-/** @since 1.0.0 */ export interface Events { /** @since 1.0.0 */ "agent.started": { agent: Agent }; ${more} }
-/** @since 1.0.0 */ export type EventType = keyof Events;
-/** @since 1.0.0 */ export const EVENTS: readonly EventType[] = ["agent.started"];
-/** @since 1.0.0 */ export interface Context { /** @since 1.0.0 */ on<E extends EventType>(type: E, fn: (e: Events[E]) => void): void }`;
-    const added = events(`/** @since 1.1.0 */ "agent.stopped": { agent: Agent };`);
-    expect(classify(surface(events()), surface(added)).changes.map((c) => `${c.level} ${c.where.replace("@x/api: ", "")}`)).toEqual(["major Events.\"agent.stopped\""]);
-    const open = classify(surface(events(), "1.0.0", ["Events"]), surface(added, "1.1.0", ["Events"]));
-    expect(open.changes.map((c) => `${c.level} ${c.where.replace("@x/api: ", "")}`)).toEqual(["minor Events.\"agent.stopped\""]);
-    // Removing one still breaks plugins that follow it.
-    expect(classify(surface(added, "1.1.0", ["Events"]), surface(events(), "1.1.0", ["Events"])).level).toBe("major");
-  });
-
-  it("reads unions at their top level only", () => {
-    expect(unionParts(`"a" | (B | C) | { x: "|" } | (() => D) | E<F | G>`)).toEqual([`"a"`, "(B | C)", `{ x: "|" }`, "(() => D)", "E<F | G>"]);
-  });
-
-  it("needs a minor for additions, a major for anything else", () => {
-    expect([required("none", "1.2.3"), required("minor", "1.2.3"), required("major", "1.2.3")]).toEqual(["1.2.3", "1.3.0", "2.0.0"]);
+  it("additions need a higher API_VERSION, anything else a new major", () => {
+    expect([allowed("none", "1.2.3", "1.2.3"), allowed("added", "1.2.3", "1.2.3"), allowed("added", "1.2.3", "1.2.4"), allowed("added", "1.2.3", "1.3.0")]).toEqual([true, false, true, true]);
+    expect([allowed("changed", "1.2.3", "1.9.0"), allowed("changed", "1.2.3", "2.0.0"), allowed("none", "1.2.3", "1.2.2")]).toEqual([false, true, false]);
   });
 });
 
@@ -141,8 +74,8 @@ describe("@since", () => {
 
   it("is API_VERSION on what is new, and stays put on what isn't", () => {
     const old = surface(BASE);
-    expect(sinceProblems(surface(BASE.replace("cwd?: string", "cwd?: string; /** @since 1.0.0 */ name?: string"), "1.1.0"), old)).toEqual(["@x/api: Options.name is new: give it `@since 1.1.0`"]);
-    expect(sinceProblems(surface(BASE.replace("cwd?: string", "cwd?: string; /** @since 1.1.0 */ name?: string"), "1.1.0"), old)).toEqual([]);
+    expect(sinceProblems(surface(BASE.replace("id: string;", "id: string; /** @since 1.0.0 */ name?: string;"), "1.1.0"), old)).toEqual(["@x/api: Agent.name is new: give it `@since 1.1.0`"]);
+    expect(sinceProblems(surface(BASE.replace("id: string;", "id: string; /** @since 1.1.0 */ name?: string;"), "1.1.0"), old)).toEqual([]);
     expect(sinceProblems(surface(BASE.replace("/** @since 1.0.0 */ id: string;", "/** @since 1.1.0 */ id: string;"), "1.1.0"), old)).toEqual(["@x/api: Agent.id: @since changed from 1.0.0 to 1.1.0 (a member keeps the version it came in)"]);
   });
 });
