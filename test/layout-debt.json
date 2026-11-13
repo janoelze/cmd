@@ -18,7 +18,7 @@
   "lines in packages/core/src/data/store.ts": 658,
   "lines in packages/core/src/magic/service.ts": 936,
   "lines in packages/core/src/terminals/panes.ts": 854,
-  "lines in packages/core/src/windows/builtin.ts": 641,
+  "lines in packages/core/src/windows/builtin.ts": 650,
   "lines in packages/ui/src/overlay.tsx": 689,
   "lines in apps/desktop/src/main/app.ts": 882,
   "lines in apps/desktop/src/renderer/src/lib/store.ts": 627,

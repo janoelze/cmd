@@ -19,6 +19,7 @@ export const filesType: WindowType<{ path: string }> = {
   kind: "files",
   title: "Files",
   icon: "folder",
+  description: "A folder's files, with their git status.",
   opens: { folders: true },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),
   create(input) {
@@ -59,6 +60,7 @@ export const textType: WindowType<{ path: string; dir?: string; draft?: string; 
   kind: "text",
   title: "Text Editor",
   icon: "file-text",
+  description: "Edit any text or code file.",
   opens: {
     text: true,
     extensions: [
@@ -104,6 +106,7 @@ export const markdownType: WindowType<{ path: string }> = {
   kind: "markdown",
   title: "Markdown",
   icon: "article",
+  description: "Read Markdown as it renders, images and diagrams included.",
   // Same specificity as text's extension match; priority makes .md open here.
   opens: { extensions: ["md", "markdown", "mdx"], priority: 10 },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),
@@ -128,6 +131,7 @@ export const jsonType: WindowType<{ path: string; reveal?: { line: number; at: n
   kind: "json",
   title: "JSON",
   icon: "brackets-curly",
+  description: "Browse JSON as a tree you can fold and search.",
   // Same specificity as text's extension match; priority makes these open here.
   opens: { extensions: ["json", "jsonc", "jsonl", "ndjson", "geojson", "har", "webmanifest"], priority: 10 },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),
@@ -168,6 +172,7 @@ export const pdfType: WindowType<PdfState> = {
   kind: "pdf",
   title: "PDF",
   icon: "article",
+  description: "Read a PDF.",
   // Before the browser, which used to show PDFs.
   opens: { extensions: ["pdf"], priority: 10 },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),
@@ -198,6 +203,7 @@ export const terminalType: WindowType<{ paneId: string }> = {
   kind: "terminal",
   title: "Terminal",
   icon: "terminal-window",
+  description: "A shell, where you run your agents and commands.",
   create() {
     throw new Error("terminal windows are created by the pane manager");
   },
@@ -233,6 +239,7 @@ export const imageType: WindowType<{ path: string; zoom?: "fit" | number }> = {
   kind: "image",
   title: "Image",
   icon: "image",
+  description: "View an image.",
   // The browser matches the same extensions; priority makes images open here.
   opens: { extensions: IMAGE_EXTENSIONS, priority: 10 },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),
@@ -268,6 +275,7 @@ export const sqliteType: WindowType<{ path: string; table?: string; tab?: string
   kind: "sqlite",
   title: "SQLite",
   icon: "database",
+  description: "Browse a SQLite database's tables and run queries.",
   opens: { extensions: ["sqlite", "sqlite3", "db", "db3", "sqlite-wal", "sqlite-shm", "db-wal", "db-shm"], priority: 10 },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),
   create(input) {
@@ -299,6 +307,7 @@ export const videoType: WindowType<{ path: string; t?: number; rate?: number; lo
   kind: "video",
   title: "Video",
   icon: "film-strip",
+  description: "Play a video file.",
   // The browser plays the same files; priority makes videos open here.
   opens: { extensions: VIDEO_EXTENSIONS, priority: 10 },
   fromTarget: (t) => ({ path: t.type === "path" ? t.path : "" }),

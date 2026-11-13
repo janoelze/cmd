@@ -270,7 +270,7 @@ export interface RegistryList {
 
 /** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. */
 export const PLUGINS_SETTINGS = {
-  "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off turns off every plugin you installed or linked, to rule them out. The ones that come with cmd keep running.", details: "`CMD_NO_PLUGINS=1` does the same for one launch." },
+  "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off stops the plugins you added. Ones that come with cmd keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
   "plugins.registry": { title: "Community plugins", type: "string", code: true, default: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", description: "Where the Library finds plugins to install." },
 } as const satisfies Record<string, Def>;
 

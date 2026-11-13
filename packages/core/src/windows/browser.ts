@@ -30,6 +30,7 @@ export const browserType: WindowType<{ url: string; device?: string; inspector?:
   kind: "browser",
   title: "Browser",
   icon: "globe",
+  description: "Web pages beside your terminals, with their console and devices.",
   opens: {
     schemes: ["http", "https", "file"],
     extensions: ["html", "htm", "xhtml", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico"],
@@ -62,6 +63,7 @@ export const inspectorType: WindowType<{ for: string }> = {
   kind: "inspector",
   title: "Inspector",
   icon: "code",
+  description: "A browser window's developer tools.",
   create(input) {
     const of = str(input.for);
     if (!of) throw new Error("an inspector needs the browser window it inspects");

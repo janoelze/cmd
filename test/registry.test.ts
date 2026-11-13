@@ -32,6 +32,8 @@ describe("registry template", () => {
     expect(fs.readFileSync(OUT, "utf8"), "registry/builtin.json is stale: node scripts/plugins-catalog.mjs").toBe(render(c));
     const terminal = c.plugins.find((p: { id: string }) => p.id === "terminal");
     expect(terminal).toMatchObject({ kind: "core", title: "Terminal", widgets: [], commands: [] });
+    // Every window type says what it is, for the catalogue and New….
+    expect(c.plugins.filter((p: { description?: string }) => !p.description).map((p: { id: string }) => p.id)).toEqual([]);
     expect(c.plugins.some((p: { id: string; kind: string; widgets: string[] }) => p.kind === "core" && p.widgets.length)).toBe(true);
   });
 
