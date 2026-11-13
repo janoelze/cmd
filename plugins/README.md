@@ -5,7 +5,8 @@ Plugins that ship with cmd: one folder per plugin (`plugins/<name>/package.json`
 `<code root>/plugins` (packages/core/src/plugins/discover.ts). They are features of cmd built only
 on the plugin API, as anyone's plugin would be (docs/61). If one needs something the API lacks, the
 answer is a considered addition to the API (a minor bump, `pnpm api-report`) that other plugins
-could use, not a private seam; a feature that can't be written without one stays in the app. They they import `@cmd/api*`, React (in the view half)
+could use, not a private seam; a feature that can't be written without one stays in the app. They import
+`@cmd/api*`, React (in the view half)
 and their own files, and Node's modules in the core half (`src/main.ts`, `src/core/`);
 test/imports.test.ts holds them to that. A built-in plugin can be turned off (Library → Plugins)
 but not uninstalled, and it keeps running in safe mode and whatever the community index's blocklist
