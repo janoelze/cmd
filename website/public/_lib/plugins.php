@@ -106,6 +106,7 @@ function plugin_builtin(): array
         if (!$id || !$title || !in_array($kind, ['core', 'included'], true)) continue;
         $out[] = [
             'badge' => $kind === 'core' ? 'builtin' : 'included',
+            'core' => $kind === 'core',
             'id' => $id,
             'title' => $title,
             'description' => plugin_text($p['description'] ?? null, 200) ?? ($kind === 'core' ? (CORE_BLURBS[$id] ?? null) : null),
@@ -113,6 +114,7 @@ function plugin_builtin(): array
             'widgets' => plugin_list($p['widgets'] ?? []),
             'commands' => plugin_list($p['commands'] ?? []),
             'windows' => [], 'settings' => [], 'themes' => [],
+            'author' => null, 'repo' => null, 'version' => null, 'api' => null, 'permissions' => [],
         ];
     }
     return $out;
@@ -163,8 +165,11 @@ function plugin_community(): array
             if (is_string($k) && isset(PLUGIN_PERMISSIONS[$k])) $perms[$k] = true;
         }
         $c = is_array($p['contributes'] ?? null) ? $p['contributes'] : [];
+        $api = is_string($p['api'] ?? null) && preg_match('/^(?:\^|~|>=)?(\d{1,3})\.\d{1,5}\.\d{1,5}$/', $p['api'], $m) ? 'cmd API ' . $m[1] . '.x' : null;
         $out[] = [
             'badge' => 'community',
+            'core' => false,
+            'api' => $api,
             'id' => $id,
             'title' => $title,
             'description' => plugin_text($p['description'] ?? null, 200),
@@ -183,13 +188,33 @@ function plugin_community(): array
     return $out;
 }
 
-/** Every card: community, then included, then built in; each group sorted by title. */
+/** Every card: community, then included, then built in; each group sorted by title. Each gets its types (plugin_types). */
 function plugin_catalog(): array
 {
     $cards = array_merge(plugin_community(), plugin_builtin());
     $rank = ['community' => 0, 'included' => 1, 'builtin' => 2];
     usort($cards, fn($a, $b) => $rank[$a['badge']] <=> $rank[$b['badge']] ?: strcasecmp($a['title'], $b['title']));
+    foreach ($cards as &$c) $c['types'] = plugin_types($c);
     return $cards;
+}
+
+/** The types the page filters by, in this order; what each covers is in plugin_types. */
+const PLUGIN_TYPES = ['widgets' => 'Widgets', 'windows' => 'Windows and viewers', 'themes' => 'Themes', 'commands' => 'Commands'];
+
+/**
+ * What an entry adds, as PLUGIN_TYPES keys. A core window type without a widget is a window or
+ * viewer; a built-in widget is a widget. The community index lists a plugin's windows by title
+ * without saying which are widgets, and a plugin's window is added from the Library like one,
+ * so those count as widgets.
+ */
+function plugin_types(array $c): array
+{
+    $t = [];
+    if ($c['widgets'] || ($c['badge'] !== 'builtin' && $c['windows'])) $t[] = 'widgets';
+    if ($c['badge'] === 'builtin' && !$c['widgets']) $t[] = 'windows';
+    if ($c['themes']) $t[] = 'themes';
+    if ($c['commands']) $t[] = 'commands';
+    return $t;
 }
 
 // ── icons ────────────────────────────────────────────────
@@ -197,8 +222,7 @@ function plugin_catalog(): array
 /** generatedIcon(id) in packages/protocol/src/plugin-check.ts, byte for byte (website/test/icon-parity.mjs checks it). */
 function generated_icon(string $id): string
 {
-    $h = 0x811c9dc5;
-    foreach (js_units($id) as $c) $h = (($h ^ $c) * 0x01000193) & 0xffffffff; // Math.imul(h ^ c, 0x01000193) >>> 0
+    $h = plugin_fnv($id);
     $hue = ($h % 12) * 30;
     $bits = (($h ^ ($h >> 15)) * 0x2c1b3c6d) & 0xffffffff;
     $bits = ($bits ^ ($bits >> 13)) & 0x7fff;
@@ -216,6 +240,27 @@ function generated_icon(string $id): string
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="hsl(' . $hue . ' 55% 46%)"/><g fill="#fff" fill-opacity="0.92">' . $cells . '</g></svg>';
 }
 
+/** FNV-1a over the id's UTF-16 code units, as generatedIcon hashes it. */
+function plugin_fnv(string $id): int
+{
+    $h = 0x811c9dc5;
+    foreach (js_units($id) as $c) $h = (($h ^ $c) * 0x01000193) & 0xffffffff; // Math.imul(h ^ c, 0x01000193) >>> 0
+    return $h;
+}
+
+/**
+ * The id's tile colour: generatedIcon's hue (one of 12, so the site and the app agree), at a
+ * saturation and lightness per hue that keep the white glyph on it at 3.5:1 or more (3:1 at the
+ * lighter top of its gradient), the contrast WCAG asks of a graphic.
+ */
+function plugin_hue(string $id): array
+{
+    static $sat = [62, 66, 78, 60, 52, 52, 58, 64, 62, 58, 56, 62];
+    static $light = [62, 46, 31, 37, 40, 39, 37, 55, 66, 64, 58, 60];
+    $i = plugin_fnv($id) % 12;
+    return [$i * 30, $light[$i], $sat[$i]];
+}
+
 /** The UTF-16 code units of $s, as JavaScript's charCodeAt sees them. */
 function js_units(string $s): array
 {
@@ -223,15 +268,34 @@ function js_units(string $s): array
     return $u ? array_values($u) : [];
 }
 
-/** The icon's markup: inline Phosphor shapes (currentColor), an <img>, or the id's generated icon. */
-function plugin_icon_html(array $card): string
+/** Phosphor names drawn on this page, for plugin_sprite(). */
+$GLOBALS['plugin_glyphs'] = [];
+
+/**
+ * An entry's icon tile: the white Phosphor glyph on its colour (a <use> of plugin_sprite()), its
+ * image, or its generated icon. $size is a CSS class (sm, md, lg). Decorative: the title is beside it.
+ */
+function plugin_tile(array $card, string $size = 'md', string $extra = ''): string
 {
     $icon = $card['icon'];
+    $cls = 'tile ' . $size . ($extra !== '' ? ' ' . $extra : '');
     if (isset($icon['name'])) {
-        return '<svg class="pi" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' . plugin_phosphor()[$icon['name']] . '</svg>';
+        $GLOBALS['plugin_glyphs'][$icon['name']] = true;
+        [$hue, $l, $sat] = plugin_hue($card['id']);
+        return '<span class="' . $cls . '" style="--h:' . $hue . ';--s:' . $sat . '%;--l:' . $l . '%" aria-hidden="true"><svg viewBox="0 0 256 256"><use href="#g-' . $icon['name'] . '"/></svg></span>';
     }
     if (isset($icon['url'])) {
-        return '<img class="pi" src="' . h($icon['url']) . '" alt="" loading="lazy" referrerpolicy="no-referrer">';
+        return '<span class="' . $cls . ' img" aria-hidden="true"><img src="' . h($icon['url']) . '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
     }
-    return '<img class="pi gen" src="data:image/svg+xml,' . rawurlencode(generated_icon($card['id'])) . '" alt="">';
+    return '<span class="' . $cls . ' img" aria-hidden="true"><img src="data:image/svg+xml,' . rawurlencode(generated_icon($card['id'])) . '" alt=""></span>';
+}
+
+/** The glyphs plugin_tile() used, once each, as <symbol>s; call it after the last tile. */
+function plugin_sprite(): string
+{
+    $out = '';
+    foreach (array_keys($GLOBALS['plugin_glyphs']) as $n) {
+        $out .= '<symbol id="g-' . $n . '" viewBox="0 0 256 256">' . plugin_phosphor()[$n] . '</symbol>';
+    }
+    return '<svg class="sprite" aria-hidden="true" focusable="false">' . $out . '</svg>';
 }

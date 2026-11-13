@@ -20,11 +20,12 @@ function rich(string $s): string
     return preg_replace('/\(<kbd>[^<]*<\/kbd>\)/u', '<span class="nowrap">$0</span>', $s); // "(⇧⌘N)" never breaks after "("
 }
 
-function page_start(string $title, string $description, string $current): void
+/** $wide widens the header and main for a page that needs it (the plugins page); $css is the page's own stylesheet, inlined after the site's. */
+function page_start(string $title, string $description, string $current, bool $wide = false, string $css = '', ?string $canonical = null): void
 {
     $nav = ['' => 'cmd', 'plugins/' => 'Plugins', 'releases/' => 'Releases', 'usage/' => 'Usage'];
     $GLOBALS['site_root'] = str_repeat('../', substr_count($current, '/')); // relative, so it works under /cmd/ and locally
-    $url = SITE_URL . $current;
+    $url = SITE_URL . ($canonical ?? $current);
     ?><!doctype html>
 <html lang="en">
 <head>
@@ -67,6 +68,7 @@ function page_start(string $title, string $description, string $current): void
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-base)/1.7 var(--sans); }
 main, header { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+body.wide main, body.wide header { max-width: 1200px; }
 main { padding-bottom: 8px; }
 footer { display: flex; justify-content: center; padding: 48px 16px 40px; }
 footer img { opacity: 0.3; transition: opacity 0.3s; }
@@ -221,50 +223,10 @@ p.more a:hover { color: var(--link); }
   .releases li { grid-template-columns: 5em 1fr 4.5em auto; gap: 12px; padding: 10px 10px 10px 14px; }
   .releases time { display: none; }
 }
-/* The plugins page: one catalogue of cards, filtered by a search and the three badges. */
-.plugins-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 22px 0 14px; }
-.plugins-bar input[type="search"] { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 12px; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; transition: border-color 0.5s var(--glide); }
-.plugins-bar input[type="search"]::placeholder { color: var(--ink-3); }
-.plugins-bar input[type="search"]:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
-.filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.filters a { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 11px; font-size: var(--fs-sm); color: var(--ink-2); text-decoration: none; border: 1px solid var(--line); border-radius: 99px; transition: background-color 0.5s var(--glide), color 0.5s var(--glide); }
-.filters a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.filters a[aria-current="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 11%, transparent); border-color: color-mix(in srgb, var(--ink-3) 70%, transparent); }
-.filters a span { color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); }
-.plugins { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.plugins > li[hidden] { display: none; }
-.plugin { display: flex; flex-direction: column; gap: 10px; height: 100%; }
-.plugin .top { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
-.plugin .icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; overflow: hidden; color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.plugin .icon .pi { width: 20px; height: 20px; }
-.plugin .icon img.pi { width: 36px; height: 36px; object-fit: cover; }
-.plugin .icon:has(img.pi) { background: none; }
-.plugin h2, .plugin h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font-size: var(--fs-base); font-weight: 600; line-height: 1.5; }
-.plugin .blurb { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; text-wrap: pretty; }
-.plugin .adds { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: 1.5; }
-.plugin .adds b { font-weight: 500; color: var(--ink-2); }
-.plugin .meta { margin: 0; display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--ink-3); font-size: var(--fs-sm); }
-.plugin .meta a { color: var(--ink-2); text-decoration: none; }
-.plugin .meta a:hover { color: var(--link); }
-.plugin .perms { margin: 0; padding: 0; list-style: none; color: var(--ink-3); font-size: var(--fs-sm); line-height: 1.5; }
-.plugin .perms li { position: relative; padding-left: 14px; }
-.plugin .perms li::before { content: ""; position: absolute; left: 3px; top: 0.6em; width: 4px; height: 4px; border-radius: 50%; background: var(--warning); }
-.plugin .perms li.none::before { background: var(--ink-3); }
-.plugin .install { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 2px; }
-.plugin .cli { display: flex; align-items: center; gap: 2px; flex: 1 1 100%; min-width: 0; padding: 2px 4px 2px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: var(--fs-sm); }
-.plugin .cli code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; line-height: 1.8; }
-.plugin .cli button { all: unset; cursor: pointer; padding: 0 8px; border-radius: 4px; color: var(--ink-3); font-size: var(--fs-xs); line-height: 22px; }
-.plugin .cli button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.plugin .cli button:focus-visible { outline: 2px solid var(--link); }
-.plugin.empty { border-style: dashed; background: transparent; }
-.plugin.empty h3 { font-weight: 500; }
-.plugin.empty p { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); }
-.plugins-none { margin: 18px 0; color: var(--ink-3); }
-.build { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; justify-content: space-between; margin-top: 36px; }
-.build p { margin: 0; color: var(--ink-2); max-width: 56ch; }
+<?= $css ?>
 </style>
 </head>
-<body>
+<body<?= $wide ? ' class="wide"' : '' ?>>
 <header>
 <?php foreach ($nav as $href => $label): ?>
   <a href="/cmd/<?= $href ?>" class="<?= $href === '' ? 'brand' : '' ?> <?= $href === $current ? 'current' : '' ?>"><?= h($label) ?></a>
