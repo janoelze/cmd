@@ -1,6 +1,8 @@
 # Plugins, routines, monitors and system tasks
 
-**Status:** proposal: no plugin host, manifests, routines or monitors in the code yet.
+**Status:** proposal: routines, monitors and system tasks are not in the code yet. The plugin model is superseded by 61 (docs/61-plugins.md): there is a plugin host, a manifest and an API.
+
+> **Plugins:** read [61-plugins.md](61-plugins.md) instead of the plugin sections below (the manifest, the host, the API, the store). Routines, monitors, system tasks and the VPN/SSH/secrets ideas here are still only a proposal.
 
 This is a proposal built from the patterns in [04-prior-art.md](04-prior-art.md). It is a starting point, not a final spec.
 

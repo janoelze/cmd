@@ -56,6 +56,7 @@ Or download the `.dmg` from the [latest release](https://github.com/janoelze/cmd
 - **Images.** PNG, JPEG, GIF, WebP, AVIF and SVG open in an image window: fit or zoomed, sharp at actual size, with the folder's other images on ← and →.
 - **Drag and drop.** Drop files on a terminal to type their paths (agents take images as attachments), on the file browser to move them into a folder (⌥ copies), or anywhere else to open them. Drag rows from the file browser, or a window's title icon, out to Finder or any app.
 - **Notifications.** Waiting agents, bells and finished commands mark the terminal until you look, and count on the Dock badge.
+- **Plugins.** Add windows, widgets, commands, settings and themes to cmd. Browse and install them in the Library (⇧⌘L → Plugins), turn any off, or run cmd without them (Settings → Plugins, or `CMD_NO_PLUGINS=1`). [More below](#plugins).
 - **Quick Commands.** Save the commands and prompts you type every day in Settings → Quick Commands, and run them from Session → Quick Commands, the palette, a shortcut of their own or `cmd quick run`. They're typed into the terminal you're in (or sent to the agent in it), run in a new terminal, or opened as a page. `{{file}}`, `{{selection}}`, `{{branch}}` and friends fill in from what you're looking at, and `{{ask:name}}` asks when it runs. Values go into shell commands quoted.
 - **Keyboard first.** ⌘K finds windows, commands and past sessions. Every action is in the menu bar, and every shortcut can be remapped.
 - **CLI.** `cmd` spawns, messages, waits on and stops agents, so an agent can run other agents.
@@ -75,6 +76,14 @@ Press ⇧⌘M and type what you want to see: "my open merge requests", "the last
 **Setup.** Magic widgets use your own Anthropic or OpenAI API key, asked for on first launch and kept in Settings → AI & Agents. cmd picks the newest models your key can use. Keys are stored outside `settings.json` and readable only by you. Widgets' data runs on [Deno](https://deno.com); cmd uses yours or downloads its own.
 
 **Safety.** The agent can only read. Its commands pass a read-only policy, and widgets run in a sandbox with only the hosts and programs they declare. Your keys, keychains, browser profiles and `.env` files are off limits, and tokens never reach the model.
+
+## Plugins
+
+A plugin is a folder that adds windows, widgets, commands, settings or themes to cmd, with code that runs in cmd's background process, in the app, or both. They come from the Library (⇧⌘L → Plugins): installed ones with a switch, Update, Reload and Uninstall, and the community's with what each adds and what it says it does. Plugins are shown in the Plugins menu, the command palette and Settings → Plugins, and their shortcuts can be remapped like any other.
+
+**Safety.** Plugins run with cmd's full access to your Mac, like an extension in VS Code. cmd says so before it installs one, shows what the plugin says it does, installs only the exact release the community index pins by sha256, never runs install scripts, and lets a maintainer block a plugin that turns out harmful. Turn one off in the Library, or start cmd without any (Settings → Plugins → Load plugins, or `CMD_NO_PLUGINS=1`: the plugins that ship with cmd still run). Install only plugins you trust.
+
+**Writing one.** `cmd plugin new my-plugin` makes a folder to build and `cmd plugin link .` loads it while you work: [packages/api/README.md](packages/api/README.md). Publishing goes through the community index ([registry/](registry/README.md)). The design is [docs/61](docs/61-plugins.md).
 
 ## Keyboard shortcuts
 
@@ -136,6 +145,7 @@ cmd stats --range month              # how cmd was used; `cmd stats commands.run
 cmd quick run "Push Branch"          # a Quick Command; `cmd quick` lists them, `add NAME BODY`, `rm NAME`
 cmd magic "how full is my disk"      # build a Magic widget without the app
 cmd widget list                      # the Library's widgets; `cmd widget add <widget>` puts one on the board
+cmd plugin ls                        # plugins and whether they run; `search`, `install ID`, `link DIR`, `new NAME`, `pack`
 ```
 
 `cmd` is on the PATH in cmd's terminals. To use it elsewhere, link `~/Library/Application Support/cmd/bin/cmd` onto your PATH, or run it from a checkout ([DEVELOPMENT.md](DEVELOPMENT.md)).

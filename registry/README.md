@@ -1,8 +1,8 @@
 # cmd community plugins
 
-The index of plugins anyone can install from cmd's Library (the Widget Library's Plugins area, or `cmd plugin install <id>`). It is one file, [`index.json`](index.json): for each plugin, where its prebuilt release is and that release's sha256. The plugins themselves live in their authors' repositories; nothing here is code that runs in cmd.
+The index of plugins anyone can install from cmd's Library (⇧⌘L, its Plugins area, or `cmd plugin install <id>`). The design is in [docs/61](../docs/61-plugins.md); the authoring guide is `packages/api/README.md`. It is one file, [`index.json`](index.json): for each plugin, where its prebuilt release is and that release's sha256. The plugins themselves live in their authors' repositories; nothing here is code that runs in cmd.
 
-cmd reads this index at most once a day (and when you open the Library or ask it to), keeps a copy for when you're offline, and installs only a release whose sha256 matches the entry.
+cmd reads this index at most once a day (and when you press Check for Updates in the Library or run `cmd plugin search --refresh`), keeps a copy for when you're offline, and installs only a release whose sha256 matches the entry. The index's address is the `plugins.registry` setting.
 
 ## Submit a plugin
 
@@ -11,7 +11,7 @@ cmd reads this index at most once a day (and when you open the Library or ask it
 3. **Release it.** Create a release `v<version>` in your plugin's repository and attach the `.tgz`. The printed entry's `asset` already points there when `repository` is set.
 4. **Open a pull request** here that adds the entry to `plugins` in `index.json`, sorted by id. CI checks it (below); a maintainer reviews it.
 
-**An update** is a pull request that changes your entry's `version`, `asset` and `sha256` (and anything else that changed). A released version's asset never changes: release a new version instead. People see the update in the Library and choose when to install it; cmd never updates a plugin by itself.
+**An update** is a pull request that changes your entry's `version`, `asset` and `sha256` (and anything else that changed). A released version's asset never changes (CI fails a pull request that changes the `asset` or `sha256` of a version already in the index): release a new version instead. People see the update in the Library and choose when to install it; cmd never updates a plugin by itself.
 
 ## The entry
 
@@ -33,7 +33,8 @@ cmd reads this index at most once a day (and when you open the Library or ask it
 ```
 
 - `id` is `<publisher>.<name>`, the same as `cmd.id` in the plugin's `package.json`. The publisher is yours: use the same one for all your plugins.
-- `api` is the plugin's `engines.cmd`: the plugin API versions it works with (not cmd's version). cmd offers a plugin only where its API is in that range.
+- `api` is the plugin's `engines.cmd`: the plugin API versions it works with (not cmd's version). cmd installs a plugin only where its API is in that range, and the Library shows it as needing a newer (or made for an older) cmd otherwise.
+- `asset` is an https URL of a `.tgz` of the plugin's folder (`package.json` at its root or under `package/`), at most 20 MB, 100 MB unpacked, 2,000 files; `sha256` is 64 lowercase hex digits.
 - `icon` is a [Phosphor](https://phosphoricons.com) icon name or the https URL of an `.svg` or `.png`; leave it out and cmd draws one from the id.
 - `permissions` and `contributes` must say what the plugin's `package.json` says: they are what people read before they install it.
 - [`schema.json`](schema.json) describes the format for editors; `scripts/validate.mjs` is the full check.
@@ -42,8 +43,8 @@ cmd reads this index at most once a day (and when you open the Library or ask it
 
 `node scripts/validate.mjs` (Node 22 or later, no dependencies) runs on every pull request:
 
-- `index.json` against the same rules cmd reads it with (the parser in `scripts/vendor/` is copied from cmd's source).
-- For each new or changed entry: the asset downloads (https, at most 20 MB), its sha256 is the entry's, it unpacks as cmd unpacks it (plain files only, no links, nothing outside its folder, at most 100 MB and 2,000 files), its `package.json` is a valid plugin manifest, and its id, version, API range, permissions and contributions match the entry. The files it names (`main`, `view`, `styles`, themes) are there, and it has no install scripts.
+- `index.json` against the same rules cmd reads it with (the parser in `scripts/vendor/` is copied from cmd's source), and its entries sorted by id.
+- For each new or changed entry: the asset downloads (https, at most 20 MB), its sha256 is the entry's, it unpacks as cmd unpacks it (plain files only, no links, nothing outside its folder, at most 100 MB and 2,000 files), its `package.json` is a valid plugin manifest, and its id, version, API range, permissions and contributions match the entry. The files it names (`main`, `view`, `styles`, themes) are there, and it has no install scripts. A version already in the index keeps its `asset` and `sha256`.
 
 Run it locally the same way before you open the pull request: `node scripts/validate.mjs` (`--offline` checks the index without downloading).
 
@@ -69,7 +70,8 @@ What keeps that safe enough:
 - **Review.** Every plugin and every update enters this index by a pull request a maintainer reviews against the checklist above.
 - **Pinned releases.** The index pins each release by its sha256, so what you install is exactly what was reviewed; a changed file doesn't install.
 - **No scripts.** cmd never runs install scripts and never installs dependencies: a plugin arrives built.
-- **Off switches.** Turn any plugin off in the Library. Settings → Plugins → Load plugins off (or `CMD_NO_PLUGINS=1`) starts cmd without any.
+- **Off switches.** Turn any plugin off in the Library. Settings → Plugins → Load plugins off (or `CMD_NO_PLUGINS=1`) starts cmd without any, except the ones that ship with it.
+- **Isolation.** A plugin that throws is turned off and the reason shown; cmd keeps running.
 - **Blocking**, below.
 
 Install only plugins you trust, as you would any app.
@@ -82,7 +84,7 @@ When a plugin (or some of its versions) turns out to be harmful or badly broken,
 { "id": "jan.pomodoro", "versions": "<1.0.3", "reason": "1.0.2 deletes the timer's log folder. Update to 1.0.3." }
 ```
 
-`versions` is a range; leave it out to block every version. The next time cmd reads the index, it refuses to install a blocked version and turns it off where it is installed, showing `reason`. Write the reason for the people who have it installed: what's wrong and what to do.
+`versions` is a range; leave it out to block every version. The next time cmd reads the index (and at startup, from the copy it kept), it refuses to install a blocked version and turns it off where it is installed, showing `reason` as its state. Write the reason for the people who have it installed: what's wrong and what to do.
 
 ## This repository
 
