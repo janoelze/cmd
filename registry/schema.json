@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/janoelze/cmd/master/registry/schema.json",
+  "title": "cmd community plugins",
+  "description": "The index cmd's Library reads plugins from. scripts/validate.mjs is the full check (it uses cmd's own parser); this schema is for editors.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "plugins"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "description": "The index format; cmd reads 1."
+    },
+    "plugins": {
+      "type": "array",
+      "description": "Sorted by id.",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "blocked": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "<publisher>.<name>, lowercase letters, digits and inner dashes (\"jan.pomodoro\")."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+    },
+    "range": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An npm-style version range without prereleases (\"^1.0.0\")."
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "description",
+        "author",
+        "repo",
+        "version",
+        "api",
+        "asset",
+        "sha256"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the Library shows."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One line: what it does."
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The source repository."
+        },
+        "homepage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "type": "string",
+          "description": "A Phosphor icon name (phosphoricons.com) or the https URL of an .svg or .png. Absent: one is generated from the id.",
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9-]+$"
+            },
+            {
+              "pattern": "^https://\\S+\\.(svg|png)$"
+            }
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/version",
+          "description": "The version the asset holds; its package.json must say the same."
+        },
+        "api": {
+          "$ref": "#/$defs/range",
+          "description": "The plugin's engines.cmd: the plugin API versions it works with."
+        },
+        "asset": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "A .tgz of the built plugin (cmd plugin pack), attached to a release."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The asset's sha256, lowercase hex (cmd plugin pack prints it)."
+        },
+        "permissions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "network",
+              "files",
+              "shell",
+              "terminals",
+              "agents",
+              "secrets"
+            ]
+          },
+          "description": "As in the plugin's package.json: what people are told before they install it."
+        },
+        "contributes": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The titles of what it adds, as in its package.json.",
+          "properties": {
+            "windows": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "commands": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "settings": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "themes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "reason"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "versions": {
+          "$ref": "#/$defs/range",
+          "description": "The versions blocked; absent: every version."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What people are told, in the Library and where it is installed."
+        }
+      }
+    }
+  }
+}
