@@ -101,12 +101,24 @@ it("keeps the confirmation open with the store's words when the install fails", 
   expect(rows(el)).toHaveLength(5); // nothing installed: the index's five
 });
 
-it("updates and uninstalls (after asking)", async () => {
-  const confirm = vi.fn(async () => true);
-  const api = fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0" } }], registry: registry() });
+it("asks again before an update that asks for more, and doesn't update when told no", async () => {
+  const confirm = vi.fn(async () => false);
+  const api = fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0", permissions: ["network", "shell"] } }], registry: registry() });
   const el = await mount({ client: api, confirm });
   await act(async () => button(el.querySelector(".lib-row")!, "Update to 1.2.0").click());
   await settle(450);
+  expect(confirm).toHaveBeenCalledWith({ message: "Pomodoro 1.2.0 asks for more", detail: "It says it connects to the internet, runs programs and commands on your Mac.", confirm: "Update" });
+  expect(rows(el)[0]).toContain("Update to 1.2.0");
+});
+
+it("updates and uninstalls (after asking)", async () => {
+  const confirm = vi.fn(async () => true);
+  const api = fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0", permissions: [] } }], registry: registry() });
+  const el = await mount({ client: api, confirm });
+  await act(async () => button(el.querySelector(".lib-row")!, "Update to 1.2.0").click());
+  await settle(450);
+  // Nothing more asked for: no confirmation.
+  expect(confirm).not.toHaveBeenCalled();
   expect(rows(el)[0]).toContain("1.2.0");
   expect(rows(el)[0]).not.toContain("Update to");
   // Uninstall from a blocked plugin's own button.

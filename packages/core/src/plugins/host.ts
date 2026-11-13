@@ -18,7 +18,7 @@
 // be starting (start, at startup, waits for nothing).
 
 import path from "node:path";
-import { blockedBy, parsePluginCommandId, pluginKind, PLUGINS_ENV, RpcError, satisfiesApi, type PluginInfo, type PluginManifest, type PluginState, type RegistryBlock } from "@cmd/protocol";
+import { blockedBy, parsePluginCommandId, pluginKind, PLUGINS_ENV, RpcError, satisfiesApi, type PluginInfo, type PluginManifest, type PluginPermission, type PluginState, type RegistryBlock } from "@cmd/protocol";
 import { claimCrashes, logger } from "@cmd/protocol/node";
 import type { CoreContext } from "../kernel/context.ts";
 import { API_VERSION, createPluginContext, EventHub, type Caller, type Plugin, type PluginContext, type PluginRuntime } from "./api.ts";
@@ -87,7 +87,7 @@ export class PluginHost {
   #secrets: WidgetSecrets = pluginSecrets(null);
   #hub: EventHub | null = null;
   #blocked: RegistryBlock[] = [];
-  #updates = new Map<string, string>();
+  #updates = new Map<string, { version: string; permissions: PluginPermission[] }>();
   #watcher = new LinkedWatcher();
   #undo: (() => void)[] = [];
   /** Each plugin's queue: one load, stop or reload at a time, in order. */
@@ -298,7 +298,7 @@ export class PluginHost {
   }
 
   /** Newer versions in the community index, by plugin id (the store, when it reads the index). */
-  setUpdates(updates: Record<string, string>): void {
+  setUpdates(updates: Record<string, { version: string; permissions: PluginPermission[] }>): void {
     this.#updates = new Map(Object.entries(updates));
     this.#changed();
   }
@@ -584,7 +584,7 @@ export class PluginHost {
       permissions: m?.permissions ?? [],
       contributes: m ? { ...m.contributes, windows: m.contributes.windows.map((w) => ({ ...w, icon: resolveIcon(id, w.icon), kind: kindOr(m, w, source) })) } : EMPTY,
       ...(m?.view ? { view: { url: pluginUrl(id, m.view) + v, ...(m.styles ? { styles: pluginUrl(id, m.styles) + v } : {}) } } : {}),
-      ...(update && update !== m?.version ? { update: { version: update } } : {}),
+      ...(update && update.version !== m?.version ? { update } : {}),
     };
   }
 }

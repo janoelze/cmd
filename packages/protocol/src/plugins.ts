@@ -200,8 +200,8 @@ export interface PluginInfo {
   contributes: PluginContributes;
   /** What the app loads for its view half: URLs the app can import (cmd-plugin://<id>/…). */
   view?: { url: string; styles?: string };
-  /** A newer version in the community index. */
-  update?: { version: string };
+  /** A newer version in the community index; `permissions`: what it asks for that this version doesn't (ask again before updating). */
+  update?: { version: string; permissions: PluginPermission[] };
 }
 
 // ── the community index ──────────────────────────────────

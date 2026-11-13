@@ -49,6 +49,12 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
     const ok = await confirm({ message: `Uninstall ${p.title}?`, detail: "Its windows close and its folder is deleted. Its settings stay, in case you install it again.", confirm: "Uninstall" });
     if (ok) await state.uninstall(p.id);
   };
+  /** An update that asks for more than the installed version is confirmed again, as installing was. */
+  const update = async (p: PluginInfo) => {
+    const asks = p.update?.permissions ?? [];
+    if (asks.length && !(await confirm({ message: `${p.title} ${p.update!.version} asks for more`, detail: `It says it ${asks.map((x) => PLUGIN_PERMISSIONS[x].replace(/^./, (c) => c.toLowerCase()).replace(/\.$/, "")).join(", ")}.`, confirm: "Update" }))) return;
+    await state.update(p.id);
+  };
   const more = (p: PluginInfo) =>
     menu([
       ...(p.source === "linked" ? [{ label: "Reload", run: () => void state.reload(p.id) }] : []),
@@ -79,7 +85,7 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
         ) : installed.length ? (
           <div className="lib-list">
             {installed.map((p) => (
-              <InstalledRow key={p.id} p={p} api={api} state={state} onMore={() => more(p)} onUninstall={() => void uninstall(p)} />
+              <InstalledRow key={p.id} p={p} api={api} state={state} onMore={() => more(p)} onUninstall={() => void uninstall(p)} onUpdate={() => void update(p)} />
             ))}
           </div>
         ) : (
@@ -107,7 +113,7 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
         ) : community.length ? (
           <div className="lib-list">
             {community.map((e) => (
-              <CommunityRow key={e.id} e={e} have={have.get(e.id)} api={api} blocked={blockedBy(registry, e.id, e.version)?.reason} busy={state.busy[e.id]} error={asking ? undefined : state.errors[e.id]} onInstall={() => setAsking(e)} onUpdate={() => void state.update(e.id)} />
+              <CommunityRow key={e.id} e={e} have={have.get(e.id)} api={api} blocked={blockedBy(registry, e.id, e.version)?.reason} busy={state.busy[e.id]} error={asking ? undefined : state.errors[e.id]} onInstall={() => setAsking(e)} onUpdate={() => void (have.get(e.id) ? update(have.get(e.id)!) : state.update(e.id))} />
             ))}
           </div>
         ) : query && registry.entries.length ? (
@@ -162,7 +168,7 @@ function Row({ icon, title, meta, badges, children, end, dim, flag }: { icon: Re
   );
 }
 
-function InstalledRow({ p, api, state, onMore, onUninstall }: { p: PluginInfo; api: string; state: PluginsState; onMore: () => void; onUninstall: () => void }) {
+function InstalledRow({ p, api, state, onMore, onUninstall, onUpdate }: { p: PluginInfo; api: string; state: PluginsState; onMore: () => void; onUninstall: () => void; onUpdate: () => void }) {
   const busy = state.busy[p.id];
   const t = trouble(p, api);
   const error = state.errors[p.id];
@@ -188,7 +194,7 @@ function InstalledRow({ p, api, state, onMore, onUninstall }: { p: PluginInfo; a
         <>
           {busy && busy !== "switching" && <Spinner label={busy === "updating" ? "Updating" : busy === "uninstalling" ? "Uninstalling" : "Reloading"} />}
           {p.update && !busy && (
-            <Button size="sm" variant="primary" onClick={() => void state.update(p.id)}>
+            <Button size="sm" variant="primary" onClick={onUpdate}>
               Update to {p.update.version}
             </Button>
           )}

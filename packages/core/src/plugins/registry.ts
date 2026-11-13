@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockedBy, isLocalIndex, parseRegistryIndex, parseVersion, satisfiesApi, type RegistryBlock, type RegistryEntry, type RegistryIndex, type RegistryList } from "@cmd/protocol";
+import { blockedBy, isLocalIndex, parseRegistryIndex, parseVersion, satisfiesApi, type RegistryBlock, type RegistryEntry, type RegistryIndex, type RegistryList, type PluginPermission } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 
 const log = logger("plugins");
@@ -112,7 +112,7 @@ export interface Registry {
   /** Whether the copy in hand blocks this version of a plugin, and why. */
   blocked(id: string, version: string): RegistryBlock | null;
   /** Of these installed plugins, those the index has a newer version of that this cmd's API can run (and isn't blocked). */
-  updatesFor(installed: { id: string; version: string }[], apiVersion: string): Record<string, { version: string }>;
+  updatesFor(installed: { id: string; version: string; permissions?: readonly string[] }[], apiVersion: string): Record<string, { version: string; permissions: PluginPermission[] }>;
 }
 
 /** Whether version `a` is newer than `b` (both semver; anything unparsable is never newer). */
@@ -207,11 +207,11 @@ export function createRegistry(o: RegistryOptions): Registry {
     },
     updatesFor(installed, apiVersion) {
       const c = current();
-      const out: Record<string, { version: string }> = {};
+      const out: Record<string, { version: string; permissions: PluginPermission[] }> = {};
       if (!c) return out;
       for (const p of installed) {
         const e = c.index.plugins.find((x) => x.id === p.id);
-        if (e && newer(e.version, p.version) && satisfiesApi(e.api, apiVersion) && !blockedBy(c.index, e.id, e.version)) out[p.id] = { version: e.version };
+        if (e && newer(e.version, p.version) && satisfiesApi(e.api, apiVersion) && !blockedBy(c.index, e.id, e.version)) out[p.id] = { version: e.version, permissions: e.permissions.filter((x) => !p.permissions?.includes(x)) };
       }
       return out;
     },

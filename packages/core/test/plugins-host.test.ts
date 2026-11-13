@@ -112,8 +112,8 @@ describe("discovery and states", () => {
     expect(byId(r)["jan.bad"]).toMatchObject({ state: "blocked", error: "It sends your terminals somewhere." });
     await r.core.plugins.setBlocked([]);
     expect(byId(r)["jan.bad"]!.state).toBe("active");
-    r.core.plugins.setUpdates({ "jan.bad": "1.1.0" });
-    expect(byId(r)["jan.bad"]!.update).toEqual({ version: "1.1.0" });
+    r.core.plugins.setUpdates({ "jan.bad": { version: "1.1.0", permissions: ["network"] } });
+    expect(byId(r)["jan.bad"]!.update).toEqual({ version: "1.1.0", permissions: ["network"] });
   });
 
   it("rescan picks up a plugin folder added or removed (what installing does)", async () => {

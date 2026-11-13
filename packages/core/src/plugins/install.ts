@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { API_VERSION } from "@cmd/api";
-import { isBuiltinId, parsePluginManifest, PLUGIN_ID, satisfiesApi, type PluginManifest, type RegistryEntry, type RegistryList } from "@cmd/protocol";
+import { isBuiltinId, parsePluginManifest, PLUGIN_ID, satisfiesApi, type PluginManifest, type PluginPermission, type RegistryEntry, type RegistryList } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import { ArchiveError, LIMITS, pluginRoot, referencedFiles, sha256, shippedFiles, unpackTgz, type ArchiveLimits } from "./archive.ts";
 import { createRegistry, DownloadError, fetchBytes, newer, type Fetch, type Registry } from "./registry.ts";
@@ -71,7 +71,7 @@ export interface PluginStore {
   /** The plugins in the plugins home (folders with a package.json; a broken one is left out). */
   installed(): Installed[];
   /** Newer versions in the index of these plugins (for PluginInfo.update), from the copy in hand. */
-  updatesFor(installed: { id: string; version: string }[]): Record<string, { version: string }>;
+  updatesFor(installed: Installed[]): Record<string, { version: string; permissions: PluginPermission[] }>;
 }
 
 const isTgz = (p: string) => /\.(tgz|tar\.gz)$/i.test(p);
@@ -314,6 +314,6 @@ export function createPluginStore(o: PluginStoreOptions): PluginStore {
         await changed();
       }),
     installed,
-    updatesFor: (list) => registry.updatesFor(list, api),
+    updatesFor: (list) => registry.updatesFor(list.map((p) => ({ id: p.id, version: p.version, permissions: p.manifest.permissions })), api),
   };
 }

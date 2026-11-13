@@ -273,8 +273,13 @@ export async function pluginsCommand(client: Client, pos: string[], opt: Record<
     case "uninstall":
       await client.call("plugins.uninstall", { id: need("ID") });
       return 0;
-    case "update":
+    case "update": {
+      const had = (await client.call("plugins.list", {})).plugins.find((p) => p.id === need("ID"));
+      // What the new version asks for that this one didn't: said before it is installed.
+      const asks = had?.update?.permissions ?? [];
+      if (asks.length) console.log(`${had!.title} ${had!.update!.version} asks for more:\n${asks.map((x) => `  ${x}: ${PLUGIN_PERMISSIONS[x]}`).join("\n")}`);
       return show(await client.call("plugins.update", { id: need("ID") }));
+    }
     case "link":
       return show(await client.call("plugins.link", { path: path.resolve(need("DIR")) }));
     case "unlink":

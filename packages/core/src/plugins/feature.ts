@@ -74,7 +74,7 @@ function storeOf(core: CoreContext): PluginStore {
 /** The copy of the index in hand, applied: blocked plugins stop, installed ones learn their updates. */
 async function applyIndex(core: CoreContext, s: PluginStore): Promise<void> {
   const updates = s.updatesFor(s.installed());
-  core.plugins.setUpdates(Object.fromEntries(Object.entries(updates).map(([id, u]) => [id, u.version])));
+  core.plugins.setUpdates(updates);
   await core.plugins.setBlocked(s.registry.cached()?.blocked ?? []);
 }
 

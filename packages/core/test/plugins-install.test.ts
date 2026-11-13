@@ -56,7 +56,7 @@ describe("the store through plugins.*", () => {
     // A newer release: plugins.list says so once the index is read, and update installs it.
     serve(web, "1.1.0");
     await r.core.call("plugins.registry", { refresh: true });
-    expect(info()!.update).toEqual({ version: "1.1.0" });
+    expect(info()!.update).toEqual({ version: "1.1.0", permissions: [] });
     expect(await r.core.call("plugins.update", { id: ID })).toMatchObject({ version: "1.1.0", state: "active" });
     expect(info()!.update).toBeUndefined();
     expect(await r.core.call("plugins.call", { plugin: ID, method: "version", params: {} })).toBe("1.1.0");

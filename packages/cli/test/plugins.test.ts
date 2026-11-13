@@ -110,3 +110,22 @@ describe("cmd plugin ls", () => {
     expect(row({ ...(p as object), api: "^0.9.0" } as never, "1.0.0")).toContain("Made for an older cmd");
   });
 });
+
+describe("cmd plugin update", () => {
+  it("says what the new version asks for that the installed one doesn't, before updating", async () => {
+    const { pluginsCommand } = await import("../src/plugins.ts");
+    const p = { id: "jan.pomodoro", title: "Pomodoro", version: "1.0.0", source: "installed", state: "active", api: "^1.0.0", update: { version: "1.1.0", permissions: ["network"] } };
+    const calls: string[] = [];
+    const client = { call: async (m: string) => (calls.push(m), m === "plugins.list" ? { plugins: [p] } : { ...p, version: "1.1.0", update: undefined }) };
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (s: string) => void lines.push(s);
+    try {
+      expect(await pluginsCommand(client as never, ["update", "jan.pomodoro"], {})).toBe(0);
+    } finally {
+      console.log = log;
+    }
+    expect(lines[0]).toBe("Pomodoro 1.1.0 asks for more:\n  network: Connects to the internet.");
+    expect(calls).toEqual(["plugins.list", "plugins.update"]);
+  });
+});

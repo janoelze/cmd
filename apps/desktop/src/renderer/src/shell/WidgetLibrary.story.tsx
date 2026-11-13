@@ -22,7 +22,7 @@ export const InstallFailed = () => <WidgetLibrary onClose={noop} area="plugins" 
 /** Plugins that don't run: one threw while loading, one needs an older API, one is blocked; a linked one beside them. */
 export const FailedPlugin = () => <WidgetLibrary onClose={noop} area="plugins" pluginsApi={fakeApi({ installed: [plugins.broken, plugins.old, plugins.blocked, plugins.linked], registry: registry() })} />;
 /** The index has a newer Pomodoro: Update on its row, a count on the Plugins tab. */
-export const UpdateAvailable = () => <WidgetLibrary onClose={noop} area="plugins" pluginsApi={fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0" } }, plugins.notes], registry: registry() })} />;
+export const UpdateAvailable = () => <WidgetLibrary onClose={noop} area="plugins" pluginsApi={fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0", permissions: ["network"] } }, plugins.notes], registry: registry() })} />;
 /** Offline: the index as it was last read, and a way to try again. */
 export const Offline = () => <WidgetLibrary onClose={noop} area="plugins" pluginsApi={fakeApi({ installed: [plugins.pomodoro], registry: offline() })} />;
 /** Offline and never read: nothing to show but why. */

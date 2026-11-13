@@ -199,7 +199,9 @@ describe("registry", () => {
     expect(r.blocked("jan.pomodoro", "1.0.0")?.reason).toBe("Old.");
     expect(r.blocked("jan.pomodoro", "1.2.0")).toBeNull();
     // A newer version only when this cmd's API can run it.
-    expect(r.updatesFor([{ id: "jan.pomodoro", version: "1.0.0" }, { id: "jan.next", version: "1.0.0" }, { id: "jan.gone", version: "1.0.0" }], "1.0.0")).toEqual({ "jan.pomodoro": { version: "1.2.0" } });
+    expect(r.updatesFor([{ id: "jan.pomodoro", version: "1.0.0" }, { id: "jan.next", version: "1.0.0" }, { id: "jan.gone", version: "1.0.0" }], "1.0.0")).toEqual({ "jan.pomodoro": { version: "1.2.0", permissions: ["agents"] } });
+    // What the newer version asks for that the installed one doesn't.
+    expect(r.updatesFor([{ id: "jan.pomodoro", version: "1.0.0", permissions: ["agents"] }], "1.0.0")).toEqual({ "jan.pomodoro": { version: "1.2.0", permissions: [] } });
   });
 
   it("reads over http from this Mac, refuses plain http elsewhere and caps the size", async () => {
@@ -334,11 +336,11 @@ describe("install", () => {
     const { s, changes } = store({ url });
     await s.install({ id: "jan.pomodoro" });
     await expect(s.update("jan.pomodoro")).rejects.toMatchObject({ code: "up-to-date" });
-    expect(s.updatesFor([{ id: "jan.pomodoro", version: "1.0.0" }])).toEqual({});
+    expect(s.updatesFor(s.installed())).toEqual({});
     const v2 = pluginTgz(manifest("jan.pomodoro", "1.1.0"));
     fs.writeFileSync(new URL(url), JSON.stringify({ version: 1, plugins: [entryFor(v2, { version: "1.1.0" })], blocked: [] }));
     await s.list({ refresh: true });
-    expect(s.updatesFor([{ id: "jan.pomodoro", version: "1.0.0" }])).toEqual({ "jan.pomodoro": { version: "1.1.0" } });
+    expect(s.updatesFor(s.installed())).toEqual({ "jan.pomodoro": { version: "1.1.0", permissions: [] } });
     // A broken new version leaves the old one alone.
     const broken = pluginTgz(manifest("jan.pomodoro", "1.1.0"));
     fs.writeFileSync(new URL(url), JSON.stringify({ version: 1, plugins: [{ ...entryFor(v2, { version: "1.1.0" }), sha256: sha256(Buffer.from("x")) }], blocked: [] }));
