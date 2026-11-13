@@ -28,23 +28,23 @@ cmd reads this index at most once a day (and when you press Check for Updates in
   "asset": "https://github.com/jan/cmd-pomodoro/releases/download/v1.0.0/pomodoro-1.0.0.tgz",
   "sha256": "…64 hex digits…",
   "permissions": ["agents"],
-  "contributes": { "windows": ["Pomodoro"], "commands": ["Start Pomodoro"], "settings": ["Block length"], "themes": [] }
+  "contributes": { "windows": [{ "title": "Pomodoro", "role": "widget" }], "commands": ["Start Pomodoro"], "settings": ["Block length"], "themes": [] }
 }
 ```
 
 - `id` is `<publisher>.<name>`, the same as `cmd.id` in the plugin's `package.json`. The publisher is yours: use the same one for all your plugins.
-- `api` is the plugin's `engines.cmd`: the plugin API versions it works with (not cmd's version). cmd installs a plugin only where its API is in that range, and the Library shows it as needing a newer (or made for an older) cmd otherwise.
+- `api` is the plugin's `engines.cmd`: the plugin API versions it works with (not cmd's version), `^1.2.0` (1.2.0 and later 1.x) or an exact `1.2.0`. cmd installs a plugin only where its API is in that range, and the Library shows it as needing a newer (or made for an older) cmd otherwise.
 - `asset` is an https URL of a `.tgz` of the plugin's folder (`package.json` at its root or under `package/`), at most 20 MB, 100 MB unpacked, 2,000 files; `sha256` is 64 lowercase hex digits.
 - `icon` is a [Phosphor](https://phosphoricons.com) icon name or the https URL of an `.svg` or `.png`; leave it out and cmd draws one from the id.
-- `permissions` and `contributes` must say what the plugin's `package.json` says: they are what people read before they install it.
-- [`schema.json`](schema.json) describes the format for editors; `scripts/validate.mjs` is the full check.
+- `permissions` and `contributes` must say what the plugin's `package.json` says: they are what people read before they install it, and cmd refuses to install a release that says otherwise. `contributes.windows` lists each window's title and its `role`, `widget` or `window`, so a catalogue can tell them apart; the rest are titles.
+- `scripts/validate.mjs` is the definition of the format: it runs cmd's own parser (below).
 
 ## What CI checks
 
-`node scripts/validate.mjs` (Node 22 or later, no dependencies) runs on every pull request:
+`node scripts/validate.mjs` (Node 22 or later, no dependencies) runs on every pull request, from the target branch: a pull request never checks itself with its own scripts. A pull request that changes `index.json` may not also change `scripts/` or `.github/`: send those separately.
 
 - `index.json` against the same rules cmd reads it with (the parser in `scripts/vendor/` is copied from cmd's source), and its entries sorted by id.
-- For each new or changed entry: the asset downloads (https, at most 20 MB), its sha256 is the entry's, it unpacks as cmd unpacks it (plain files only, no links, nothing outside its folder, at most 100 MB and 2,000 files), its `package.json` is a valid plugin manifest, and its id, version, API range, permissions and contributions match the entry. The files it names (`main`, `view`, `styles`, themes) are there, and it has no install scripts. A version already in the index keeps its `asset` and `sha256`.
+- For each new or changed entry: the asset downloads (https, at most 20 MB), its sha256 is the entry's, it unpacks as cmd unpacks it (plain files only, no links, nothing outside its folder, no two files at one path, at most 100 MB and 2,000 files), its `package.json` is a valid plugin manifest, and its id, version, API range, permissions and contributions match the entry. The files it names (`main`, `view`, `styles`, icons, themes) are there, and it has no install scripts. A version already in the index keeps its `asset` and `sha256`.
 
 Run it locally the same way before you open the pull request: `node scripts/validate.mjs` (`--offline` checks the index without downloading).
 
@@ -81,10 +81,10 @@ Install only plugins you trust, as you would any app.
 When a plugin (or some of its versions) turns out to be harmful or badly broken, a maintainer adds it to `blocked`:
 
 ```json
-{ "id": "jan.pomodoro", "versions": "<1.0.3", "reason": "1.0.2 deletes the timer's log folder. Update to 1.0.3." }
+{ "id": "jan.pomodoro", "versions": "1.0.2", "reason": "1.0.2 deletes the timer's log folder. Update to 1.0.3." }
 ```
 
-`versions` is a range; leave it out to block every version. The next time cmd reads the index (and at startup, from the copy it kept), it refuses to install a blocked version and turns it off where it is installed, showing `reason` as its state. Write the reason for the people who have it installed: what's wrong and what to do.
+`versions` is one version (`1.0.2`) or a caret range (`^1.0.0`: 1.0.0 and later 1.x); leave it out to block every version. The next time cmd reads the index (and at startup, from the copy it kept), it refuses to install a blocked version and turns it off where it is installed, showing `reason` as its state. Write the reason for the people who have it installed: what's wrong and what to do.
 
 ## This repository
 

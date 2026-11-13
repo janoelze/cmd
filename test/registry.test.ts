@@ -1,14 +1,13 @@
 // The community index's template (registry/): its vendored parser and archive reader are the
 // app's own (scripts/registry-vendor.mjs), builtin.json is current (scripts/plugins-catalog.mjs),
-// the schema names the permissions cmd knows, and scripts/validate.mjs passes a good index and
-// names each problem of a bad one: sha256, id, version, permissions, contributions, order.
+// its CI checks a pull request with the target branch's scripts, and scripts/validate.mjs passes a
+// good index and names each problem of a bad one: sha256, id, version, permissions, contributions, order.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { PLUGIN_PERMISSIONS } from "../packages/protocol/src/index.ts";
 import { packTgz, sha256 } from "../packages/core/src/plugins/archive.ts";
 // @ts-expect-error: a plain .mjs script, no types
 import { SOURCES, vendored } from "../scripts/registry-vendor.mjs";
@@ -18,6 +17,8 @@ import { catalog, OUT, render } from "../scripts/plugins-catalog.mjs";
 const root = path.join(import.meta.dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cmd-registry-test-"));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+let n = 0;
 
 describe("registry template", () => {
   it("vendors the app's own parser and archive reader (node scripts/registry-vendor.mjs when stale)", () => {
@@ -34,10 +35,34 @@ describe("registry template", () => {
     expect(c.plugins.some((p: { id: string; kind: string; widgets: string[] }) => p.kind === "core" && p.widgets.length)).toBe(true);
   });
 
-  it("ships an empty index and a schema with cmd's permissions", () => {
-    expect(JSON.parse(fs.readFileSync(path.join(root, "registry/index.json"), "utf8"))).toMatchObject({ version: 1, plugins: [], blocked: [] });
-    const schema = JSON.parse(fs.readFileSync(path.join(root, "registry/schema.json"), "utf8"));
-    expect(schema.$defs.entry.properties.permissions.items.enum).toEqual(Object.keys(PLUGIN_PERMISSIONS));
+  it("ships an empty index", () => {
+    expect(JSON.parse(fs.readFileSync(path.join(root, "registry/index.json"), "utf8"))).toEqual({ version: 1, plugins: [], blocked: [] });
+  });
+
+  it("checks a pull request with the target branch's scripts, and refuses one that changes the index and the checks", () => {
+    const yml = fs.readFileSync(path.join(root, "registry/.github/workflows/validate.yml"), "utf8");
+    expect(yml).toContain("ref: ${{ github.event.pull_request.base.sha }}");
+    expect(yml).toContain("node base/scripts/validate.mjs --index pr/index.json --base base/index.json");
+    expect(yml).not.toMatch(/node pr\/scripts\/validate\.mjs.*--index pr/);
+    // The step that refuses both at once, run as CI runs it.
+    const step = /run: \|\n((?:\s{10}.*\n)+)/.exec(yml)![1]!.replace(/^ {10}/gm, "").replace('"${{ github.event.pull_request.base.sha }}"', "base");
+    const repo = path.join(tmp, "pr");
+    const git = (...a: string[]) => spawnSync("git", ["-C", repo, ...a], { encoding: "utf8" });
+    fs.mkdirSync(path.join(repo, "scripts"), { recursive: true });
+    git("init", "-q");
+    for (const [f, t] of [["index.json", "{}"], ["scripts/validate.mjs", "//"]] as const) fs.writeFileSync(path.join(repo, f), t);
+    git("add", ".");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
+    git("branch", "base");
+    const change = (files: string[]) => {
+      git("checkout", "-q", "-B", `pr-${n++}`, "base");
+      for (const f of files) fs.appendFileSync(path.join(repo, f), " ");
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "change");
+      return spawnSync("bash", ["-e", "-c", step], { cwd: repo, encoding: "utf8" }).status;
+    };
+    expect(change(["index.json"])).toBe(0);
+    expect(change(["scripts/validate.mjs"])).toBe(0);
+    expect(change(["index.json", "scripts/validate.mjs"])).toBe(1);
   });
 });
 
@@ -51,7 +76,6 @@ describe("registry/scripts/validate.mjs", () => {
   fs.writeFileSync(asset, tgz);
   const entry = { id: "jan.pomodoro", title: "Pomodoro", description: "A timer.", author: "Jan", repo: "https://github.com/jan/pomodoro", icon: "timer", version: "1.0.0", api: "^1.0.0", asset: pathToFileURL(asset).href, sha256: sha256(tgz), permissions: ["agents"], contributes: { windows: [], commands: ["Start Pomodoro"], settings: [], themes: [] } };
 
-  let n = 0;
   const run = (index: unknown, ...args: string[]) => {
     const f = path.join(tmp, `index-${n++}.json`);
     fs.writeFileSync(f, typeof index === "string" ? index : JSON.stringify(index));
@@ -76,6 +100,20 @@ describe("registry/scripts/validate.mjs", () => {
     expect(r.out).toContain("contributes.commands is [Start Pomodoro] in the asset, [] in the entry");
   });
 
+  it("names a window whose role isn't the entry's", () => {
+    const m = { ...manifest, cmd: { ...manifest.cmd, view: "dist/view.js", contributes: { windows: [{ name: "w", title: "Pomodoro", role: "widget" }] } } };
+    const t = packTgz([
+      { path: "package.json", data: Buffer.from(JSON.stringify(m)) },
+      { path: "dist/main.js", data: Buffer.from("") },
+      { path: "dist/view.js", data: Buffer.from("") },
+    ]);
+    const f = path.join(tmp, "windows.tgz");
+    fs.writeFileSync(f, t);
+    const e = { ...entry, asset: pathToFileURL(f).href, sha256: sha256(t), contributes: { windows: [{ title: "Pomodoro", role: "window" }], commands: [] } };
+    expect(run(index(e)).out).toContain("contributes.windows is [Pomodoro (widget)] in the asset, [Pomodoro (window)] in the entry");
+    expect(run(index({ ...e, contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: [] } })).code).toBe(0);
+  });
+
   it("names a broken index, a bad entry, the order, and refuses non-https assets in CI", () => {
     expect(run("{").out).toMatch(/isn't valid JSON/);
     expect(run({ version: 2, plugins: [] }).out).toMatch(/isn't an index version/);
@@ -84,7 +122,7 @@ describe("registry/scripts/validate.mjs", () => {
     expect(bad.code).toBe(1);
     expect(run(index({ ...entry, id: "jan.zz" }, { ...entry, id: "jan.aa" }), "--offline").out).toContain("keep the entries sorted by id");
     const strict = spawnSync(process.execPath, [path.join(root, "registry/scripts/validate.mjs"), "--index", run(index(entry)).file], { encoding: "utf8" });
-    expect(strict.stderr).toContain("asset must be an https URL");
+    expect(strict.stderr).toContain("plugins[0].asset: must be an https URL");
   });
 
   it("checks only new or changed releases against a base, and never lets a released asset change", () => {

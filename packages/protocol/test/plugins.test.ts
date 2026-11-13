@@ -5,6 +5,7 @@ import {
   blockedBy,
   generatedIcon,
   generatedIconUrl,
+  isLocalIndex,
   isVersionRange,
   parsePluginCommandId,
   parsePluginKind,
@@ -145,30 +146,15 @@ describe("satisfiesApi", () => {
     ["^0.2.0", "0.2.5", true],
     ["^0.2.0", "0.3.0", false],
     ["^0.0.3", "0.0.4", false],
-    ["~1.2.0", "1.2.9", true],
-    ["~1.2.0", "1.3.0", false],
-    ["~1", "1.9.0", true],
-    [">=1.0.0 <2.0.0", "1.9.9", true],
-    [">=1.0.0 <2.0.0", "2.0.0", false],
-    [">1.0.0", "1.0.0", false],
-    ["<=1.2.0", "1.2.0", true],
-    ["1.x", "1.7.0", true],
-    ["1.x", "2.0.0", false],
-    ["1.2", "1.2.4", true],
-    ["1.2", "1.3.0", false],
     ["1.0.0", "1.0.0", true],
-    ["=1.0.0", "1.0.1", false],
-    ["*", "3.1.4", true],
-    ["^1.0.0 || ^2.0.0", "2.3.0", true],
-    ["^1.0.0 || ^2.0.0", "3.0.0", false],
-    ["v1.0.0", "1.0.0", true],
-    [">1.x", "2.0.0", true],
-    [">1.x", "1.9.0", false],
+    ["1.0.0", "1.0.1", false],
+    [" ^1.2.0 ", "1.3.0", true],
   ];
   it.each(cases)("%s with %s: %s", (range, version, want) => expect(satisfiesApi(range, version)).toBe(want));
 
   it("never satisfies what doesn't parse", () => {
-    for (const r of ["", "latest", "^1.0.0-beta", "1.x.3", "||", "^1.0.0 ||", "<*", "1.0.0.0"]) {
+    // Only "^x.y.z" and an exact "x.y.z": npm's other forms aren't ranges here.
+    for (const r of ["", "latest", "^1.0.0-beta", "1.x.3", "||", "^1.0.0 ||", "<*", "1.0.0.0", "~1.2.0", ">=1.0.0 <2.0.0", "1.x", "1.2", "*", "^1.0.0 || ^2.0.0", "v1.0.0", "=1.0.0"]) {
       expect(isVersionRange(r), r).toBe(false);
       expect(satisfiesApi(r, "1.0.0"), r).toBe(false);
     }
@@ -237,17 +223,17 @@ const entry = (o: Record<string, unknown> = {}) => ({
   asset: "https://github.com/jan/pomodoro/releases/download/v1.2.0/pomodoro-1.2.0.tgz",
   sha256: "a".repeat(64),
   permissions: ["network"],
-  contributes: { windows: ["Pomodoro"], commands: ["Start Pomodoro"] },
+  contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro"] },
   ...o,
 });
 
 describe("parseRegistryIndex", () => {
   it("reads entries and blocks", () => {
-    const r = parseRegistryIndex({ version: 1, plugins: [entry()], blocked: [{ id: "bad.actor", reason: "Took your keys." }, { id: "jan.pomodoro", versions: "<1.1.0", reason: "Crashed cmd." }] });
+    const r = parseRegistryIndex({ version: 1, plugins: [entry()], blocked: [{ id: "bad.actor", reason: "Took your keys." }, { id: "jan.pomodoro", versions: "1.0.5", reason: "Crashed cmd." }] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.problems).toEqual([]);
-    expect(r.index.plugins[0]).toMatchObject({ id: "jan.pomodoro", icon: { type: "generated" }, contributes: { windows: ["Pomodoro"], commands: ["Start Pomodoro"], settings: [], themes: [] } });
+    expect(r.index.plugins[0]).toMatchObject({ id: "jan.pomodoro", icon: { type: "generated" }, contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro"], settings: [], themes: [] } });
     expect(blockedBy(r.index, "jan.pomodoro", "1.0.5")?.reason).toBe("Crashed cmd.");
     expect(blockedBy(r.index, "jan.pomodoro", "1.2.0")).toBeNull();
     expect(blockedBy(r.index, "bad.actor", "9.9.9")?.reason).toBe("Took your keys.");
@@ -279,11 +265,21 @@ describe("parseRegistryIndex", () => {
     );
   });
 
-  it("allows http only to this Mac, and file:", () => {
+  it("allows assets on this Mac (http to it, file:) only in an index on this Mac", () => {
     for (const asset of ["http://localhost:8080/p.tgz", "http://127.0.0.1/p.tgz", "file:///tmp/p.tgz"]) {
-      const r = parseRegistryIndex({ version: 1, plugins: [entry({ asset })] });
-      expect(r.ok && r.problems, asset).toEqual([]);
+      const local = parseRegistryIndex({ version: 1, plugins: [entry({ asset })] }, { local: true });
+      expect(local.ok && local.problems, asset).toEqual([]);
+      const remote = parseRegistryIndex({ version: 1, plugins: [entry({ asset })] });
+      expect(remote.ok && remote.problems, asset).toEqual([expect.stringMatching(/^plugins\[0\]\.asset: must be an https URL/)]);
     }
+    const far = parseRegistryIndex({ version: 1, plugins: [entry({ asset: "http://evil.example/p.tgz" })] }, { local: true });
+    expect(far.ok && far.problems).toHaveLength(1);
+    expect(isLocalIndex("file:///tmp/index.json") && isLocalIndex("http://localhost:4000/index.json") && !isLocalIndex("https://example.com/index.json")).toBe(true);
+  });
+
+  it("lists each window's title and role", () => {
+    const bad = parseRegistryIndex({ version: 1, plugins: [entry({ contributes: { windows: ["Pomodoro"] } })] });
+    expect(bad.ok && bad.problems).toEqual([expect.stringMatching(/^plugins\[0\]\.contributes\.windows: must be a list of/)]);
   });
 
   it("refuses an index it can't read at all", () => {
@@ -297,11 +293,9 @@ describe("wantsNewerApi", () => {
   const cases: [string, string, boolean][] = [
     ["^2.0.0", "1.0.0", true],
     ["^1.4.0", "1.0.0", true],
-    [">=1.1.0", "1.0.0", true],
+    ["1.1.0", "1.0.0", true],
     ["^0.9.0", "1.0.0", false],
-    ["<1.0.0", "1.0.0", false],
     ["^1.0.0", "1.0.0", false],
-    ["^0.9.0 || ^2.0.0", "1.0.0", true],
     ["latest", "1.0.0", false],
   ];
   it.each(cases)("%s with %s: %s", (range, version, want) => expect(wantsNewerApi(range, version)).toBe(want));

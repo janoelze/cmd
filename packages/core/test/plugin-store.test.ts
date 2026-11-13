@@ -9,7 +9,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { packTgz, sha256, shippedFiles, unpackTgz } from "../src/plugins/archive.ts";
+import { ArchiveError, packTgz, sha256, shippedFiles, unpackTgz } from "../src/plugins/archive.ts";
 import { createPluginStore, type PluginStoreOptions } from "../src/plugins/install.ts";
 import { createRegistry, REGISTRY_TTL } from "../src/plugins/registry.ts";
 
@@ -91,6 +91,25 @@ describe("archive", () => {
     expect(fs.existsSync(path.join(tmp, "..", "evil.js"))).toBe(false);
   });
 
+  it("refuses two entries at one path: a file twice, a file and a folder, names that differ in case or normalisation only", () => {
+    const x = Buffer.from("x");
+    const cases = [
+      [rawEntry("package/a.js", "0", x), rawEntry("package/a.js", "0", x)],
+      [rawEntry("package/a", "0", x), rawEntry("package/a", "5")],
+      [rawEntry("package/a", "5"), rawEntry("package/a", "0", x)],
+      [rawEntry("package/a", "0", x), rawEntry("package/a/b", "0", x)],
+      [rawEntry("package/package.json", "0", x), rawEntry("package/PACKAGE.JSON", "0", x)],
+      [rawEntry("package/caf\u00e9.js", "0", x), rawEntry("package/cafe\u0301.js", "0", x)],
+    ];
+    for (const entries of cases) {
+      const dest = fs.mkdtempSync(path.join(tmp, "u-"));
+      expect(() => unpackTgz(rawTgz(...entries), dest)).toThrow(ArchiveError);
+      expect(() => unpackTgz(rawTgz(...entries), fs.mkdtempSync(path.join(tmp, "u-")))).toThrow(/two entries at/);
+    }
+    // A folder named twice is fine.
+    expect(unpackTgz(rawTgz(rawEntry("package/d", "5"), rawEntry("package/d/", "5"), rawEntry("package/d/f", "0", x)), fs.mkdtempSync(path.join(tmp, "u-")))).toEqual(["package/d/f"]);
+  });
+
   it("refuses archives over the caps, a decompression bomb included", () => {
     const dest = fs.mkdtempSync(path.join(tmp, "u-"));
     const bomb = rawTgz(rawEntry("package/zeros", "0", Buffer.alloc(3 * 1024 * 1024)));
@@ -114,8 +133,13 @@ describe("archive", () => {
     }
     const contributes = { windows: [{ name: "panel", icon: "panel.svg" }, { name: "named", icon: "timer" }], themes: [{ name: "dusk", path: "themes/dusk.json" }] };
     expect(shippedFiles(dir, { cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "icon.png", "package.json", "panel.svg", "themes/dusk.json"]);
+    // What the manifest names is shipped even when `files` leaves it out.
+    expect(shippedFiles(dir, { files: ["dist"], cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "dist/main.js", "dist/view.js", "icon.png", "package.json", "panel.svg", "themes/dusk.json"]);
     fs.symlinkSync("/etc/passwd", path.join(dir, "dist", "pw"));
     expect(() => shippedFiles(dir, { cmd: { main: "dist/main.js" } })).toThrow(/is a link/);
+    fs.rmSync(path.join(dir, "dist", "pw"));
+    fs.symlinkSync("/etc/passwd", path.join(dir, "LICENSE"));
+    expect(() => shippedFiles(dir, { cmd: { main: "dist/main.js" } })).toThrow(/“LICENSE” is a link/);
   });
 });
 
@@ -142,7 +166,8 @@ describe("registry", () => {
   it("serves the last good copy with an error when offline, and nothing from another URL", async () => {
     let now = 0;
     let online = true;
-    const good = JSON.stringify({ version: 1, plugins: [entryFor(pluginTgz())], blocked: [] });
+    // An index on the web names https assets only (a local one may name files on this Mac).
+    const good = JSON.stringify({ version: 1, plugins: [entryFor(pluginTgz(), { asset: "https://example.com/p.tgz" }), entryFor(pluginTgz(), { id: "jan.local" })], blocked: [] });
     const fakeFetch = (async () => {
       if (!online) throw new TypeError("fetch failed");
       return new Response(good);
@@ -167,7 +192,7 @@ describe("registry", () => {
     fs.writeFileSync(new URL(bad), "{ nope");
     expect((await createRegistry({ stateDir: path.join(tmp, "a"), indexUrl: () => bad }).list()).error).toMatch(/isn't valid JSON/);
     const tgz = pluginTgz(manifest("jan.pomodoro", "1.2.0"));
-    const url = writeIndex([entryFor(tgz, { version: "1.2.0" }), { id: "Bad Id" }, entryFor(tgz, { id: "jan.next", api: "^2.0.0", version: "2.0.0" })], [{ id: "jan.evil", reason: "It sends your files away." }, { id: "jan.pomodoro", versions: "<1.1.0", reason: "Old." }]);
+    const url = writeIndex([entryFor(tgz, { version: "1.2.0" }), { id: "Bad Id" }, entryFor(tgz, { id: "jan.next", api: "^2.0.0", version: "2.0.0" })], [{ id: "jan.evil", reason: "It sends your files away." }, { id: "jan.pomodoro", versions: "1.0.0", reason: "Old." }]);
     const r = createRegistry({ stateDir: path.join(tmp, "b"), indexUrl: () => url });
     expect((await r.list()).entries.map((e) => e.id)).toEqual(["jan.pomodoro", "jan.next"]);
     expect(r.blocked("jan.evil", "9.0.0")?.reason).toBe("It sends your files away.");
@@ -220,6 +245,24 @@ describe("install", () => {
     await expect(store({ url: writeIndex([entryFor(other)], [], "a.json") }).s.install({ id: "jan.pomodoro" })).rejects.toThrow(/is jan.other, not jan.pomodoro/);
     const old = pluginTgz(manifest("jan.pomodoro", "0.9.0"));
     await expect(store({ url: writeIndex([entryFor(old)], [], "b.json"), stateDir: path.join(tmp, "s2") }).s.install({ id: "jan.pomodoro" })).rejects.toThrow(/Pomodoro 0.9.0, not 1.0.0/);
+  });
+
+  it("refuses a download that asks for or adds other things than the index says", async () => {
+    const tgz = pluginTgz({ ...manifest(), cmd: { ...manifest().cmd, permissions: ["agents", "terminals"] } });
+    await expect(store({ url: writeIndex([entryFor(tgz)], [], "p.json") }).s.install({ id: "jan.pomodoro" })).rejects.toThrow(/asks for or adds other things than the community index says/);
+    const windows = { windows: [{ name: "w", title: "Pomodoro", role: "widget" }] };
+    const withView = (m: object) => pluginTgz(m, { "dist/view.js": "" });
+    const tgz2 = withView({ ...manifest(), cmd: { ...manifest().cmd, view: "dist/view.js", contributes: windows } });
+    const summary = (role: string) => ({ contributes: { windows: [{ title: "Pomodoro", role }], commands: [], settings: [], themes: [] } });
+    await expect(store({ url: writeIndex([entryFor(tgz2, summary("window"))], [], "w.json"), stateDir: path.join(tmp, "s3") }).s.install({ id: "jan.pomodoro" })).rejects.toThrow(/other things than the community index says/);
+    expect(await store({ url: writeIndex([entryFor(tgz2, summary("widget"))], [], "ok.json"), stateDir: path.join(tmp, "s4") }).s.install({ id: "jan.pomodoro" })).toMatchObject({ id: "jan.pomodoro" });
+  });
+
+  it("refuses a plugin missing a file its package.json names (an icon)", async () => {
+    const tgz = pluginTgz({ ...manifest(), cmd: { ...manifest().cmd, icon: "icon.svg" } });
+    const f = path.join(tmp, "noicon.tgz");
+    fs.writeFileSync(f, tgz);
+    await expect(store().s.install({ path: f })).rejects.toThrow(/is missing icon\.svg/);
   });
 
   it("refuses an incompatible API, a blocked plugin and an id the index lacks", async () => {

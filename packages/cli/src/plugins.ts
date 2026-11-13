@@ -10,6 +10,7 @@ import path from "node:path";
 import { API_VERSION } from "@cmd/api";
 import { parsePluginManifest, PLUGIN_ID, PLUGIN_NAME, PLUGIN_PERMISSIONS, satisfiesApi, type PluginInfo, type PluginManifest, type RegistryEntry } from "@cmd/protocol";
 import type { Connection } from "@cmd/protocol/node";
+import { referencedFiles } from "@cmd/core/plugins/archive";
 
 type Client = Connection["client"];
 
@@ -48,7 +49,7 @@ export function validatePlugin(dir: string, o: { quiet?: boolean } = {}): number
     return 1;
   }
   const m = r.value;
-  const missing = [m.main, m.view, m.styles, ...m.contributes.themes.map((t) => t.path)].filter((f): f is string => !!f && !fs.existsSync(path.join(dir, f)));
+  const missing = referencedFiles(json as Record<string, unknown>).filter((f) => !fs.existsSync(path.join(dir, f)));
   for (const f of missing) console.error(`${file}: ${f} isn't there (build the plugin first)`);
   if (o.quiet) return missing.length ? 1 : 0;
   console.log(`${m.id} ${m.version}: ${m.title}`);
@@ -128,7 +129,7 @@ export async function packPlugin(dir: string, o: { out?: string } = {}): Promise
     asset: `${repo?.startsWith("https://github.com/") ? repo : "https://github.com/you/your-plugin"}/releases/download/v${m.version}/${path.basename(file)}`,
     sha256: hash,
     permissions: m.permissions,
-    contributes: { windows: m.contributes.windows.map((w) => w.title), commands: m.contributes.commands.map((c) => c.title), settings: m.contributes.settings.map((s) => s.title), themes: m.contributes.themes.map((t) => t.title) },
+    contributes: { windows: m.contributes.windows.map((w) => ({ title: w.title, role: w.role })), commands: m.contributes.commands.map((c) => c.title), settings: m.contributes.settings.map((s) => s.title), themes: m.contributes.themes.map((t) => t.title) },
   };
   // In index.json the icon is a name or an https URL, not the parsed shape.
   const json: Record<string, unknown> = { ...entry, icon: m.icon.type === "name" ? m.icon.name : undefined };

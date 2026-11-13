@@ -21,7 +21,7 @@ export const entries: RegistryEntry[] = [
     asset: "https://github.com/janoelze/cmd-pomodoro/releases/download/v1.2.0/pomodoro-1.2.0.tgz",
     sha256: "a".repeat(64),
     permissions: ["agents"],
-    contributes: { windows: ["Pomodoro"], commands: ["Start Pomodoro", "Take a Break"], settings: ["Block length"], themes: [] },
+    contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro", "Take a Break"], settings: ["Block length"], themes: [] },
   },
   {
     id: "mira.linear",
@@ -35,7 +35,7 @@ export const entries: RegistryEntry[] = [
     asset: "https://github.com/mira/cmd-linear/releases/download/v0.4.1/linear-0.4.1.tgz",
     sha256: "b".repeat(64),
     permissions: ["network", "secrets", "agents"],
-    contributes: { windows: ["Linear"], commands: ["Open Issue…"], settings: ["Team"], themes: [] },
+    contributes: { windows: [{ title: "Linear", role: "window" }], commands: ["Open Issue…"], settings: ["Team"], themes: [] },
   },
   {
     id: "ola.dracula",
@@ -63,7 +63,7 @@ export const entries: RegistryEntry[] = [
     asset: "https://github.com/kai/cmd-deploy/releases/download/v3.0.0/deploy-3.0.0.tgz",
     sha256: "d".repeat(64),
     permissions: ["shell", "files"],
-    contributes: { ...none, windows: ["Deploy"] },
+    contributes: { ...none, windows: [{ title: "Deploy", role: "widget" }] },
   },
   {
     id: "evil.helper",

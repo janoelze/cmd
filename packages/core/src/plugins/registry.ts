@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockedBy, parseRegistryIndex, parseVersion, satisfiesApi, type RegistryBlock, type RegistryEntry, type RegistryIndex, type RegistryList } from "@cmd/protocol";
+import { blockedBy, isLocalIndex, parseRegistryIndex, parseVersion, satisfiesApi, type RegistryBlock, type RegistryEntry, type RegistryIndex, type RegistryList } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 
 const log = logger("plugins");
@@ -134,7 +134,7 @@ export function createRegistry(o: RegistryOptions): Registry {
     if (mem !== undefined) return mem;
     try {
       const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Cached>;
-      const p = parseRegistryIndex(raw.index);
+      const p = parseRegistryIndex(raw.index, { local: typeof raw.url === "string" && isLocalIndex(raw.url) });
       mem = p.ok && typeof raw.url === "string" && typeof raw.fetchedAt === "number" ? { url: raw.url, fetchedAt: raw.fetchedAt, index: p.index } : null;
     } catch {
       mem = null;
@@ -174,7 +174,7 @@ export function createRegistry(o: RegistryOptions): Registry {
       } catch {
         throw new Error("The community index isn't valid JSON.");
       }
-      const p = parseRegistryIndex(json);
+      const p = parseRegistryIndex(json, { local: isLocalIndex(url) });
       if (!p.ok) throw new Error(`The community index can't be read: ${p.errors[0]}`);
       if (p.problems.length) log.warn("community index entries left out", { url, problems: p.problems.slice(0, 20) });
       const c = { url, fetchedAt: now(), index: p.index };

@@ -76,7 +76,7 @@ describe("cmd plugin pack", () => {
     const p = (await packPlugin(dir))!;
     expect(p.file).toBe(path.join(dir, "pomodoro-0.1.0.tgz"));
     expect(p.files).toBe(4); // package.json, README.md, dist/main.js, dist/view.js: not src/
-    expect(p.json).toMatchObject({ id: "jan.pomodoro", repo: "https://github.com/jan/pomodoro", asset: "https://github.com/jan/pomodoro/releases/download/v0.1.0/pomodoro-0.1.0.tgz", icon: "puzzle-piece", contributes: { windows: ["Pomodoro"], commands: ["Say Hello"] } });
+    expect(p.json).toMatchObject({ id: "jan.pomodoro", repo: "https://github.com/jan/pomodoro", asset: "https://github.com/jan/pomodoro/releases/download/v0.1.0/pomodoro-0.1.0.tgz", icon: "puzzle-piece", contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Say Hello"] } });
     expect(p.report).toContain(`sha256 ${p.sha256}`);
     // Packing again makes the same bytes.
     expect((await packPlugin(dir))!.sha256).toBe(p.sha256);

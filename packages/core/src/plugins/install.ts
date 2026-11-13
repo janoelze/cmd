@@ -6,7 +6,8 @@
 //
 // An install: download (size cap) → sha256 checked against the index (or the one given) → unpacked
 // into a staging folder beside the plugins (no links, no paths outside it, size and file caps) →
-// the manifest parsed, its id and version must be the index's, its API range this cmd's → moved
+// the manifest parsed, its id, version, permissions and what it adds must be the index's, its API
+// range this cmd's, every file it names there → moved
 // into place in one rename (an update keeps the old folder until the new one is there) →
 // onChanged(). Never runs a script and never installs dependencies: assets are prebuilt.
 
@@ -16,7 +17,7 @@ import { randomBytes } from "node:crypto";
 import { API_VERSION } from "@cmd/api";
 import { isBuiltinId, parsePluginManifest, PLUGIN_ID, satisfiesApi, type PluginManifest, type RegistryEntry, type RegistryList } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
-import { ArchiveError, LIMITS, pluginRoot, sha256, shippedFiles, unpackTgz, type ArchiveLimits } from "./archive.ts";
+import { ArchiveError, LIMITS, pluginRoot, referencedFiles, sha256, shippedFiles, unpackTgz, type ArchiveLimits } from "./archive.ts";
 import { createRegistry, DownloadError, fetchBytes, newer, type Fetch, type Registry } from "./registry.ts";
 
 const log = logger("plugins");
@@ -88,6 +89,13 @@ export function readManifest(dir: string): PluginManifest {
   return r.value;
 }
 
+/** What a manifest asks for and adds, as an index entry says it (to compare the two). */
+const promises = (m: { permissions: readonly string[]; contributes: { windows: readonly { title: string; role: string }[]; commands: readonly { title: string }[] | readonly string[]; settings: readonly { title: string }[] | readonly string[]; themes: readonly { title: string }[] | readonly string[] } }) => {
+  const titles = (l: readonly ({ title: string } | string)[]) => l.map((x) => (typeof x === "string" ? x : x.title)).sort();
+  const c = m.contributes;
+  return JSON.stringify([[...m.permissions].sort(), c.windows.map((w) => `${w.role}:${w.title}`).sort(), titles(c.commands), titles(c.settings), titles(c.themes)]);
+};
+
 /** Staging and replaced folders an interrupted install left, an hour old (another instance may be installing now). */
 function sweep(home: string) {
   try {
@@ -149,10 +157,12 @@ export function createPluginStore(o: PluginStoreOptions): PluginStore {
     if (isBuiltinId(m.id)) throw new PluginStoreError("invalid", `${m.id} is the id of a plugin that comes with cmd, so it wasn't installed.`);
     if (want && m.id !== want.id) throw new PluginStoreError("mismatch", `The download is ${m.id}, not ${want.id} as the index says, so it wasn't installed.`);
     if (want && m.version !== want.version) throw new PluginStoreError("mismatch", `The download is ${m.title} ${m.version}, not ${want.version} as the index says, so it wasn't installed.`);
+    if (want && promises(m) !== promises(want)) throw new PluginStoreError("mismatch", `${m.title} ${m.version} asks for or adds other things than the community index says, so it wasn't installed.`);
     if (!satisfiesApi(m.api, api)) throw new PluginStoreError("incompatible", `${m.title} ${m.version} needs plugin API ${m.api}, and this cmd has ${api}. Update cmd to install it.`);
     const block = registry.blocked(m.id, m.version);
     if (block) throw new PluginStoreError("blocked", `${m.title} ${m.version} is blocked: ${block.reason}`);
-    for (const f of [m.main, m.view, m.styles].filter((x): x is string => !!x))
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as Record<string, unknown>;
+    for (const f of referencedFiles(pkg))
       if (!fs.existsSync(path.join(root, f))) throw new PluginStoreError("invalid", `${m.title} is missing ${f}, so it can't run. It may not have been built before it was packed.`);
     return m;
   };

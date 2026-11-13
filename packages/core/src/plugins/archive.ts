@@ -2,8 +2,9 @@
 // `package/`). Written by `cmd plugin pack`, read by the store (install.ts) and the
 // registry's CI (registry/scripts, from a vendored copy of this file: no dependencies but
 // Node's own). Reading is strict: plain files and folders only (no links, devices or
-// fifos), relative paths without "..", and caps on the bytes and the number of files, so
-// an archive can't write outside the folder it is unpacked into or fill the disk.
+// fifos), relative paths without "..", no two entries at one path (as macOS sees paths: case
+// and Unicode normalisation folded), and caps on the bytes and the number of files, so an
+// archive can't write outside the folder it is unpacked into, overwrite itself or fill the disk.
 // Keep this file free of imports besides node: (the vendored copy is this file, types stripped).
 
 import fs from "node:fs";
@@ -112,10 +113,14 @@ const junk = (rel: string) => {
   return base.startsWith("._") || base === ".DS_Store";
 };
 
+/** A path as macOS's file system compares them: case and Unicode normalisation don't count. */
+const folded = (rel: string) => rel.normalize("NFC").toLowerCase();
+
 /**
  * Unpack a .tgz into `dest` (an empty folder that exists). Refuses, before writing anything that
- * would break the rule: links of any kind, devices, paths that leave the folder, more than
- * `limits.files` files or `limits.unpacked` bytes. Returns the files written (relative paths).
+ * would break the rule: links of any kind, devices, paths that leave the folder, two entries at
+ * one path (a file twice, a file and a folder; folded), more than `limits.files` files or
+ * `limits.unpacked` bytes. Returns the files written (relative paths).
  */
 export function unpackTgz(tgz: Uint8Array, dest: string, limits: ArchiveLimits = LIMITS): string[] {
   let tar: Buffer;
@@ -126,6 +131,21 @@ export function unpackTgz(tgz: Uint8Array, dest: string, limits: ArchiveLimits =
     throw new ArchiveError("unreadable", "This isn't a .tgz cmd can read.");
   }
   const written: string[] = [];
+  /** Every path so far (folded): a file's, or a folder's (named or under a file). */
+  const seen = new Map<string, "file" | "dir">();
+  const claim = (rel: string, kind: "file" | "dir") => {
+    const parts = rel.split("/");
+    const clash = () => new ArchiveError("unsafe", `This archive has two entries at “${rel}”, so cmd doesn't install it.`);
+    for (let i = 1; i < parts.length; i++) {
+      const k = folded(parts.slice(0, i).join("/"));
+      if (seen.get(k) === "file") throw clash();
+      seen.set(k, "dir");
+    }
+    const k = folded(rel);
+    const had = seen.get(k);
+    if (had && (had === "file" || kind === "file")) throw clash();
+    seen.set(k, kind);
+  };
   let total = 0;
   let longName: string | null = null;
   let pax: Record<string, string> = {};
@@ -155,7 +175,13 @@ export function unpackTgz(tgz: Uint8Array, dest: string, limits: ArchiveLimits =
     const rel = safeEntryPath(raw);
     if (!rel) throw new ArchiveError("unsafe", `This archive has a file outside its folder (“${raw}”), so cmd doesn't install it.`);
     if (type === "5") {
-      if (!junk(rel)) fs.mkdirSync(path.join(dest, rel), { recursive: true });
+      if (junk(rel)) continue;
+      claim(rel, "dir");
+      try {
+        fs.mkdirSync(path.join(dest, rel), { recursive: true });
+      } catch {
+        throw new ArchiveError("unreadable", `This archive's “${rel}” couldn't be unpacked.`);
+      }
       continue;
     }
     if (type !== "0" && type !== "\0" && type !== "7") {
@@ -163,6 +189,7 @@ export function unpackTgz(tgz: Uint8Array, dest: string, limits: ArchiveLimits =
       throw new ArchiveError("unsafe", `This archive has ${what} (“${rel}”), so cmd doesn't install it. Plugins ship plain files.`);
     }
     if (junk(rel)) continue;
+    claim(rel, "file");
     total += size;
     if (total > limits.unpacked) throw new ArchiveError("too-large", `This plugin is over ${mb(limits.unpacked)} unpacked, more than cmd installs.`);
     if (written.length >= limits.files) throw new ArchiveError("too-large", `This plugin has more than ${limits.files} files, more than cmd installs.`);
@@ -205,35 +232,49 @@ export function pluginRoot(dir: string): string | null {
 /** Always shipped when present, as npm does. */
 const ALWAYS = /^(readme|license|licence|changelog)(\.[a-z]+)?$/i;
 const SKIP = new Set(["node_modules", ".git"]);
+const isAsset = (f: unknown): f is string => typeof f === "string" && /\.(svg|png|json)$/.test(f);
 
 /**
- * The files of a plugin's folder that go into its release, relative and sorted: package.json, its
- * README, LICENSE and CHANGELOG, and either what `files` in package.json lists (files and folders,
- * no globs) or, without it, the folders of `cmd.main`, `cmd.view` and `cmd.styles` and the files
- * `cmd.icon` and the themes name. Never dot-files or node_modules. A link is refused: plugins ship plain files.
+ * The files a plugin's package.json names (raw, not yet checked): `cmd.main`, `cmd.view`,
+ * `cmd.styles`, and the image files of `cmd.icon` and its windows' icons and the themes' files.
+ * They are shipped whatever `files` says, and installing refuses a plugin without one of them.
  */
-export function shippedFiles(dir: string, pkg: Record<string, unknown>): string[] {
-  const out = new Set<string>(["package.json"]);
-  for (const f of fs.readdirSync(dir)) if (ALWAYS.test(f) && fs.statSync(path.join(dir, f)).isFile()) out.add(f);
+export function referencedFiles(pkg: Record<string, unknown>): string[] {
   const m = (pkg.cmd ?? {}) as Record<string, unknown>;
   const contributes = (m.contributes ?? {}) as Record<string, unknown>;
   const themes = (Array.isArray(contributes.themes) ? contributes.themes : []) as { path?: unknown }[];
   // A window's icon may be an image of the plugin's, as the plugin's own icon may.
   const windows = (Array.isArray(contributes.windows) ? contributes.windows : []) as { icon?: unknown }[];
-  const roots = Array.isArray(pkg.files)
-    ? (pkg.files as unknown[]).filter((f): f is string => typeof f === "string")
-    : [
-        ...[m.main, m.view, m.styles].filter((f): f is string => typeof f === "string").map((f) => (path.posix.dirname(f) === "." ? f : path.posix.dirname(f).split("/")[0]!)),
-        ...[m.icon, ...themes.map((t) => t.path), ...windows.map((w) => w.icon)].filter((f): f is string => typeof f === "string" && /\.(svg|png|json)$/.test(f)),
-      ];
-  const walk = (rel: string) => {
+  const code = [m.main, m.view, m.styles].filter((f): f is string => typeof f === "string");
+  const assets = [m.icon, ...themes.map((t) => t.path), ...windows.map((w) => w.icon)].filter(isAsset);
+  return [...new Set([...code, ...assets])];
+}
+
+/**
+ * The files of a plugin's folder that go into its release, relative and sorted: package.json, its
+ * README, LICENSE and CHANGELOG, the files it references (referencedFiles), and either what
+ * `files` in package.json lists (files and folders, no globs) or, without it, the folders of
+ * `cmd.main`, `cmd.view` and `cmd.styles`. Never dot-files or node_modules. A link is refused
+ * (README and LICENSE too): plugins ship plain files.
+ */
+export function shippedFiles(dir: string, pkg: Record<string, unknown>): string[] {
+  const out = new Set<string>(["package.json"]);
+  const m = (pkg.cmd ?? {}) as Record<string, unknown>;
+  const walk = (rel: string, folders = true) => {
     const abs = path.join(dir, rel);
     const st = fs.lstatSync(abs, { throwIfNoEntry: false });
     if (!st) return;
     if (st.isSymbolicLink()) throw new ArchiveError("unsafe", `“${rel}” is a link. Plugins ship plain files: copy what it points to instead.`);
     if (st.isFile()) out.add(rel);
-    else if (st.isDirectory()) for (const e of fs.readdirSync(abs)) if (!e.startsWith(".") && !SKIP.has(e)) walk(`${rel}/${e}`);
+    else if (folders && st.isDirectory()) for (const e of fs.readdirSync(abs)) if (!e.startsWith(".") && !SKIP.has(e)) walk(`${rel}/${e}`);
   };
+  for (const f of fs.readdirSync(dir)) if (ALWAYS.test(f)) walk(f, false);
+  const roots = [
+    ...(Array.isArray(pkg.files)
+      ? (pkg.files as unknown[]).filter((f): f is string => typeof f === "string")
+      : [m.main, m.view, m.styles].filter((f): f is string => typeof f === "string").map((f) => (path.posix.dirname(f) === "." ? f : path.posix.dirname(f).split("/")[0]!))),
+    ...referencedFiles(pkg),
+  ];
   for (const r of roots) {
     const rel = safeEntryPath(r.replace(/\/+$/, ""));
     if (rel && !rel.split("/").some((p) => p.startsWith(".") || SKIP.has(p))) walk(rel);

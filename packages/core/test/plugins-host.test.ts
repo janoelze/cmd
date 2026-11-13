@@ -108,7 +108,7 @@ describe("discovery and states", () => {
     r = rig();
     writePlugin(r.home, "jan.bad");
     await startPlugins(r);
-    await r.core.plugins.setBlocked([{ id: "jan.bad", versions: "<2.0.0", reason: "It sends your terminals somewhere." }]);
+    await r.core.plugins.setBlocked([{ id: "jan.bad", versions: "^1.0.0", reason: "It sends your terminals somewhere." }]);
     expect(byId(r)["jan.bad"]).toMatchObject({ state: "blocked", error: "It sends your terminals somewhere." });
     await r.core.plugins.setBlocked([]);
     expect(byId(r)["jan.bad"]!.state).toBe("active");

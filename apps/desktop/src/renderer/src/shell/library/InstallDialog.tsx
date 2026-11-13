@@ -33,7 +33,7 @@ export function InstallDialog({
   onClose: () => void;
   onOpenSource?: (url: string) => void;
 }) {
-  const adds = [...entry.contributes.windows, ...entry.contributes.commands, ...entry.contributes.settings, ...entry.contributes.themes];
+  const adds = [...entry.contributes.windows.map((w) => w.title), ...entry.contributes.commands, ...entry.contributes.settings, ...entry.contributes.themes];
   return (
     <Dialog
       open={open}

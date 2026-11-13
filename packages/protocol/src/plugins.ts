@@ -208,7 +208,8 @@ export interface PluginInfo {
 
 /** What a plugin in the index adds, for the Library's card: the contributions' titles. */
 export interface RegistryContributes {
-  windows: string[];
+  /** Its windows: a widget (made to sit on the board) or a window. */
+  windows: { title: string; role: "widget" | "window" }[];
   commands: string[];
   settings: string[];
   themes: string[];

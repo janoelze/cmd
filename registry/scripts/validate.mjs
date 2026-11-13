@@ -10,6 +10,8 @@
 //   node scripts/validate.mjs --index other.json   another index file (default: index.json beside scripts/)
 //   --allow-local                                  accept file: and http://localhost assets (tests only)
 //
+// In CI a pull request is checked by the target branch's copy of this script (.github/workflows).
+//
 // Exit 0 when everything passes, 1 with every problem listed.
 
 import fs from "node:fs";
@@ -18,7 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { parsePluginManifest, parseRegistryIndex } from "./vendor/plugin-check.mjs";
-import { LIMITS, pluginRoot, sha256, unpackTgz } from "./vendor/archive.mjs";
+import { LIMITS, pluginRoot, referencedFiles, sha256, unpackTgz } from "./vendor/archive.mjs";
 
 const { values: opt } = parseArgs({
   options: { index: { type: "string" }, base: { type: "string" }, offline: { type: "boolean" }, "allow-local": { type: "boolean" } },
@@ -42,7 +44,6 @@ const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].s
 /** Download, check and unpack one entry's release; compare its manifest with the entry. */
 async function checkRelease(e) {
   const at = `${e.id} ${e.version}`;
-  if (!opt["allow-local"] && !e.asset.startsWith("https://")) return fail(`${at}: asset must be an https URL`);
   let bytes;
   try {
     bytes = await download(e.asset);
@@ -75,11 +76,12 @@ async function checkRelease(e) {
     if (m.api !== e.api) fail(`${at}: the asset's engines.cmd is ${m.api}, the entry says ${e.api}`);
     if (!same(m.permissions, e.permissions)) fail(`${at}: the asset's permissions are [${m.permissions.join(", ")}], the entry says [${e.permissions.join(", ")}]`);
     for (const k of ["windows", "commands", "settings", "themes"]) {
-      const titles = m.contributes[k].map((x) => x.title);
-      if (!same(titles, e.contributes[k])) fail(`${at}: contributes.${k} is [${titles.join(", ")}] in the asset, [${e.contributes[k].join(", ")}] in the entry`);
+      const say = (x) => (typeof x === "string" ? x : `${x.title} (${x.role})`);
+      const got = m.contributes[k].map((x) => say(k === "windows" ? { title: x.title, role: x.role } : x.title));
+      const want = e.contributes[k].map(say);
+      if (!same(got, want)) fail(`${at}: contributes.${k} is [${got.join(", ")}] in the asset, [${want.join(", ")}] in the entry`);
     }
-    for (const f of [m.main, m.view, m.styles, ...m.contributes.themes.map((t) => t.path)].filter(Boolean))
-      if (!fs.existsSync(path.join(root, f))) fail(`${at}: the asset is missing ${f} (was it built before it was packed?)`);
+    for (const f of referencedFiles(json)) if (!fs.existsSync(path.join(root, f))) fail(`${at}: the asset is missing ${f} (was it built before it was packed?)`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -92,7 +94,7 @@ function readIndex(file) {
   } catch (err) {
     return { error: `${path.basename(file)} isn't valid JSON: ${err.message}` };
   }
-  return { json, parsed: parseRegistryIndex(json) };
+  return { json, parsed: parseRegistryIndex(json, { local: !!opt["allow-local"] }) };
 }
 
 const { json, parsed, error } = readIndex(indexFile);

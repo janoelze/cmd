@@ -1,9 +1,11 @@
 # Checks every pull request to the index: index.json against cmd's own rules, and the release of
 # every new or changed entry (downloaded, sha256 compared, unpacked, package.json compared).
+# A pull request is checked by the target branch's scripts, never its own (it could change them
+# to pass anything), and one that changes index.json may not also change the checks.
 name: validate
 on:
   pull_request:
-    paths: ["index.json", "scripts/**"]
+    paths: ["index.json", "scripts/**", ".github/**"]
   push:
     branches: [main]
 permissions:
@@ -15,12 +17,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          path: pr
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: The index as it is on the target branch
+      - name: The target branch (its index, its checks)
         if: github.event_name == 'pull_request'
-        run: git show "origin/${{ github.base_ref }}:index.json" > "$RUNNER_TEMP/base.json" || echo '{"version":1,"plugins":[]}' > "$RUNNER_TEMP/base.json"
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: An entry or the checks, not both
+        if: github.event_name == 'pull_request'
+        working-directory: pr
+        run: |
+          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          if echo "$changed" | grep -qx 'index.json' && echo "$changed" | grep -qE '^(scripts|\.github)/'; then
+            echo "::error::This pull request changes index.json and the checks (scripts/ or .github/). Send them as two pull requests."
+            exit 1
+          fi
+      - name: Validate with the target branch's scripts
+        if: github.event_name == 'pull_request'
+        run: node base/scripts/validate.mjs --index pr/index.json --base base/index.json
       - name: Validate
-        run: node scripts/validate.mjs ${{ github.event_name == 'pull_request' && '--base "$RUNNER_TEMP/base.json"' || '' }}
+        if: github.event_name == 'push'
+        run: node pr/scripts/validate.mjs

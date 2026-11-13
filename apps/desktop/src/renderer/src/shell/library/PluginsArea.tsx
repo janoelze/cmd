@@ -43,7 +43,7 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
   }, [registry]); // eslint-disable-line react-hooks/exhaustive-deps
   const installed = (plugins ?? []).filter((p) => matchesQuery([p.title, p.id, p.description], query));
   const have = new Map((plugins ?? []).map((p) => [p.id, p]));
-  const community = (registry?.entries ?? []).filter((e) => matchesQuery([e.title, e.id, e.author, e.description, ...e.contributes.windows, ...e.contributes.commands], query));
+  const community = (registry?.entries ?? []).filter((e) => matchesQuery([e.title, e.id, e.author, e.description, ...e.contributes.windows.map((w) => w.title), ...e.contributes.commands], query));
 
   const uninstall = async (p: PluginInfo) => {
     const ok = await confirm({ message: `Uninstall ${p.title}?`, detail: "Its windows close and its folder is deleted. Its settings stay, in case you install it again.", confirm: "Uninstall" });
@@ -217,7 +217,7 @@ function InstalledRow({ p, api, state, onMore, onUninstall }: { p: PluginInfo; a
 function CommunityRow({ e, have, api, blocked, busy, error, onInstall, onUpdate }: { e: RegistryEntry; have?: PluginInfo; api: string; blocked?: string; busy?: string; error?: string; onInstall: () => void; onUpdate: () => void }) {
   const fits = !api || satisfiesApi(e.api, api);
   const adds = addsLine(e.contributes);
-  const titles = [...e.contributes.windows, ...e.contributes.commands, ...e.contributes.settings, ...e.contributes.themes].join(", ");
+  const titles = [...e.contributes.windows.map((w) => w.title), ...e.contributes.commands, ...e.contributes.settings, ...e.contributes.themes].join(", ");
   const action = blocked ? (
     <Badge size="sm" tone="danger" tip={blocked}>
       Unavailable
