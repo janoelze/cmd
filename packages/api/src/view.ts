@@ -5,7 +5,7 @@
 // @cmd/api/ui); the stable promise for a plugin's own CSS is the tokens (@cmd/api/tokens).
 // The container carries data-plugin="<id>", so a plugin's stylesheet scopes itself by it.
 
-import type { Agent, AgentId, Disposable, Json, Listen, OpenOptions, Plugin, Terminal, Window, WindowId, Workspace } from "./index.ts";
+import type { Agent, AgentId, AppSettings, Disposable, Json, Listen, OpenOptions, Plugin, Terminal, Window, WindowId, Workspace } from "./index.ts";
 
 export type { Agent, AgentId, AgentState, Change, Disposable, Json, Listen, OpenOptions, Terminal, TerminalId, Window, WindowId, Workspace, WorkspaceId } from "./index.ts";
 export { API_VERSION } from "./version.ts";
@@ -220,8 +220,8 @@ export interface ViewContext {
     get<T extends Json = Json>(key: string): T;
     /** @since 1.0.0 */
     onDidChange(key: string, listener: (value: Json) => void): Disposable;
-    /** One of cmd's own settings, read only. @since 1.0.0 */
-    getApp<T extends Json = Json>(key: string): T;
+    /** One of cmd's own settings that are API (AppSettings), read only. @since 1.0.0 */
+    getApp<K extends keyof AppSettings>(key: K): AppSettings[K];
   };
 
   /** Talk to your core half. @since 1.0.0 */

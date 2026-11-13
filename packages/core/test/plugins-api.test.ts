@@ -152,7 +152,8 @@ describe("PluginContext", () => {
     r.core.settings.set("plugins.test.all.greeting", "hey");
     expect(got).toEqual(["hello"]);
     expect(await cmd.settings.getApp("theme.appearance")).toBe("dark");
-    await expect(cmd.settings.getApp("plugins.test.all.greeting")).rejects.toThrow('cmd has no setting "plugins.test.all.greeting"');
+    // Only the settings that are API (AppSettings): no other key of cmd's.
+    for (const key of ["plugins.test.all.greeting", "remote.access", "shell.program"]) await expect(cmd.settings.getApp(key as never)).rejects.toThrow(`"${key}" isn't one of cmd's settings plugins read`);
   });
 
   it("notifications go through cmd's", async () => {

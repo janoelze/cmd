@@ -13,6 +13,7 @@ API_VERSION 1.0.0
 ```ts
 const API_VERSION: string  // since 1.0.0
 const APP_EVENTS: readonly AppEventType[]  // since 1.0.0
+const APP_SETTINGS: readonly (keyof AppSettings)[]  // since 1.0.0
 interface Agent  // since 1.0.0
   cwd: string  // since 1.0.0
   id: AgentId  // since 1.0.0
@@ -49,6 +50,14 @@ interface AppEvents  // since 1.0.0
     window: Window
   "workspace.changed": {…}  // since 1.0.0
     workspace: Workspace
+interface AppSettings  // since 1.0.0
+  "font.code": string  // since 1.0.0
+  "font.codeSize": number  // since 1.0.0
+  "font.text": string  // since 1.0.0
+  "font.textSize": number  // since 1.0.0
+  "theme.appearance": "auto" | "dark" | "light"  // since 1.0.0
+  "theme.dark": string  // since 1.0.0
+  "theme.light": string  // since 1.0.0
 interface Caller  // since 1.0.0
   from: "view" | "cli" | "core"  // since 1.0.0
 type Change<T, Id = string> = { type: "updated"; value: T; } | { type: "removed"; id: Id; }  // since 1.0.0
@@ -105,7 +114,7 @@ interface PluginContext  // since 1.0.0
     handle(method: string, handler: (params: Json, caller: Caller) => unknown): Disposable  // since 1.0.0
   readonly settings: {…}  // since 1.0.0
     get<T extends Json = Json>(key: string): Promise<T>  // since 1.0.0
-    getApp<T extends Json = Json>(key: string): Promise<T>  // since 1.0.0
+    getApp<K extends keyof AppSettings>(key: K): Promise<AppSettings[K]>  // since 1.0.0
     onDidChange(key: string, listener: (value: Json) => void): Disposable  // since 1.0.0
   readonly storage: {…}  // since 1.0.0
     delete(key: string): Promise<void>  // since 1.0.0
@@ -150,6 +159,7 @@ interface Terminal  // since 1.0.0
   title: string  // since 1.0.0
   workspace: WorkspaceId  // since 1.0.0
 type TerminalId = string  // since 1.0.0
+const WINDOW_KINDS: readonly WindowKind[]  // since 1.0.0
 interface Window  // since 1.0.0
   id: WindowId  // since 1.0.0
   kind: string  // since 1.0.0
@@ -157,6 +167,7 @@ interface Window  // since 1.0.0
   title: string  // since 1.0.0
   workspace: WorkspaceId  // since 1.0.0
 type WindowId = string  // since 1.0.0
+type WindowKind = "terminal" | "browser" | "files" | "text"  // since 1.0.0
 interface WindowTypeProvider<S extends Record<string, Json> = Record<string, Json>>  // since 1.0.0
   create(input: Record<string, Json>): {…}  // since 1.0.0
     (return): {…}
@@ -229,7 +240,7 @@ interface ViewContext  // since 1.0.0
     on(event: string, listener: (data: Json) => void): Disposable  // since 1.0.0
   readonly settings: {…}  // since 1.0.0
     get<T extends Json = Json>(key: string): T  // since 1.0.0
-    getApp<T extends Json = Json>(key: string): T  // since 1.0.0
+    getApp<K extends keyof AppSettings>(key: K): AppSettings[K]  // since 1.0.0
     onDidChange(key: string, listener: (value: Json) => void): Disposable  // since 1.0.0
   readonly subscriptions: Disposable[]  // since 1.0.0
   readonly terminals: {…}  // since 1.0.0

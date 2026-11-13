@@ -8,7 +8,7 @@
 // answer (handlers with a caller: a throw goes back to that caller). Everything a plugin
 // registers goes into its Scope, undone when it stops.
 
-import { API_VERSION, APP_EVENTS, type Agent, type AppEvents, type AppEventType, type Caller, type Change, type Json, type Plugin, type PluginContext, type Terminal, type Window, type WindowTypeProvider, type Workspace, type OpenTarget as ApiOpenTarget } from "@cmd/api";
+import { API_VERSION, APP_EVENTS, APP_SETTINGS, type Agent, type AppEvents, type AppEventType, type Caller, type Change, type Json, type Plugin, type PluginContext, type Terminal, type Window, type WindowTypeProvider, type Workspace, type OpenTarget as ApiOpenTarget } from "@cmd/api";
 import { isSettingKey, pluginCommandId, pluginKind, pluginSettingKey, type Agent as CoreAgent, type AgentKind, type AppWindow, type DataEvent, type Pane, type PluginManifest, type Workspace as CoreWorkspace } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import type { CoreContext } from "../kernel/context.ts";
@@ -296,9 +296,9 @@ export function createPluginContext(rt: PluginRuntime, deps: ApiDeps, log = logg
         ready = true;
         return scope.add(off);
       },
-      getApp: async <T extends Json>(key: string) => {
-        if (!isSettingKey(key)) throw new Error(`cmd has no setting "${key}"`);
-        return core.settings.settings[key] as T;
+      getApp: async (key) => {
+        if (!APP_SETTINGS.includes(key) || !isSettingKey(key)) throw new Error(`"${key}" isn't one of cmd's settings plugins read (${APP_SETTINGS.join(", ")})`);
+        return core.settings.settings[key] as never;
       },
     },
 

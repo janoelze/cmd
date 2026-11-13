@@ -150,6 +150,7 @@ function fakeApp(info: PluginInfo) {
     call: (async (method: string, params: unknown) => {
       calls.push([method, params]);
       if (method === "plugins.call") return { pong: (params as { params: unknown }).params };
+      if (method === "window.open") return win("x9", (params as { kind: string }).kind);
       return null;
     }) as AppHost["call"],
     onPluginEvent: (fn) => (events.add(fn), () => void events.delete(fn)),
@@ -306,6 +307,13 @@ describe("the ViewContext", () => {
     expect(ctx.settings.get("greeting")).toBe("Hello");
     expect(ctx.workspaces.current()).toEqual({ id: "w1", name: "blog", root: "/src/blog", home: false, open: true, branch: null });
     expect(ctx.windows.list()).toEqual([{ id: "x1", kind: pluginKind("test.hello", "hello"), title: "Hi", workspace: "w1", state: {} }]);
+    // windows.open takes its own windows by their short name, as the core half does, and cmd's kinds as they are.
+    expect((await ctx.windows.open({ kind: "panel" })).kind).toBe(pluginKind("test.hello", "panel"));
+    expect((await ctx.windows.open({ kind: "browser" })).kind).toBe("browser");
+    // Only cmd's settings that are API.
+    app.setState({ settings: { settings: { "theme.appearance": "light" } as never } });
+    expect(ctx.settings.getApp("theme.appearance")).toBe("light");
+    expect(() => ctx.settings.getApp("remote.access" as never)).toThrow(/isn't one of cmd's settings plugins read/);
     // A listener that throws is the plugin's problem, not the app's.
     ctx.windows.onDidChange(() => {
       throw new Error("plugin bug");

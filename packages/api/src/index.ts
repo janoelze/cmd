@@ -75,14 +75,18 @@ export interface Workspace {
 }
 
 /**
- * A window: a terminal, a browser, a file, a widget. `kind` names its type ("terminal",
- * "browser", "plugin:jan.pomodoro/timer"); `state` belongs to that type.
+ * A window: a terminal, a browser, a file, a widget. `state` belongs to its type.
  * @since 1.0.0
  */
 export interface Window {
   /** @since 1.0.0 */
   id: WindowId;
-  /** @since 1.0.0 */
+  /**
+   * Its type, an opaque string: compare it, don't parse it. The kinds that are API are
+   * WINDOW_KINDS ("terminal", "browser", "files", "text") and your own windows' (what
+   * windows.open takes by your window's short name); any other is cmd's to change.
+   * @since 1.0.0
+   */
   kind: string;
   /** @since 1.0.0 */
   title: string;
@@ -179,11 +183,46 @@ export interface WindowTypeProvider<S extends Record<string, Json> = Record<stri
 }
 
 /**
+ * cmd's own window kinds that are API (Window.kind): a terminal, a browser, a file browser, a
+ * text editor. Other kinds of cmd's own windows aren't, and may change.
+ * @since 1.0.0
+ */
+export type WindowKind = "terminal" | "browser" | "files" | "text";
+
+/** The WindowKinds, for code that checks one at run time. @since 1.0.0 */
+export const WINDOW_KINDS: readonly WindowKind[] = ["terminal", "browser", "files", "text"];
+
+/**
  * What to open: a window of a kind (with its input), a path or a URL (routed like `open`).
+ * `kind`: one of your windows by its short name (`contributes.windows[].name`), or a WindowKind.
  * `workspace`: where (default: the one you were last in).
  * @since 1.0.0
  */
 export type OpenOptions = ({ kind: string; input?: Record<string, Json> } | { path: string } | { url: string }) & { workspace?: WorkspaceId };
+
+/**
+ * cmd's own settings a plugin may read (settings.getApp): how cmd looks. No other setting is API.
+ * @since 1.0.0
+ */
+export interface AppSettings {
+  /** "auto" (follow the system), "dark" or "light". @since 1.0.0 */
+  "theme.appearance": "auto" | "dark" | "light";
+  /** The theme's id in dark appearance. @since 1.0.0 */
+  "theme.dark": string;
+  /** The theme's id in light appearance. @since 1.0.0 */
+  "theme.light": string;
+  /** The code font, a CSS font-family list. @since 1.0.0 */
+  "font.code": string;
+  /** The code font's size, px. @since 1.0.0 */
+  "font.codeSize": number;
+  /** The reading font, a CSS font-family list ("": the system font). @since 1.0.0 */
+  "font.text": string;
+  /** The reading font's size, px. @since 1.0.0 */
+  "font.textSize": number;
+}
+
+/** The names of AppSettings, for code that checks one at run time. @since 1.0.0 */
+export const APP_SETTINGS: readonly (keyof AppSettings)[] = ["theme.appearance", "theme.dark", "theme.light", "font.code", "font.codeSize", "font.text", "font.textSize"];
 
 // ── app events ───────────────────────────────────────────
 
@@ -315,8 +354,8 @@ export interface PluginContext {
     get<T extends Json = Json>(key: string): Promise<T>;
     /** One of your settings changed (people change them in Settings → Plugins or settings.json). @since 1.0.0 */
     onDidChange(key: string, listener: (value: Json) => void): Disposable;
-    /** One of cmd's own settings ("theme.appearance"), read only. Secrets are never readable. @since 1.0.0 */
-    getApp<T extends Json = Json>(key: string): Promise<T>;
+    /** One of cmd's own settings that are API (AppSettings), read only. @since 1.0.0 */
+    getApp<K extends keyof AppSettings>(key: K): Promise<AppSettings[K]>;
   };
 
   /** @since 1.0.0 */

@@ -9,6 +9,7 @@
 import type { Agent as ApiAgent, Disposable, Json, OpenOptions, Terminal as ApiTerminal, Window as ApiWindow, Workspace as ApiWorkspace } from "@cmd/api";
 import type { Command as ApiCommand, CommandContext as ApiCommandContext, MenuEntry as ApiMenuEntry, Placement, ToastOptions, ViewContext, WindowHandle, WindowStatus as ApiWindowStatus, WindowViewProvider } from "@cmd/api/view";
 import { API_VERSION } from "@cmd/api/view";
+import { APP_SETTINGS } from "@cmd/api";
 import { pluginCommandId, pluginSettingKey, windowKindOf, type Agent, type AppWindow, type Method, type Pane, type Params, type PluginInfo, type Result, type Settings, type Workspace, type WorkspaceId } from "@cmd/protocol";
 import { isIconName } from "@cmd/ui";
 import type { MenuEntry } from "../lib/context.ts";
@@ -188,6 +189,11 @@ export function createViewContext(info: PluginInfo, host: AppHost): PluginContex
     const w = s.workspaces.get(s.workspaceId);
     return w ? apiWorkspace(w, s.panes.values()) : { id: s.workspaceId, name: "", root: "", home: false, open: true, branch: null };
   };
+  /** A window kind: one of this plugin's windows by its short name, else as given ("browser"), as the core half's. */
+  const kindOf = (kind: string) => {
+    const w = info.contributes.windows.find((x) => x.name === kind);
+    return w ? windowKindOf(id, w) : kind;
+  };
   const settingDef = (key: string) => info.contributes.settings.find((d) => d.key === key);
   const settingValue = (key: string): Json => {
     const v = (host.state().settings.settings as unknown as Record<string, unknown>)[pluginSettingKey(id, key)];
@@ -228,7 +234,7 @@ export function createViewContext(info: PluginInfo, host: AppHost): PluginContex
       onDidChange: (fn) => follow(() => [host.state().windows, host.state().panes], windowsList, fn, "windows.onDidChange"),
       async open(o: OpenOptions) {
         const placement = { workspaceId: o.workspace, openerId: host.selected() ?? undefined };
-        const w = "kind" in o ? await host.call("window.open", { ...placement, kind: o.kind, input: o.input }) : await host.call("window.openTarget", { ...placement, target: "path" in o ? o.path : o.url });
+        const w = "kind" in o ? await host.call("window.open", { ...placement, kind: kindOf(o.kind), input: o.input }) : await host.call("window.openTarget", { ...placement, target: "path" in o ? o.path : o.url });
         if (!w) throw new Error(`Nothing opens ${"path" in o ? o.path : "url" in o ? o.url : "that"}`);
         host.select(w.id);
         return apiWindow(w);
@@ -292,7 +298,10 @@ export function createViewContext(info: PluginInfo, host: AppHost): PluginContex
           }),
         );
       },
-      getApp: <T extends Json>(key: string) => ((host.state().settings.settings as unknown as Record<string, unknown>)[key] ?? null) as T,
+      getApp: (key) => {
+        if (!APP_SETTINGS.includes(key)) throw new Error(`"${key}" isn't one of cmd's settings plugins read (${APP_SETTINGS.join(", ")})`);
+        return (host.state().settings.settings as unknown as Record<string, unknown>)[key] as never;
+      },
     },
 
     rpc: {
