@@ -15,7 +15,6 @@ import type { WindowViewProvider } from "@cmd/api/view";
 import type { AppHost, HandleController, HostCommand, HostState } from "../src/renderer/src/plugins/api.ts";
 import { createViewContext } from "../src/renderer/src/plugins/api.ts";
 import { importMap, shimSource, HOST_GLOBAL } from "../src/renderer/src/plugins/modules.ts";
-import { parseTheme } from "../src/renderer/src/plugins/themes.ts";
 import type { WindowView } from "../src/renderer/src/windows/registry.ts";
 
 vi.mock("electron", () => ({ ipcMain: { handle: () => {} }, protocol: { handle: () => {} } }));
@@ -113,13 +112,6 @@ describe("the test plugin", () => {
       expect(out.outputFiles[0]!.text, `dist/${half}.js`).toBe(fs.readFileSync(path.join(FIXTURE, `dist/${half}.js`), "utf8"));
     }
     expect(fs.readFileSync(path.join(FIXTURE, "dist/view.css"), "utf8")).toBe(fs.readFileSync(path.join(FIXTURE, "src/view.css"), "utf8"));
-  });
-
-  it("has a theme cmd takes", () => {
-    const m = manifest();
-    const t = parseTheme(JSON.parse(fs.readFileSync(path.join(FIXTURE, "themes/sunrise.json"), "utf8")), m.id, m.contributes.themes[0]!);
-    expect(t).toMatchObject({ id: "plugin:test.hello/sunrise", title: "Sunrise", appearance: "light" });
-    expect(parseTheme({ appearance: "dim" }, m.id, m.contributes.themes[0]!)).toEqual({ error: expect.stringContaining("appearance") });
   });
 });
 

@@ -9,7 +9,7 @@ import type { SyntaxColors, TerminalColors, Theme } from "./types.ts";
 import { LIGHT_VARS } from "../tokens.gen.ts";
 
 const themes = new Map<string, Theme>();
-/** The list as allThemes returns it, made again when a theme comes or goes (a plugin's), and who follows that. */
+/** The list as allThemes returns it, made again when a theme comes or goes (a theme file's), and who follows that. */
 let list: Theme[] = [];
 const listListeners = new Set<() => void>();
 const listChanged = () => {
@@ -17,7 +17,7 @@ const listChanged = () => {
   listListeners.forEach((fn) => fn());
 };
 
-/** Add a theme (built-in, or a plugin's at run time); returns how to take it back. */
+/** Add a theme (built-in, or one of your theme files); returns how to take it back. */
 export function registerTheme(theme: Theme): () => void {
   themes.set(theme.id, theme);
   listChanged();
@@ -26,7 +26,7 @@ export function registerTheme(theme: Theme): () => void {
   };
 }
 
-/** Take a theme away (its plugin was turned off); one in use stays applied until the next applyTheme. */
+/** Take a theme away (its file was removed); one in use stays applied until the next applyTheme. */
 export function unregisterTheme(id: string): void {
   if (themes.delete(id)) listChanged();
 }

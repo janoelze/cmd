@@ -1,7 +1,8 @@
 // What a theme is: plain data. One definition drives the CSS tokens (styles.css),
 // xterm.js, CodeMirror and the native window (appearance, background), so a
-// theme can't be half applied. Built-ins register in ./builtin.ts; user and
-// plugin themes will register the same way (registry.ts).
+// theme can't be half applied. Built-ins register in ./builtin.ts; your themes (files the
+// core lists, parsed by protocol's parseTheme into the same shape, ThemeData there: a test keeps
+// the two the same) register the same way (registry.ts).
 
 /** Terminal colours, as xterm.js takes them. */
 export interface TerminalColors {

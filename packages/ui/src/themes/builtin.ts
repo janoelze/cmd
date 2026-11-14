@@ -1,4 +1,4 @@
-// Built-in themes, registered through the same API user and plugin themes will
+// Built-in themes, registered through the same API your themes
 // use. Registration order is the order in the Settings popups.
 
 import { registerTheme } from "./registry.ts";

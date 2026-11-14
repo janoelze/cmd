@@ -222,7 +222,7 @@ function InstalledRow({ p, api, state, onMore, onUninstall, onUpdate }: { p: Plu
 function CommunityRow({ e, have, api, blocked, busy, error, onInstall, onUpdate }: { e: RegistryEntry; have?: PluginInfo; api: string; blocked?: string; busy?: string; error?: string; onInstall: () => void; onUpdate: () => void }) {
   const fits = !api || satisfiesApi(e.api, api);
   const adds = addsLine(e.contributes);
-  const titles = [...e.contributes.windows.map((w) => w.title), ...e.contributes.commands, ...e.contributes.settings, ...e.contributes.themes].join(", ");
+  const titles = [...e.contributes.windows.map((w) => w.title), ...e.contributes.commands, ...e.contributes.settings].join(", ");
   const action = blocked ? (
     <Badge size="sm" tone="danger" tip={blocked}>
       Unavailable

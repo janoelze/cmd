@@ -32,4 +32,5 @@ export * from "./arrange.ts";
 export * from "./stats.ts";
 export * from "./plugins.ts";
 export * from "./plugin-check.ts";
+export * from "./themes.ts";
 export * from "./format.ts";

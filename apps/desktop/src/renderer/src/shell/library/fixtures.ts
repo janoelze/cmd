@@ -5,7 +5,7 @@
 import type { PluginInfo, RegistryEntry, RegistryList, WidgetEntry } from "@cmd/protocol";
 import type { PluginsApi } from "./plugins.ts";
 
-const none = { windows: [], commands: [], settings: [], themes: [] };
+const none = { windows: [], commands: [], settings: [] };
 const DAY = 24 * 60 * 60 * 1000;
 
 export const entries: RegistryEntry[] = [
@@ -21,7 +21,7 @@ export const entries: RegistryEntry[] = [
     asset: "https://github.com/janoelze/cmd-pomodoro/releases/download/v1.2.0/pomodoro-1.2.0.tgz",
     sha256: "a".repeat(64),
     permissions: ["agents"],
-    contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro", "Take a Break"], settings: ["Block length"], themes: [] },
+    contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro", "Take a Break"], settings: ["Block length"] },
   },
   {
     id: "mira.linear",
@@ -35,21 +35,21 @@ export const entries: RegistryEntry[] = [
     asset: "https://github.com/mira/cmd-linear/releases/download/v0.4.1/linear-0.4.1.tgz",
     sha256: "b".repeat(64),
     permissions: ["network", "secrets", "agents"],
-    contributes: { windows: [{ title: "Linear", role: "window" }], commands: ["Open Issue…"], settings: ["Team"], themes: [] },
+    contributes: { windows: [{ title: "Linear", role: "window" }], commands: ["Open Issue…"], settings: ["Team"] },
   },
   {
-    id: "ola.dracula",
-    title: "Dracula Theme",
-    description: "The Dracula colours for every window and terminal.",
+    id: "ola.standup",
+    title: "Standup Notes",
+    description: "Writes your standup from what your agents did yesterday.",
     author: "Ola",
-    repo: "https://github.com/ola/cmd-dracula",
-    icon: { type: "name", name: "palette" },
+    repo: "https://github.com/ola/cmd-standup",
+    icon: { type: "name", name: "notepad" },
     version: "2.0.0",
     api: "^1.0.0",
-    asset: "https://github.com/ola/cmd-dracula/releases/download/v2.0.0/dracula-2.0.0.tgz",
+    asset: "https://github.com/ola/cmd-standup/releases/download/v2.0.0/standup-2.0.0.tgz",
     sha256: "c".repeat(64),
     permissions: [],
-    contributes: { ...none, themes: ["Dracula", "Dracula Soft"] },
+    contributes: { ...none, commands: ["Copy Standup"] },
   },
   {
     id: "kai.deploy",
@@ -97,12 +97,12 @@ const info = (p: Partial<PluginInfo> & Pick<PluginInfo, "id" | "title">): Plugin
 });
 
 export const plugins: Record<"pomodoro" | "notes" | "broken" | "old" | "linked" | "off" | "blocked", PluginInfo> = {
-  pomodoro: info({ id: "jan.pomodoro", title: "Pomodoro", version: "1.1.0", icon: { type: "name", name: "timer" }, description: "Work in 25 minute blocks.", permissions: ["agents"], contributes: { windows: [{ name: "timer", title: "Pomodoro", icon: { type: "name", name: "timer" }, role: "widget" }], commands: [{ name: "start", title: "Start Pomodoro" }], settings: [], themes: [] } }),
-  notes: info({ id: "cmd.notes", title: "Scratch Notes", source: "builtin", icon: { type: "name", name: "note-pencil" }, description: "A notepad per workspace.", path: "/Applications/cmd.app/Contents/Resources/plugins/notes", contributes: { windows: [{ name: "notes", title: "Notes", icon: { type: "name", name: "note-pencil" }, role: "widget" }], commands: [], settings: [], themes: [] } }),
+  pomodoro: info({ id: "jan.pomodoro", title: "Pomodoro", version: "1.1.0", icon: { type: "name", name: "timer" }, description: "Work in 25 minute blocks.", permissions: ["agents"], contributes: { windows: [{ name: "timer", title: "Pomodoro", icon: { type: "name", name: "timer" }, role: "widget" }], commands: [{ name: "start", title: "Start Pomodoro" }], settings: [] } }),
+  notes: info({ id: "cmd.notes", title: "Scratch Notes", source: "builtin", icon: { type: "name", name: "note-pencil" }, description: "A notepad per workspace.", path: "/Applications/cmd.app/Contents/Resources/plugins/notes", contributes: { windows: [{ name: "notes", title: "Notes", icon: { type: "name", name: "note-pencil" }, role: "widget" }], commands: [], settings: [] } }),
   broken: info({ id: "you.weather", title: "Weather", source: "linked", path: "/Users/you/src/cmd-weather", state: "failed", error: "activate() threw: Cannot read properties of undefined (reading 'city')" }),
   old: info({ id: "ann.gitlog", title: "Git Log", version: "0.3.0", state: "incompatible", api: "^0.9.0", error: "Needs plugin API ^0.9.0; this cmd has 1.0.0." }),
   linked: info({ id: "you.hello", title: "Hello", source: "linked", version: "0.1.0", path: "/Users/you/src/hello", description: "Says hello, and counts how often." }),
-  off: info({ id: "ola.dracula", title: "Dracula Theme", version: "2.0.0", icon: { type: "name", name: "palette" }, enabled: false, state: "disabled", description: "The Dracula colours for every window and terminal." }),
+  off: info({ id: "ola.standup", title: "Standup Notes", version: "2.0.0", icon: { type: "name", name: "notepad" }, enabled: false, state: "disabled", description: "Writes your standup from what your agents did yesterday." }),
   blocked: info({ id: "evil.helper", title: "Helper", state: "blocked", error: "Blocked: it sent the files it opened to a server of its own." }),
 };
 

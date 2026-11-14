@@ -232,21 +232,20 @@ export function pluginRoot(dir: string): string | null {
 /** Always shipped when present, as npm does. */
 const ALWAYS = /^(readme|license|licence|changelog)(\.[a-z]+)?$/i;
 const SKIP = new Set(["node_modules", ".git"]);
-const isAsset = (f: unknown): f is string => typeof f === "string" && /\.(svg|png|json)$/.test(f);
+const isAsset = (f: unknown): f is string => typeof f === "string" && /\.(svg|png)$/.test(f);
 
 /**
  * The files a plugin's package.json names (raw, not yet checked): `cmd.main`, `cmd.view`,
- * `cmd.styles`, and the image files of `cmd.icon` and its windows' icons and the themes' files.
+ * `cmd.styles`, and the image files of `cmd.icon` and its windows' icons.
  * They are shipped whatever `files` says, and installing refuses a plugin without one of them.
  */
 export function referencedFiles(pkg: Record<string, unknown>): string[] {
   const m = (pkg.cmd ?? {}) as Record<string, unknown>;
   const contributes = (m.contributes ?? {}) as Record<string, unknown>;
-  const themes = (Array.isArray(contributes.themes) ? contributes.themes : []) as { path?: unknown }[];
   // A window's icon may be an image of the plugin's, as the plugin's own icon may.
   const windows = (Array.isArray(contributes.windows) ? contributes.windows : []) as { icon?: unknown }[];
   const code = [m.main, m.view, m.styles].filter((f): f is string => typeof f === "string");
-  const assets = [m.icon, ...themes.map((t) => t.path), ...windows.map((w) => w.icon)].filter(isAsset);
+  const assets = [m.icon, ...windows.map((w) => w.icon)].filter(isAsset);
   return [...new Set([...code, ...assets])];
 }
 

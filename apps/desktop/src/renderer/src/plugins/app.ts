@@ -1,6 +1,6 @@
-// Plugins in an app window, wired up once (main.tsx): the core's list (list.ts), their themes
-// (themes.ts), their view halves (loader.ts) over the app as AppHost (api.ts), and window types
-// that come and go with them (window.typesChanged).
+// Plugins in an app window, wired up once (main.tsx): the core's list (list.ts), their view
+// halves (loader.ts) over the app as AppHost (api.ts), and window types that come and go with
+// them (window.typesChanged). Themes aren't plugins: lib/user-themes.ts.
 
 import { toast } from "@cmd/ui";
 import { cmd } from "../lib/bridge.ts";
@@ -14,7 +14,6 @@ import { onPluginList, pluginById, pluginList, startPluginList } from "./list.ts
 import { reloadView, syncViews, type LoaderDeps } from "./loader.ts";
 import { HOST_GLOBAL, shimSources } from "./modules.ts";
 import { pluginWindowComponent } from "./PluginView.tsx";
-import { followPluginThemes } from "./themes.ts";
 
 const pluginEvents = new Set<(plugin: string, event: string, data: unknown) => void>();
 
@@ -64,7 +63,6 @@ export function startPlugins(): void {
   if (started) return;
   started = true;
   startPluginList();
-  followPluginThemes();
   cmd.onEvent((e) => {
     if (e.type === "plugins.event") for (const fn of pluginEvents) fn(e.plugin, e.event, e.data);
     else if (e.type === "window.typesChanged") (setWindowTypes(e.types), windowTypesChanged());

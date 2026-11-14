@@ -1,6 +1,6 @@
 // Copies the app's own checks into the community index's template (registry/scripts/vendor/), so
-// its CI validates entries with the very code cmd installs with: the manifest and index parsers
-// (protocol plugin-check.ts, plugins.ts, icons.gen.ts) and the archive reader (core
+// its CI validates entries with the very code cmd installs with: the manifest, index and theme
+// parsers (protocol plugin-check.ts, plugins.ts, themes.ts, icons.gen.ts) and the archive reader (core
 // plugins/archive.ts), types stripped by Node, `.ts` imports made `.mjs`. The standalone registry
 // repo copies registry/ as is, vendor/ included; run this after changing any of those files
 // (test/registry.test.ts fails while the copy is stale).
@@ -19,6 +19,7 @@ const OUT = path.join(root, "registry", "scripts", "vendor");
 export const SOURCES = {
   "packages/protocol/src/plugin-check.ts": "plugin-check.mjs",
   "packages/protocol/src/plugins.ts": "plugins.mjs",
+  "packages/protocol/src/themes.ts": "themes.mjs",
   "packages/protocol/src/icons.gen.ts": "icons.gen.mjs",
   "packages/core/src/plugins/archive.ts": "archive.mjs",
 };

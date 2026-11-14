@@ -36,8 +36,8 @@ const CODES: Record<PluginStoreError["code"], RpcCode> = {
   unreachable: "unavailable",
 };
 
-/** A store call, its refusals as RPC errors (their messages are for people, as they are). */
-async function rpc<T>(fn: () => Promise<T>): Promise<T> {
+/** A store call, its refusals as RPC errors (their messages are for people, as they are). The themes feature's too. */
+export async function rpc<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
@@ -54,8 +54,8 @@ export function callerOf(core: Pick<CoreContext, "server">, conn: Connection | n
 
 const stores = new WeakMap<PluginHost, PluginStore>();
 
-/** The host's store, made the first time it's needed (the host's folders are known once it started). */
-function storeOf(core: CoreContext): PluginStore {
+/** The host's store, made the first time it's needed (the host's folders are known once it started). Its registry is the themes feature's too: one index, one copy. */
+export function storeOf(core: CoreContext): PluginStore {
   const host = core.plugins;
   let s = stores.get(host);
   if (s) return s;
@@ -71,11 +71,21 @@ function storeOf(core: CoreContext): PluginStore {
   return s;
 }
 
-/** The copy of the index in hand, applied: blocked plugins stop, installed ones learn their updates. */
-async function applyIndex(core: CoreContext, s: PluginStore): Promise<void> {
+/** Who wants to hear that the index was read (the themes feature: its blocklist reaches installed themes). */
+const indexListeners = new WeakMap<CoreContext["plugins"], Set<() => void>>();
+export function onIndexApplied(core: CoreContext, fn: () => void): () => void {
+  let set = indexListeners.get(core.plugins);
+  if (!set) indexListeners.set(core.plugins, (set = new Set()));
+  set.add(fn);
+  return () => set.delete(fn);
+}
+
+/** The copy of the index in hand, applied: blocked plugins stop, installed ones learn their updates, and blocked themes stop (themes/feature.ts). */
+export async function applyIndex(core: CoreContext, s: PluginStore): Promise<void> {
   const updates = s.updatesFor(s.installed());
   core.plugins.setUpdates(updates);
-  await core.plugins.setBlocked(s.registry.cached()?.blocked ?? []);
+  await core.plugins.setBlocked((s.registry.cached()?.blocked ?? []).filter((b) => (b.kind ?? "plugin") === "plugin"));
+  for (const fn of indexListeners.get(core.plugins) ?? []) fn();
 }
 
 export const pluginsFeature = {

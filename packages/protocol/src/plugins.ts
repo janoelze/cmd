@@ -1,12 +1,13 @@
-// Plugins: folders with a package.json that add windows, commands, settings
-// and themes to cmd, through the versioned API in @cmd/api. Here, what the core, the app, the
-// CLI and the registry's CI share: the manifest and its validation, the API range check, the
+// Plugins: folders with a package.json that add windows, commands and settings to cmd,
+// through the versioned API in @cmd/api (themes are data, not plugins: themes.ts). Here, what
+// the core, the app, the CLI and the registry's CI share: the manifest and its validation, the API range check, the
 // permissions people see before they install, the community index, and the plugins.* methods,
 // events and settings (taken into Methods, CoreEvent and SETTINGS_SCHEMA like Workspace Actions).
 // Checking manifests and the index, the API range and generated icons: plugin-check.ts.
 
 import type { OpenRuleInfo, WindowTypeInfo } from "./model.ts";
 import type { Def } from "./settings.ts";
+import type { ThemeEntry } from "./themes.ts";
 
 /** What the menu, the Library and Settings call them; one place to rename. */
 export const PLUGINS_TITLE = "Plugins";
@@ -124,20 +125,11 @@ export interface PluginCommandContribution {
 /** A setting a plugin adds, as cmd's own are declared; its key is `plugins.<id>.<key>`. */
 export type PluginSettingContribution = { key: string; title: string } & Def;
 
-/** A theme a plugin adds: a JSON file in the format of @cmd/ui/themes/types. */
-export interface PluginThemeContribution {
-  name: string;
-  title: string;
-  /** Relative to the plugin's folder. */
-  path: string;
-}
-
 /** What a plugin adds, read from its manifest without running it. */
 export interface PluginContributes {
   windows: PluginWindowContribution[];
   commands: PluginCommandContribution[];
   settings: PluginSettingContribution[];
-  themes: PluginThemeContribution[];
 }
 
 /** A plugin's package.json, checked and with its defaults filled in (parsePluginManifest). */
@@ -212,7 +204,6 @@ export interface RegistryContributes {
   windows: { title: string; role: "widget" | "window" }[];
   commands: string[];
   settings: string[];
-  themes: string[];
 }
 
 /** A plugin in the community index: where its prebuilt release is and its sha256. */
@@ -238,18 +229,21 @@ export interface RegistryEntry {
   contributes: RegistryContributes;
 }
 
-/** A plugin (some versions of it, a range) that cmd refuses and turns off where installed. */
+/** A plugin or theme (some versions of it, a range) that cmd refuses and turns off where installed. */
 export interface RegistryBlock {
+  /** What it blocks; absent: a plugin. A theme's block without `versions` also turns off an installed copy (a theme file has no version). */
+  kind?: "plugin" | "theme";
   id: string;
   /** A semver range of its versions; absent: every version. */
   versions?: string;
   reason: string;
 }
 
-/** The community index (index.json in the registry repo). */
+/** The community index (index.json in the registry repo): plugins, and themes beside them (themes.ts). */
 export interface RegistryIndex {
   version: 1;
   plugins: RegistryEntry[];
+  themes: ThemeEntry[];
   blocked: RegistryBlock[];
 }
 
@@ -271,7 +265,7 @@ export interface RegistryList {
 /** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. */
 export const PLUGINS_SETTINGS = {
   "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off stops the plugins you added. Ones that come with cmd keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
-  "plugins.registry": { title: "Community plugins", type: "string", code: true, default: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", description: "Where the Library finds plugins to install." },
+  "plugins.registry": { title: "Community index", type: "string", code: true, default: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", description: "Where the Library finds plugins and themes to install." },
 } as const satisfies Record<string, Def>;
 
 /** Plugins' events, part of CoreEvent (rpc.ts). */

@@ -9,13 +9,13 @@ import { ErrorBoundary, installScrollbars, installTooltips } from "@cmd/ui";
 import "@cmd/ui/themes/builtin";
 import { bootTheme } from "@cmd/ui/themes";
 import { SettingsWindow } from "./SettingsWindow.tsx";
-import { followPluginThemes } from "../plugins/themes.ts";
+import { followUserThemes } from "../lib/user-themes.ts";
 
 installErrorReporting();
 bootTheme();
 installScrollbars({ always: cmd.scrollBars === "always" });
 installTooltips();
-followPluginThemes();
+followUserThemes();
 
 // The menu bar sends the edit commands it can't do natively (main/menu.ts); ⌘W closes in main.
 cmd.onCommand((id) => {

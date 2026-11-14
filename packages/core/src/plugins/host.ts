@@ -37,7 +37,7 @@ const ACTIVATE_WAIT_MS = 3000;
 /** How long a deactivate may take before the plugin is let go anyway. */
 const DEACTIVATE_WAIT_MS = 2000;
 
-const EMPTY = { windows: [], commands: [], settings: [], themes: [] };
+const EMPTY = { windows: [], commands: [], settings: [] };
 
 /** One activation: what it registered, its module and its context. */
 interface Run {

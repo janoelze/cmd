@@ -131,7 +131,7 @@ export async function packPlugin(dir: string, o: { out?: string } = {}): Promise
     asset: `${repo?.startsWith("https://github.com/") ? repo : "https://github.com/you/your-plugin"}/releases/download/v${m.version}/${path.basename(file)}`,
     sha256: hash,
     permissions: m.permissions,
-    contributes: { windows: m.contributes.windows.map((w) => ({ title: w.title, role: w.role })), commands: m.contributes.commands.map((c) => c.title), settings: m.contributes.settings.map((s) => s.title), themes: m.contributes.themes.map((t) => t.title) },
+    contributes: { windows: m.contributes.windows.map((w) => ({ title: w.title, role: w.role })), commands: m.contributes.commands.map((c) => c.title), settings: m.contributes.settings.map((s) => s.title) },
   };
   // In index.json the icon is a name or an https URL, not the parsed shape.
   const json: Record<string, unknown> = { ...entry, icon: m.icon.type === "name" ? m.icon.name : undefined };

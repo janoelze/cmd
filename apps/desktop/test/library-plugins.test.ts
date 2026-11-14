@@ -66,7 +66,7 @@ it("shows the index: installable, installed, needing another cmd, blocked", asyn
   const community = rows(el).slice(1);
   expect(community[0]).toMatch(/Pomodoro.*Jan Oelze · 1\.2\.0.*Installed/);
   expect(community[1]).toMatch(/Linear Issues.*Network.*Secrets.*Agents.*Install$/);
-  expect(community[2]).toContain("2 themes");
+  expect(community[2]).toContain("1 command");
   expect(community[3]).toContain("Needs a newer cmd");
   expect(community[4]).toMatch(/Helper.*Unavailable.*sent the files/);
   expect(el.textContent).toContain("Updated 2 h ago");
@@ -139,13 +139,13 @@ it("says when it's offline, keeping what the index last listed, and when plugins
 });
 
 it("filters by the search", async () => {
-  const el = await mount({ client: fakeApi({ registry: registry() }), query: "theme" });
+  const el = await mount({ client: fakeApi({ registry: registry() }), query: "standup" });
   expect(rows(el).map((r) => r.split(/[A-Z][a-z]+ ·/)[0])).toHaveLength(1);
-  expect(el.textContent).toContain("Dracula Theme");
+  expect(el.textContent).toContain("Standup Notes");
 });
 
 it("words what plugins add and how long ago", () => {
-  expect(addsLine({ windows: [1], commands: [1, 2], settings: [], themes: [] })).toBe("1 window, 2 commands");
+  expect(addsLine({ windows: [{ role: "window" }], commands: [1, 2], settings: [] })).toBe("1 window, 2 commands");
   expect(ago(1000, 1000 + 90 * 60 * 1000)).toBe("2 h ago");
   expect(ago(0, 30 * 60 * 60 * 1000)).toBe("yesterday");
 });

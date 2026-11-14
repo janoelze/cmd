@@ -13,6 +13,7 @@ import { usageFeature } from "../data/sources/usage.ts";
 import { operatorFeature } from "../operator/feature.ts";
 import { toolsFeature } from "../tools/feature.ts";
 import { pluginsFeature } from "../plugins/feature.ts";
+import { themesFeature } from "../themes/feature.ts";
 
 /** Services the core makes from a feature (its field), without an import of its own each. */
 export { createStats } from "../stats/feature.ts";
@@ -29,7 +30,7 @@ export interface Feature {
   dispose?(ctx: CoreContext): void;
 }
 
-export const FEATURES = [journalFeature, actionsFeature, quickFeature, usageFeature, statsFeature, toolsFeature, operatorFeature, pluginsFeature] as const satisfies readonly Feature[];
+export const FEATURES = [journalFeature, actionsFeature, quickFeature, usageFeature, statsFeature, toolsFeature, operatorFeature, pluginsFeature, themesFeature] as const satisfies readonly Feature[];
 /** The same list, as plain Features (what loops over it need). */
 export const ALL: readonly Feature[] = FEATURES;
 

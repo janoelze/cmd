@@ -1,6 +1,6 @@
 // The plugins the core knows (plugins.list), kept current from plugins.changed, for every page
-// that needs them: the app window (view halves, commands, themes, a window whose plugin is off)
-// and the Settings window (themes, each plugin's settings). A core without plugins lists none.
+// that needs them: the app window (view halves, commands, a window whose plugin is off) and the
+// Settings window (each plugin's settings). A core without plugins lists none.
 
 import { useSyncExternalStore } from "react";
 import type { PluginInfo } from "@cmd/protocol";

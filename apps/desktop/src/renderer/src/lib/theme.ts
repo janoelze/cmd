@@ -39,5 +39,5 @@ function sync(): void {
 
 // Auto: the system switched between light and dark.
 systemDark.addEventListener("change", sync);
-// A plugin's theme came (a setting may name it) or went (back to the built-in).
+// One of your themes came (a setting may name it) or went (back to the built-in).
 onThemesChange(sync);

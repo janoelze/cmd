@@ -126,15 +126,15 @@ describe("archive", () => {
     }
     expect(shippedFiles(dir, { cmd: { main: "dist/main.js", view: "dist/view.js" } })).toEqual(["README.md", "dist/main.js", "dist/view.js", "package.json"]);
     expect(shippedFiles(dir, { files: ["src"], cmd: {} })).toEqual(["README.md", "package.json", "src/main.ts"]);
-    // Images and theme files the manifest names: the plugin's icon, a window's, a theme.
-    for (const f of ["icon.png", "panel.svg", "themes/dusk.json"]) {
+    // Images the manifest names: the plugin's icon, a window's.
+    for (const f of ["icon.png", "panel.svg"]) {
       fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       fs.writeFileSync(path.join(dir, f), "x");
     }
-    const contributes = { windows: [{ name: "panel", icon: "panel.svg" }, { name: "named", icon: "timer" }], themes: [{ name: "dusk", path: "themes/dusk.json" }] };
-    expect(shippedFiles(dir, { cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "icon.png", "package.json", "panel.svg", "themes/dusk.json"]);
+    const contributes = { windows: [{ name: "panel", icon: "panel.svg" }, { name: "named", icon: "timer" }] };
+    expect(shippedFiles(dir, { cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "icon.png", "package.json", "panel.svg"]);
     // What the manifest names is shipped even when `files` leaves it out.
-    expect(shippedFiles(dir, { files: ["dist"], cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "dist/main.js", "dist/view.js", "icon.png", "package.json", "panel.svg", "themes/dusk.json"]);
+    expect(shippedFiles(dir, { files: ["dist"], cmd: { icon: "icon.png", contributes } })).toEqual(["README.md", "dist/main.js", "dist/view.js", "icon.png", "package.json", "panel.svg"]);
     fs.symlinkSync("/etc/passwd", path.join(dir, "dist", "pw"));
     expect(() => shippedFiles(dir, { cmd: { main: "dist/main.js" } })).toThrow(/is a link/);
     fs.rmSync(path.join(dir, "dist", "pw"));
@@ -255,7 +255,7 @@ describe("install", () => {
     const windows = { windows: [{ name: "w", title: "Pomodoro", role: "widget" }] };
     const withView = (m: object) => pluginTgz(m, { "dist/view.js": "" });
     const tgz2 = withView({ ...manifest(), cmd: { ...manifest().cmd, view: "dist/view.js", contributes: windows } });
-    const summary = (role: string) => ({ contributes: { windows: [{ title: "Pomodoro", role }], commands: [], settings: [], themes: [] } });
+    const summary = (role: string) => ({ contributes: { windows: [{ title: "Pomodoro", role }], commands: [], settings: [] } });
     await expect(store({ url: writeIndex([entryFor(tgz2, summary("window"))], [], "w.json"), stateDir: path.join(tmp, "s3") }).s.install({ id: "jan.pomodoro" })).rejects.toThrow(/other things than the community index says/);
     expect(await store({ url: writeIndex([entryFor(tgz2, summary("widget"))], [], "ok.json"), stateDir: path.join(tmp, "s4") }).s.install({ id: "jan.pomodoro" })).toMatchObject({ id: "jan.pomodoro" });
   });

@@ -149,6 +149,10 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "plugins.update": "never",
   "plugins.link": "never",
   "plugins.unlink": "never",
+  "themes.list": "read", // an agent may see your themes; installing them is yours
+  "themes.registry": "never",
+  "themes.install": "never",
+  "themes.uninstall": "never",
   "quick.list": "never", // no tool runs Quick Commands yet (docs/58)
   "quick.save": "never",
   "quick.remove": "never",

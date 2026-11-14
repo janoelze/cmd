@@ -139,10 +139,10 @@ export function usePlugins(api: PluginsApi = livePluginsApi): PluginsState {
 }
 
 /** "Pomodoro widget, 2 commands, 1 setting": what a plugin adds, from its titles. */
-export function addsLine(c: { windows: { role: "widget" | "window" }[]; commands: unknown[]; settings: unknown[]; themes: unknown[] }): string {
+export function addsLine(c: { windows: { role: "widget" | "window" }[]; commands: unknown[]; settings: unknown[] }): string {
   const n = (k: number, one: string, many = `${one}s`) => (k ? `${k} ${k === 1 ? one : many}` : null);
   const widgets = c.windows.filter((w) => w.role === "widget").length;
-  return [n(widgets, "widget"), n(c.windows.length - widgets, "window"), n(c.commands.length, "command"), n(c.settings.length, "setting"), n(c.themes.length, "theme")].filter(Boolean).join(", ");
+  return [n(widgets, "widget"), n(c.windows.length - widgets, "window"), n(c.commands.length, "command"), n(c.settings.length, "setting")].filter(Boolean).join(", ");
 }
 
 /** Whether an entry or plugin matches a search: every word somewhere in its words. */

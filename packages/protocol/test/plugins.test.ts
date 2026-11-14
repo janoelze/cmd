@@ -47,7 +47,6 @@ describe("parsePluginManifest", () => {
           windows: [{ name: "timer", title: "Pomodoro", icon: "timer", role: "widget", description: "Work in 25 minute blocks.", opens: { extensions: ["pomo"] } }],
           commands: [{ name: "start", title: "Start Pomodoro", keys: "CmdOrCtrl+Alt+P" }],
           settings: [{ key: "minutes", title: "Block length", type: "number", default: 25, min: 1, description: "Minutes per block." }],
-          themes: [{ name: "tomato", title: "Tomato", path: "themes/tomato.json" }],
         },
       }),
     );
@@ -61,7 +60,7 @@ describe("parsePluginManifest", () => {
 
   it("needs only a name, version, engines and the cmd block's id and title", () => {
     const r = parsePluginManifest(manifest());
-    expect(r.ok && r.value).toMatchObject({ permissions: [], contributes: { windows: [], commands: [], settings: [], themes: [] }, icon: { type: "generated" } });
+    expect(r.ok && r.value).toMatchObject({ permissions: [], contributes: { windows: [], commands: [], settings: [] }, icon: { type: "generated" } });
   });
 
   it("says every problem at once, each with where it is", () => {
@@ -103,7 +102,7 @@ describe("parsePluginManifest", () => {
             { key: "mode", title: "M", type: "enum", options: ["a", "b"], default: "c", description: "d" },
             { key: "x", title: "X", type: "color", default: "", description: "d" },
           ],
-          themes: [{ name: "t", title: "T", path: "/abs.json" }],
+          themes: [{ name: "t", title: "T", path: "t.json" }],
           menus: [],
         },
       }),
@@ -115,7 +114,7 @@ describe("parsePluginManifest", () => {
         expect.stringMatching(/^cmd\.contributes\.settings\[0\]\.default: must be a number/),
         expect.stringMatching(/^cmd\.contributes\.settings\[1\]\.default: must be one of options/),
         expect.stringMatching(/^cmd\.contributes\.settings\[2\]\.type: /),
-        expect.stringMatching(/^cmd\.contributes\.themes\[0\]\.path: /),
+        expect.stringMatching(/^cmd\.contributes\.themes: themes aren't part of plugins/),
         expect.stringMatching(/^cmd\.contributes\.menus: isn't a field/),
       ]),
     );
@@ -235,7 +234,7 @@ describe("parseRegistryIndex", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.problems).toEqual([]);
-    expect(r.index.plugins[0]).toMatchObject({ id: "jan.pomodoro", icon: { type: "generated" }, contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro"], settings: [], themes: [] } });
+    expect(r.index.plugins[0]).toMatchObject({ id: "jan.pomodoro", icon: { type: "generated" }, contributes: { windows: [{ title: "Pomodoro", role: "widget" }], commands: ["Start Pomodoro"], settings: [] } });
     expect(blockedBy(r.index, "jan.pomodoro", "1.0.5")?.reason).toBe("Crashed cmd.");
     expect(blockedBy(r.index, "jan.pomodoro", "1.2.0")).toBeNull();
     expect(blockedBy(r.index, "bad.actor", "9.9.9")?.reason).toBe("Took your keys.");

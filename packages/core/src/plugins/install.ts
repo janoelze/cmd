@@ -90,10 +90,10 @@ export function readManifest(dir: string): PluginManifest {
 }
 
 /** What a manifest asks for and adds, as an index entry says it (to compare the two). */
-const promises = (m: { permissions: readonly string[]; contributes: { windows: readonly { title: string; role: string }[]; commands: readonly { title: string }[] | readonly string[]; settings: readonly { title: string }[] | readonly string[]; themes: readonly { title: string }[] | readonly string[] } }) => {
+const promises = (m: { permissions: readonly string[]; contributes: { windows: readonly { title: string; role: string }[]; commands: readonly { title: string }[] | readonly string[]; settings: readonly { title: string }[] | readonly string[] } }) => {
   const titles = (l: readonly ({ title: string } | string)[]) => l.map((x) => (typeof x === "string" ? x : x.title)).sort();
   const c = m.contributes;
-  return JSON.stringify([[...m.permissions].sort(), c.windows.map((w) => `${w.role}:${w.title}`).sort(), titles(c.commands), titles(c.settings), titles(c.themes)]);
+  return JSON.stringify([[...m.permissions].sort(), c.windows.map((w) => `${w.role}:${w.title}`).sort(), titles(c.commands), titles(c.settings)]);
 };
 
 /** Staging and replaced folders an interrupted install left, an hour old (another instance may be installing now). */

@@ -169,6 +169,10 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "plugins.update": "never",
   "plugins.link": "never",
   "plugins.unlink": "never",
+  "themes.list": "never", // themes are the Mac's: a paired device draws in the Mac's theme (theme.updated)
+  "themes.registry": "never",
+  "themes.install": "never",
+  "themes.uninstall": "never",
   "quick.list": "never", // Quick Commands are the Mac's for now (docs/58)
   "quick.save": "never",
   "quick.remove": "never",
@@ -565,6 +569,7 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "plugins.changed":
     case "plugins.event": // to the Mac's app, where plugins' views run
     case "window.typesChanged":
+    case "themes.changed": // the Mac's own themes
     case "stats.changed":
     case "operator.changed":
     case "tool.acting": // approvals are answered on this Mac

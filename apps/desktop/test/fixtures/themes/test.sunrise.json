@@ -1,4 +1,6 @@
 {
+  "id": "test.sunrise",
+  "title": "Sunrise",
   "appearance": "light",
   "colors": {
     "bg": "#fbf3e8", "bgSidebar": "#f6ead9", "bgElevated": "#fffaf2", "well": "#fffdf9",

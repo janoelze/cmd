@@ -18,6 +18,7 @@ import { hook } from "./hook.ts";
 import { TOOLS_HELP, toolsCommand } from "./tools.ts";
 import { QUICK_HELP, quickCommand } from "./quick.ts";
 import { PLUGINS_HELP, pluginLocal, pluginsCommand } from "./plugins.ts";
+import { THEMES_HELP, themeLocal, themesCommand } from "./themes.ts";
 import { printTree, short, tilde } from "./tree.ts";
 
 const HELP = `cmd — terminal + agent workbench
@@ -61,6 +62,7 @@ ${STATS_HELP}
   widget list | add <widget>          the Widget Library; put a widget in a workspace
   widget new|check|run|preview [dir]  make and check Magic widget folders (cmd widget --help)
 ${PLUGINS_HELP}
+${THEMES_HELP}
   settings [get KEY | set KEY VALUE | reset KEY | path] [--json]
                                       list or change settings (applies live)
   settings secret KEY [--clear]       store an API key from stdin (pbpaste | cmd settings secret
@@ -70,7 +72,7 @@ ${REMOTE_HELP}
 env: ${ENV.socket} (default ${defaultSocketPath()})
 exit: 0 done, 1 failed, 2 bad usage (or a core of another version), 3 not found, 4 turned off, 5 not allowed, 6 the core doesn't have it`;
 
-const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "help"]);
+const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "help"]);
 
 /**
  * `cmd .`, `cmd ~/src/x`, `cmd ../y`: a folder to open as a workspace. A command name
@@ -121,6 +123,7 @@ const { values: opt, positionals: pos } = parseArgs({
     "git-root": { type: "boolean" },
     clear: { type: "boolean" }, yes: { type: "boolean" },
     refresh: { type: "boolean" },
+    sha256: { type: "string" }, // cmd theme install URL
     scope: { type: "string" },
     raw: { type: "boolean" },
     follow: { type: "boolean", short: "f" },
@@ -159,6 +162,7 @@ async function main(): Promise<number> {
   if (cmd === "magic") return (await import("./magic.ts")).magicCommand(argv.slice(1));
   if (cmd === "widget") return (await import("./widget.ts")).widgetCommand(argv.slice(1));
   if (cmd === "plugin" && ["validate", "pack", "new"].includes(pos[0] ?? "")) return pluginLocal(pos, opt)!; // a plugin's folder, no core
+  if (cmd === "theme" && pos[0] === "validate") return themeLocal(pos)!; // a theme file, no core
 
   const conn = await connectWaiting().catch(() => {
     console.error(`cmd: no core running at ${defaultSocketPath()} (start it with: pnpm core)`);
@@ -213,6 +217,8 @@ async function run({ client, closed }: Connection): Promise<number> {
     case "quick": return quickCommand(client, pos, opt, callerPaneId); // Quick Commands (docs/58)
     case "plugin": // plugins (protocol plugins.ts)
       return pluginsCommand(client, pos, opt);
+    case "theme": // themes (protocol themes.ts)
+      return themesCommand(client, pos, opt);
     case "identify": {
       const paneId = process.env[ENV.paneId];
       if (!paneId) return fail("not inside a cmd pane");

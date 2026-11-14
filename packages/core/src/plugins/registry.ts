@@ -160,7 +160,7 @@ export function createRegistry(o: RegistryOptions): Registry {
   const answer = (url: string, c: Cached | null, error?: string): RegistryList => ({
     url,
     entries: c?.index.plugins ?? [],
-    blocked: c?.index.blocked ?? [],
+    blocked: (c?.index.blocked ?? []).filter((b) => (b.kind ?? "plugin") === "plugin"),
     fetchedAt: c?.fetchedAt ?? null,
     ...(error ? { error } : {}),
   });

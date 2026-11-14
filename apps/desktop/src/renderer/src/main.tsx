@@ -8,6 +8,7 @@ import "./windows/builtin.tsx"; // built-in window views (browser, files, text)
 import "./shell/commands/index.ts"; // the app's commands
 import "./lib/presence.ts"; // focus time stops while cmd is in the background (docs/49)
 import { startPlugins } from "./plugins/app.ts";
+import { followUserThemes } from "./lib/user-themes.ts";
 import { App } from "./shell/App.tsx";
 import { TOPBAR_HEIGHT } from "../../shared/chrome.ts";
 import { cmd } from "./lib/bridge.ts";
@@ -23,6 +24,7 @@ installScrollbars({ always: cmd.scrollBars === "always" });
 installTooltips();
 installDrops();
 startPlugins();
+followUserThemes();
 
 // macOS draws the traffic lights over the page; elsewhere the platform's frame sits above it.
 document.documentElement.classList.add(navigator.platform.startsWith("Mac") ? "platform-mac" : "platform-other");

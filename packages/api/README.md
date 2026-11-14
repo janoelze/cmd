@@ -1,6 +1,6 @@
 # Writing a cmd plugin
 
-A plugin adds windows, widgets, commands, settings and themes to [cmd](https://github.com/janoelze/cmd). It is a folder with a `package.json` and up to two bundles: a **core half** that runs in cmd's background process, and a **view half** that draws in the app. Both get the plugin API, `@cmd/api`, as the argument to `activate(cmd)`.
+A plugin adds windows, widgets, commands and settings to [cmd](https://github.com/janoelze/cmd). It is a folder with a `package.json` and up to two bundles: a **core half** that runs in cmd's background process, and a **view half** that draws in the app. Both get the plugin API, `@cmd/api`, as the argument to `activate(cmd)`.
 
 Plugins are trusted code: they run with cmd's full access to the Mac, with no sandbox ([the trust model](#the-trust-model)). The design is in [docs/61](../../docs/61-plugins.md).
 
@@ -56,7 +56,7 @@ A plugin's `package.json` is its manifest. The standard fields are checked; ever
 | `view` | The view half: a path ending in `.js` or `.mjs`. Optional, but required when you contribute windows. |
 | `styles` | A stylesheet loaded with the view half: a path ending in `.css`. Optional. |
 | `permissions` | What the plugin says it does, shown before install: any of `network`, `files`, `shell`, `terminals`, `agents`, `secrets`. Disclosure only: nothing enforces it. |
-| `contributes` | `windows`, `commands`, `settings`, `themes`, each a list. All optional. |
+| `contributes` | `windows`, `commands`, `settings`, each a list. All optional. (Themes are their own files, not plugins: below.) |
 
 Paths are relative to the plugin's folder: no leading `/`, no `\`, no `..`.
 
@@ -95,23 +95,7 @@ Declared like cmd's own settings; the key is stored as `plugins.<id>.<key>` in `
 | `default` | Required, of that type (within `min` and `max`; one of `options`). |
 | per type | string: `multiline`, `placeholder`, `code`. number: `min`, `max`, `step`, `unit`. enum: `options` (required, strings), `labels` (option to text). |
 
-### `contributes.themes`
-
-`{ "name", "title", "path" }` with `path` a `.json` in the folder. The theme is listed in the theme pickers (Settings → Appearance) as `plugin:<id>/<name>` and can be chosen for `theme.dark` or `theme.light`. The file:
-
-```json
-{
-  "appearance": "light",
-  "colors": { "bg": "#fbf3e8", "bgSidebar": "…", "bgElevated": "…", "well": "…", "text": "…", "textDim": "…", "icon": "…",
-              "accent": "…", "link": "…", "match": "…", "ink": "…", "scrim": "…",
-              "stateNeeds": "…", "stateDone": "…", "stateWorking": "…", "stateIdle": "…" },
-  "terminal": { "foreground": "…", "cursor": "…", "selectionBackground": "…",
-                "black": "…", "red": "…", "green": "…", "yellow": "…", "blue": "…", "magenta": "…", "cyan": "…", "white": "…",
-                "brightBlack": "…", "brightRed": "…", "brightGreen": "…", "brightYellow": "…", "brightBlue": "…", "brightMagenta": "…", "brightCyan": "…", "brightWhite": "…" }
-}
-```
-
-Every key is a string; `appearance` is `"dark"` or `"light"`; an optional `"title"` overrides the manifest's. The test plugin's `themes/sunrise.json` is a complete one.
+A theme isn't part of a plugin: it is data, one `.json` file of its own that people install from the Library's Themes area or with `cmd theme install` (docs/62-themes.md in the repository; `cmd theme validate` checks one and prints its entry for the community index). A manifest that still lists `contributes.themes` is refused with a pointer to that.
 
 ## The core half
 
@@ -382,7 +366,7 @@ Anything else you import (a date library, a parser) is bundled in. Only the view
 - **Logic:** keep it in plain functions that take what they need (a `cmd`-shaped object, or just values) and test those with your runner; your halves become thin glue.
 - **Against cmd:** `cmd plugin call <id> <method> '<json>'` and `cmd plugin run plugin:<id>.<name>` drive the core half from a script; `cmd plugin info <id> --json` shows state and error.
 - **Types:** `tsc --noEmit` with the scaffold's `tsconfig.json` checks you against the API of the cmd that made it.
-- **The reference:** cmd's own test plugin, `apps/desktop/test/fixtures/plugins/hello` in the repository, uses plain DOM and React windows, commands in both halves, a setting, a theme, storage, an app event and rpc.
+- **The reference:** cmd's own test plugin, `apps/desktop/test/fixtures/plugins/hello` in the repository, uses plain DOM and React windows, commands in both halves, a setting, storage, an app event and rpc.
 
 ## Packaging
 
@@ -391,7 +375,7 @@ npm run build
 cmd plugin pack            # writes <name>-<version>.tgz, prints its sha256 and an entry for the community index
 ```
 
-`pack` checks the manifest and that the files it names exist, then packs `package.json`, the README, LICENSE and CHANGELOG, and either what `files` in `package.json` lists (files and folders, no globs) or, without `files`, the folders of `main`, `view` and `styles`; and always every file the manifest names (`main`, `view`, `styles`, icons, theme files), whatever `files` says. Installing refuses a plugin without one of them. Never dot-files or `node_modules`; links are refused (a linked README or LICENSE too). The index entry `pack` prints lists each window with its `role`. The same files, in the same order, give the same bytes. Limits cmd installs: 20 MB download, 100 MB unpacked, 2,000 files.
+`pack` checks the manifest and that the files it names exist, then packs `package.json`, the README, LICENSE and CHANGELOG, and either what `files` in `package.json` lists (files and folders, no globs) or, without `files`, the folders of `main`, `view` and `styles`; and always every file the manifest names (`main`, `view`, `styles`, icons), whatever `files` says. Installing refuses a plugin without one of them. Never dot-files or `node_modules`; links are refused (a linked README or LICENSE too). The index entry `pack` prints lists each window with its `role`. The same files, in the same order, give the same bytes. Limits cmd installs: 20 MB download, 100 MB unpacked, 2,000 files.
 
 Install your own pack to try it: `cmd plugin install ./name-1.0.0.tgz`.
 
