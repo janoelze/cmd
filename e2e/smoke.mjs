@@ -106,6 +106,8 @@ fs.writeFileSync(
 fs.writeFileSync(path.join(home, "settings.json"), JSON.stringify({ "agents.claude.command": "echo claude" }));
 // Installed plugins go here, not to ~/.cmd/plugins (the plugin scenarios install and uninstall).
 const pluginsHome = path.join(home, "plugins-home");
+// And installed themes here, not to ~/.cmd/themes (theme-store).
+const themesHome = path.join(home, "themes-home");
 
 // Screenshots of the app at each step, for a person or an agent to look at: E2E_SHOTS=1
 // (they take about a fifth of a run). A failure always saves one.
@@ -118,7 +120,7 @@ const launch = async () => {
     executablePath: packagedExe ?? require("electron"),
     // Fake camera and microphone (not a fake permission prompt): a page's getUserMedia reaches cmd's sheet without real devices.
     args: ["--use-fake-device-for-media-stream", ...(packagedExe ? [] : [path.join(root, "apps/desktop")])],
-    env: { ...process.env, CMD_HOME: home, CMD_USAGE_URL: "off", CMD_DEV_KEYS: "off", CMD_NO_SANDBOX: "1", CMD_BACKGROUND: process.env.E2E_VISIBLE ? "" : "1", CMD_MAGIC_UNSANDBOXED: "1", CMD_TRANSCRIPTS_HOME: transcripts, CMD_PLUGINS_HOME: pluginsHome, ...screenEnv() },
+    env: { ...process.env, CMD_HOME: home, CMD_USAGE_URL: "off", CMD_DEV_KEYS: "off", CMD_NO_SANDBOX: "1", CMD_BACKGROUND: process.env.E2E_VISIBLE ? "" : "1", CMD_MAGIC_UNSANDBOXED: "1", CMD_TRANSCRIPTS_HOME: transcripts, CMD_PLUGINS_HOME: pluginsHome, CMD_THEMES_HOME: themesHome, ...screenEnv() },
   });
   // Reduce Motion in every page: the app window, Settings, browser pages (webviews are pages
   // here too). Chromium's --force-prefers-reduced-motion doesn't reach Electron's pages.
@@ -257,6 +259,7 @@ const SCENARIOS = {
   workspaces: [],
   plugins: [],
   "plugin-store": [],
+  "theme-store": [],
   "app-window": [],
 };
 const failures = [];
@@ -2742,17 +2745,6 @@ await scenario("plugins", async () => {
   const p2 = await until(panelText, (x) => /Howdy, Home/.test(x ?? ""));
   check(saved === "Howdy" && /^Howdy/.test(t ?? "") && /Howdy, Home/.test(p2), `Settings → Plugins saves the plugin's setting and both windows follow it (${saved}; ${t}; ${p2.slice(0, 40)})`);
 
-  // Its theme: offered in Settings → Appearance, and chosen there it dresses the app.
-  await page("Appearance");
-  const light = row("Light theme").locator("select");
-  await light.waitFor();
-  const options = await until(() => light.locator("option").allTextContents(), (o) => o.includes("Sunrise"));
-  await win.evaluate(() => window.cmd.call("settings.set", { key: "theme.appearance", value: "light" }));
-  await light.selectOption("plugin:test.hello/sunrise");
-  const themed = await until(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor), (c) => c === "rgb(251, 243, 232)");
-  check(options.includes("Sunrise") && themed === "rgb(251, 243, 232)", `the plugin's Sunrise theme can be chosen and applies (${themed})`);
-  await shot(win, "plugins-sunrise.png");
-  for (const key of ["theme.appearance", "theme.light"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
   await sw.close();
 
   // Off: its windows say so (and keep their state); Turn On in a window brings both back.
@@ -2834,6 +2826,62 @@ await scenario("plugin-store", async () => {
   await win.keyboard.press("Escape");
   await gone(".widget-library");
   await win.evaluate(() => window.cmd.call("settings.reset", { key: "plugins.registry" }));
+});
+
+// Themes (docs/62): a theme file checked with `cmd theme validate`, listed by a community index
+// (a file: URL), installed from the Library's Themes tab with one press, chosen with Use for Light
+// (the app's colours change), and uninstalled from its row: the setting that named it falls back.
+await scenario("theme-store", async () => {
+  const web = path.join(home, "theme-registry");
+  fs.mkdirSync(web, { recursive: true });
+  const file = path.join(web, "test.sunrise.json");
+  fs.copyFileSync(path.join(root, "apps/desktop/test/fixtures/themes/test.sunrise.json"), file);
+  const report = await cli("theme", "validate", file);
+  const entry = JSON.parse(report.slice(report.indexOf("\n{") + 1));
+  check(entry.id === "test.sunrise" && entry.preview?.colors?.length === 8, `cmd theme validate prints its index entry with the preview (${entry.id}, ${entry.sha256?.slice(0, 8)}…)`);
+  const index = path.join(web, "index.json");
+  fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [], themes: [{ ...entry, author: "e2e", description: "A warm light theme.", asset: pathToFileURL(file).href }], blocked: [] }));
+  await win.evaluate((url) => window.cmd.call("settings.set", { key: "plugins.registry", value: url }), pathToFileURL(index).href);
+  await win.evaluate(() => window.cmd.call("settings.set", { key: "theme.appearance", value: "light" }));
+  await until(() => win.evaluate(() => document.documentElement.dataset.appearance), (a) => a === "light");
+  const bg = () => win.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const themes = () => win.evaluate(() => window.cmd.call("themes.list", {}).then((l) => l.themes.map((t) => t.id)));
+
+  await menu("widget.library");
+  await win.getByRole("tab", { name: "Themes" }).click();
+  const card = win.locator(".widget-library .lib-theme-card", { hasText: "Sunrise" });
+  await card.getByRole("button", { name: "Install" }).click();
+  const installed = await until(themes, (l) => l.includes("test.sunrise"));
+  check(installed.includes("test.sunrise") && fs.existsSync(path.join(themesHome, "test.sunrise.json")), `Install puts it in the themes folder with one press (${installed.join(", ")})`);
+  await card.getByRole("button", { name: "Use for Light" }).click();
+  const themed = await until(bg, (c) => c === "rgb(251, 243, 232)");
+  const chosen = await win.evaluate(() => window.cmd.call("settings.get", {}).then((s) => s.settings?.["theme.light"] ?? s["theme.light"]));
+  const inUse = await until(() => card.textContent(), (x) => /In Use/.test(x ?? ""));
+  check(themed === "rgb(251, 243, 232)" && chosen === "test.sunrise" && /In Use/.test(inUse ?? ""), `Use for Light chooses it and the app's colours change (${themed}, theme.light ${chosen})`);
+  await shot(win, "library-themes.png");
+
+  // Uninstall… from its row's menu, confirmed: the file goes, and the app goes back to the built-in light theme.
+  await app.evaluate(({ dialog, Menu }) => {
+    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+    const popup = Menu.prototype.popup;
+    Menu.prototype.popup = function (o) {
+      Menu.prototype.popup = popup;
+      this.items.find((i) => i.label === "Uninstall…")?.click();
+      o?.callback?.();
+    };
+  });
+  await win.locator(".widget-library .lib-row", { hasText: "Sunrise" }).getByRole("button", { name: "More" }).click();
+  const left = await until(themes, (l) => !l.includes("test.sunrise"));
+  // theme.light still names it: a theme that's gone falls back to the built-in Light, as any unknown id does.
+  const lightBg = "rgb(243, 243, 245)"; // the built-in Light's bg (packages/ui/src/themes/light.ts)
+  const back = await until(bg, (c) => c === lightBg);
+  check(!left.includes("test.sunrise") && !fs.existsSync(path.join(themesHome, "test.sunrise.json")) && back === lightBg, `Uninstall… removes it, and the app falls back to the built-in Light theme (${back})`);
+  const offered = await until(() => card.getByRole("button", { name: "Install" }).count(), (n) => n === 1);
+  check(offered === 1, "and Community offers it again");
+  await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
+  await win.keyboard.press("Escape");
+  await gone(".widget-library");
+  for (const key of ["theme.appearance", "theme.light", "plugins.registry"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
 });
 
 // The app window never leaves its page and opens no windows (it carries window.cmd): a web
