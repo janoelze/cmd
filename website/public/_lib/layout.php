@@ -1,5 +1,5 @@
 <?php
-// Page chrome shared by the product, releases and usage pages: head, nav
+// Page chrome shared by the product, plugins, releases and usage pages: head, nav
 // and the stylesheet (dark only, see :root).
 
 declare(strict_types=1);
@@ -20,11 +20,12 @@ function rich(string $s): string
     return preg_replace('/\(<kbd>[^<]*<\/kbd>\)/u', '<span class="nowrap">$0</span>', $s); // "(⇧⌘N)" never breaks after "("
 }
 
-function page_start(string $title, string $description, string $current): void
+/** $wide widens the header and main for a page that needs it (the plugins page); $css is the page's own stylesheet, inlined after the site's. */
+function page_start(string $title, string $description, string $current, bool $wide = false, string $css = '', ?string $canonical = null): void
 {
-    $nav = ['' => 'cmd', 'releases/' => 'Releases', 'usage/' => 'Usage'];
+    $nav = ['' => 'cmd', 'plugins/' => 'Plugins', 'releases/' => 'Releases', 'usage/' => 'Usage'];
     $GLOBALS['site_root'] = str_repeat('../', substr_count($current, '/')); // relative, so it works under /cmd/ and locally
-    $url = SITE_URL . $current;
+    $url = SITE_URL . ($canonical ?? $current);
     ?><!doctype html>
 <html lang="en">
 <head>
@@ -67,6 +68,7 @@ function page_start(string $title, string $description, string $current): void
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-base)/1.7 var(--sans); }
 main, header { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+body.wide main, body.wide header { max-width: 1200px; }
 main { padding-bottom: 8px; }
 footer { display: flex; justify-content: center; padding: 48px 16px 40px; }
 footer img { opacity: 0.3; transition: opacity 0.3s; }
@@ -147,7 +149,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
 @media (max-width: 880px) { .features { grid-template-columns: repeat(2, 1fr); } } /* three lines a blurb at most */
 @media (max-width: 640px) {
   main, header { padding-inline: 24px; }
-  header { padding-top: 28px; gap: 20px; }
+  header { padding-top: 28px; gap: 4px 20px; flex-wrap: wrap; }
   h1 { margin-top: 28px; }
   p.lede { margin-bottom: 22px; }
   .hero-shots { width: calc(100vw - 48px); margin-inline: calc(50% - (50vw - 24px)); margin-block: 40px; }
@@ -221,9 +223,10 @@ p.more a:hover { color: var(--link); }
   .releases li { grid-template-columns: 5em 1fr 4.5em auto; gap: 12px; padding: 10px 10px 10px 14px; }
   .releases time { display: none; }
 }
+<?= $css ?>
 </style>
 </head>
-<body>
+<body<?= $wide ? ' class="wide"' : '' ?>>
 <header>
 <?php foreach ($nav as $href => $label): ?>
   <a href="/cmd/<?= $href ?>" class="<?= $href === '' ? 'brand' : '' ?> <?= $href === $current ? 'current' : '' ?>"><?= h($label) ?></a>

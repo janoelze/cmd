@@ -1,0 +1,875 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "dark",
+      "title": "Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#161618",
+        "foreground": "#e6e6ea",
+        "accent": "#0a84ff",
+        "colors": [
+          "#ff6b5e",
+          "#7bd88f",
+          "#ffd866",
+          "#8f8fff",
+          "#e08cff",
+          "#6fe0e8",
+          "#6c6c78",
+          "#d6d6dc"
+        ],
+        "chrome": "#1e1e1e",
+        "dim": "#8e8e93",
+        "syntax": {
+          "keyword": "#e08cff",
+          "string": "#7bd88f",
+          "function": "#8f8fff",
+          "comment": "#6c6c78",
+          "number": "#ffd866",
+          "type": "#6fe0e8"
+        }
+      }
+    },
+    {
+      "id": "light",
+      "title": "Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#ffffff",
+        "foreground": "#1d1d1f",
+        "accent": "#007aff",
+        "colors": [
+          "#d1242f",
+          "#1a7f37",
+          "#9a6700",
+          "#3b5bdb",
+          "#a626a4",
+          "#0b7d86",
+          "#8a8a93",
+          "#c7c7cc"
+        ],
+        "chrome": "#f3f3f5",
+        "dim": "#6e6e73",
+        "syntax": {
+          "keyword": "#a626a4",
+          "string": "#1a7f37",
+          "function": "#3b5bdb",
+          "comment": "#8a8a93",
+          "number": "#9a6700",
+          "type": "#0b7d86"
+        }
+      }
+    },
+    {
+      "id": "pastel-dark",
+      "title": "Pastel Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#121314",
+        "foreground": "#c8ccd0",
+        "accent": "#71bef2",
+        "colors": [
+          "#e88388",
+          "#a8cc8c",
+          "#dbcb8b",
+          "#71bef2",
+          "#d290e4",
+          "#66c2cd",
+          "#555a64",
+          "#b9bfca"
+        ],
+        "chrome": "#0a0b0c",
+        "dim": "#7d838c",
+        "syntax": {
+          "keyword": "#d290e4",
+          "string": "#a8cc8c",
+          "function": "#71bef2",
+          "comment": "#6c727d",
+          "number": "#dbcb8b",
+          "type": "#66c2cd"
+        }
+      }
+    },
+    {
+      "id": "pastel-light",
+      "title": "Pastel Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#f8f9fa",
+        "foreground": "#363a40",
+        "accent": "#2f80c4",
+        "colors": [
+          "#c0434e",
+          "#4f8a35",
+          "#94771c",
+          "#2f7cc0",
+          "#9c4fb6",
+          "#1f8893",
+          "#868c96",
+          "#b9bfca"
+        ],
+        "chrome": "#eceef1",
+        "dim": "#676d76",
+        "syntax": {
+          "keyword": "#9c4fb6",
+          "string": "#4f8a35",
+          "function": "#2f7cc0",
+          "comment": "#878d97",
+          "number": "#94771c",
+          "type": "#1f8893"
+        }
+      }
+    },
+    {
+      "id": "ayu-dark",
+      "title": "Ayu Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#10141c",
+        "foreground": "#bfbdb6",
+        "accent": "#e6b450",
+        "colors": [
+          "#e6495a",
+          "#97c142",
+          "#e89d37",
+          "#17acf2",
+          "#c385fe",
+          "#84ceb5",
+          "#5a6673",
+          "#ffffff"
+        ],
+        "chrome": "#0d1017",
+        "dim": "#697081",
+        "syntax": {
+          "keyword": "#ff8f40",
+          "string": "#aad94c",
+          "function": "#ffb454",
+          "comment": "#5a6673",
+          "number": "#d2a6ff",
+          "type": "#59c2ff"
+        }
+      }
+    },
+    {
+      "id": "ayu-mirage",
+      "title": "Ayu Mirage",
+      "appearance": "dark",
+      "preview": {
+        "background": "#242936",
+        "foreground": "#cccac2",
+        "accent": "#ffcc66",
+        "colors": [
+          "#f06b5c",
+          "#bfe76d",
+          "#e6b752",
+          "#3bbbf4",
+          "#d09ffd",
+          "#84ceb5",
+          "#6e7c8f",
+          "#d2d6dc"
+        ],
+        "chrome": "#1f2430",
+        "dim": "#707a8c",
+        "syntax": {
+          "keyword": "#ffa659",
+          "string": "#d5ff80",
+          "function": "#ffcd66",
+          "comment": "#6e7c8f",
+          "number": "#dfbfff",
+          "type": "#73d0ff"
+        }
+      }
+    },
+    {
+      "id": "ayu-light",
+      "title": "Ayu Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#fcfcfc",
+        "foreground": "#5c6166",
+        "accent": "#f29718",
+        "colors": [
+          "#f07171",
+          "#86b300",
+          "#eba400",
+          "#22a4e6",
+          "#a37acc",
+          "#4cbf99",
+          "#939498",
+          "#adaeb1"
+        ],
+        "chrome": "#ebeef0",
+        "dim": "#828e9f",
+        "syntax": {
+          "keyword": "#fa8532",
+          "string": "#86b300",
+          "function": "#eba400",
+          "comment": "#adaeb1",
+          "number": "#a37acc",
+          "type": "#22a4e6"
+        }
+      }
+    },
+    {
+      "id": "catppuccin-mocha",
+      "title": "Catppuccin Mocha",
+      "appearance": "dark",
+      "preview": {
+        "background": "#1e1e2e",
+        "foreground": "#cdd6f4",
+        "accent": "#cba6f7",
+        "colors": [
+          "#f38ba8",
+          "#a6e3a1",
+          "#f9e2af",
+          "#89b4fa",
+          "#f5c2e7",
+          "#94e2d5",
+          "#585b70",
+          "#bac2de"
+        ],
+        "chrome": "#11111b",
+        "dim": "#9399b2",
+        "syntax": {
+          "keyword": "#cba6f7",
+          "string": "#a6e3a1",
+          "function": "#89b4fa",
+          "comment": "#9399b2",
+          "number": "#fab387",
+          "type": "#f9e2af"
+        }
+      }
+    },
+    {
+      "id": "catppuccin-latte",
+      "title": "Catppuccin Latte",
+      "appearance": "light",
+      "preview": {
+        "background": "#eff1f5",
+        "foreground": "#4c4f69",
+        "accent": "#8839ef",
+        "colors": [
+          "#d20f39",
+          "#40a02b",
+          "#df8e1d",
+          "#1e66f5",
+          "#ea76cb",
+          "#179299",
+          "#6c6f85",
+          "#acb0be"
+        ],
+        "chrome": "#e6e9ef",
+        "dim": "#6c6f85",
+        "syntax": {
+          "keyword": "#8839ef",
+          "string": "#40a02b",
+          "function": "#1e66f5",
+          "comment": "#7c7f93",
+          "number": "#fe640b",
+          "type": "#df8e1d"
+        }
+      }
+    },
+    {
+      "id": "dracula",
+      "title": "Dracula",
+      "appearance": "dark",
+      "preview": {
+        "background": "#282a36",
+        "foreground": "#f8f8f2",
+        "accent": "#bd93f9",
+        "colors": [
+          "#ff5555",
+          "#50fa7b",
+          "#f1fa8c",
+          "#bd93f9",
+          "#ff79c6",
+          "#8be9fd",
+          "#6272a4",
+          "#f8f8f2"
+        ],
+        "chrome": "#21222c",
+        "dim": "#7e86ae",
+        "syntax": {
+          "keyword": "#ff79c6",
+          "string": "#f1fa8c",
+          "function": "#50fa7b",
+          "comment": "#6272a4",
+          "number": "#bd93f9",
+          "type": "#8be9fd"
+        }
+      }
+    },
+    {
+      "id": "everforest-dark",
+      "title": "Everforest Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#2d353b",
+        "foreground": "#d3c6aa",
+        "accent": "#a7c080",
+        "colors": [
+          "#e67e80",
+          "#a7c080",
+          "#dbbc7f",
+          "#7fbbb3",
+          "#d699b6",
+          "#83c092",
+          "#7a8478",
+          "#d3c6aa"
+        ],
+        "chrome": "#232a2e",
+        "dim": "#859289",
+        "syntax": {
+          "keyword": "#e67e80",
+          "string": "#a7c080",
+          "function": "#a7c080",
+          "comment": "#859289",
+          "number": "#d699b6",
+          "type": "#dbbc7f"
+        }
+      }
+    },
+    {
+      "id": "everforest-light",
+      "title": "Everforest Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#fdf6e3",
+        "foreground": "#5c6a72",
+        "accent": "#3a94c5",
+        "colors": [
+          "#f85552",
+          "#8da101",
+          "#dfa000",
+          "#3a94c5",
+          "#df69ba",
+          "#35a77c",
+          "#a6b0a0",
+          "#e6e2cc"
+        ],
+        "chrome": "#efebd4",
+        "dim": "#829181",
+        "syntax": {
+          "keyword": "#f85552",
+          "string": "#8da101",
+          "function": "#8da101",
+          "comment": "#939f91",
+          "number": "#df69ba",
+          "type": "#dfa000"
+        }
+      }
+    },
+    {
+      "id": "github-dark",
+      "title": "GitHub Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#0d1117",
+        "foreground": "#e6edf3",
+        "accent": "#2f81f7",
+        "colors": [
+          "#ff7b72",
+          "#3fb950",
+          "#d29922",
+          "#58a6ff",
+          "#bc8cff",
+          "#39c5cf",
+          "#6e7681",
+          "#b1bac4"
+        ],
+        "chrome": "#010409",
+        "dim": "#848d97",
+        "syntax": {
+          "keyword": "#ff7b72",
+          "string": "#a5d6ff",
+          "function": "#d2a8ff",
+          "comment": "#8b949e",
+          "number": "#79c0ff",
+          "type": "#ffa657"
+        }
+      }
+    },
+    {
+      "id": "github-light",
+      "title": "GitHub Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#ffffff",
+        "foreground": "#1f2328",
+        "accent": "#0969da",
+        "colors": [
+          "#cf222e",
+          "#116329",
+          "#4d2d00",
+          "#0969da",
+          "#8250df",
+          "#1b7c83",
+          "#57606a",
+          "#6e7781"
+        ],
+        "chrome": "#f6f8fa",
+        "dim": "#656d76",
+        "syntax": {
+          "keyword": "#cf222e",
+          "string": "#0a3069",
+          "function": "#8250df",
+          "comment": "#6e7781",
+          "number": "#0550ae",
+          "type": "#953800"
+        }
+      }
+    },
+    {
+      "id": "gruvbox-dark",
+      "title": "Gruvbox Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#282828",
+        "foreground": "#ebdbb2",
+        "accent": "#83a598",
+        "colors": [
+          "#cc241d",
+          "#98971a",
+          "#d79921",
+          "#458588",
+          "#b16286",
+          "#689d6a",
+          "#928374",
+          "#a89984"
+        ],
+        "chrome": "#1d2021",
+        "dim": "#a89984",
+        "syntax": {
+          "keyword": "#fb4934",
+          "string": "#b8bb26",
+          "function": "#8ec07c",
+          "comment": "#928374",
+          "number": "#d3869b",
+          "type": "#fabd2f"
+        }
+      }
+    },
+    {
+      "id": "gruvbox-light",
+      "title": "Gruvbox Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#fbf1c7",
+        "foreground": "#3c3836",
+        "accent": "#076678",
+        "colors": [
+          "#9d0006",
+          "#79740e",
+          "#b57614",
+          "#076678",
+          "#8f3f71",
+          "#427b58",
+          "#928374",
+          "#d5c4a1"
+        ],
+        "chrome": "#f2e5bc",
+        "dim": "#7c6f64",
+        "syntax": {
+          "keyword": "#9d0006",
+          "string": "#79740e",
+          "function": "#427b58",
+          "comment": "#928374",
+          "number": "#8f3f71",
+          "type": "#b57614"
+        }
+      }
+    },
+    {
+      "id": "kanagawa-wave",
+      "title": "Kanagawa Wave",
+      "appearance": "dark",
+      "preview": {
+        "background": "#1f1f28",
+        "foreground": "#dcd7ba",
+        "accent": "#7e9cd8",
+        "colors": [
+          "#c34043",
+          "#76946a",
+          "#c0a36e",
+          "#7e9cd8",
+          "#957fb8",
+          "#6a9589",
+          "#727169",
+          "#c8c093"
+        ],
+        "chrome": "#16161d",
+        "dim": "#938aa9",
+        "syntax": {
+          "keyword": "#957fb8",
+          "string": "#98bb6c",
+          "function": "#7e9cd8",
+          "comment": "#727169",
+          "number": "#d27e99",
+          "type": "#7aa89f"
+        }
+      }
+    },
+    {
+      "id": "kanagawa-dragon",
+      "title": "Kanagawa Dragon",
+      "appearance": "dark",
+      "preview": {
+        "background": "#181616",
+        "foreground": "#c5c9c5",
+        "accent": "#8ba4b0",
+        "colors": [
+          "#c4746e",
+          "#8a9a7b",
+          "#c4b28a",
+          "#8ba4b0",
+          "#a292a3",
+          "#8ea4a2",
+          "#a6a69c",
+          "#c8c093"
+        ],
+        "chrome": "#0d0c0c",
+        "dim": "#7a8382",
+        "syntax": {
+          "keyword": "#8992a7",
+          "string": "#8a9a7b",
+          "function": "#8ba4b0",
+          "comment": "#737c73",
+          "number": "#a292a3",
+          "type": "#8ea4a2"
+        }
+      }
+    },
+    {
+      "id": "kanagawa-lotus",
+      "title": "Kanagawa Lotus",
+      "appearance": "light",
+      "preview": {
+        "background": "#f2ecbc",
+        "foreground": "#545464",
+        "accent": "#4d699b",
+        "colors": [
+          "#c84053",
+          "#6f894e",
+          "#77713f",
+          "#4d699b",
+          "#b35b79",
+          "#597b75",
+          "#8a8980",
+          "#545464"
+        ],
+        "chrome": "#dcd5ac",
+        "dim": "#716e61",
+        "syntax": {
+          "keyword": "#624c83",
+          "string": "#6f894e",
+          "function": "#4d699b",
+          "comment": "#8a8980",
+          "number": "#b35b79",
+          "type": "#597b75"
+        }
+      }
+    },
+    {
+      "id": "nord",
+      "title": "Nord",
+      "appearance": "dark",
+      "preview": {
+        "background": "#2e3440",
+        "foreground": "#d8dee9",
+        "accent": "#88c0d0",
+        "colors": [
+          "#bf616a",
+          "#a3be8c",
+          "#ebcb8b",
+          "#81a1c1",
+          "#b48ead",
+          "#88c0d0",
+          "#616e88",
+          "#e5e9f0"
+        ],
+        "chrome": "#272c36",
+        "dim": "#8892a6",
+        "syntax": {
+          "keyword": "#81a1c1",
+          "string": "#a3be8c",
+          "function": "#88c0d0",
+          "comment": "#616e88",
+          "number": "#b48ead",
+          "type": "#8fbcbb"
+        }
+      }
+    },
+    {
+      "id": "one-dark",
+      "title": "One Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#282c34",
+        "foreground": "#abb2bf",
+        "accent": "#528bff",
+        "colors": [
+          "#e06c75",
+          "#98c379",
+          "#e5c07b",
+          "#61afef",
+          "#c678dd",
+          "#56b6c2",
+          "#5c6370",
+          "#abb2bf"
+        ],
+        "chrome": "#1b1d23",
+        "dim": "#7f848e",
+        "syntax": {
+          "keyword": "#c678dd",
+          "string": "#98c379",
+          "function": "#61afef",
+          "comment": "#5c6370",
+          "number": "#d19a66",
+          "type": "#e5c07b"
+        }
+      }
+    },
+    {
+      "id": "rose-pine",
+      "title": "Rosé Pine",
+      "appearance": "dark",
+      "preview": {
+        "background": "#191724",
+        "foreground": "#e0def4",
+        "accent": "#c4a7e7",
+        "colors": [
+          "#eb6f92",
+          "#31748f",
+          "#f6c177",
+          "#9ccfd8",
+          "#c4a7e7",
+          "#ebbcba",
+          "#6e6a86",
+          "#e0def4"
+        ],
+        "chrome": "#16141f",
+        "dim": "#908caa",
+        "syntax": {
+          "keyword": "#31748f",
+          "string": "#f6c177",
+          "function": "#ebbcba",
+          "comment": "#6e6a86",
+          "number": "#f6c177",
+          "type": "#9ccfd8"
+        }
+      }
+    },
+    {
+      "id": "rose-pine-moon",
+      "title": "Rosé Pine Moon",
+      "appearance": "dark",
+      "preview": {
+        "background": "#232136",
+        "foreground": "#e0def4",
+        "accent": "#c4a7e7",
+        "colors": [
+          "#eb6f92",
+          "#3e8fb0",
+          "#f6c177",
+          "#9ccfd8",
+          "#c4a7e7",
+          "#ea9a97",
+          "#6e6a86",
+          "#e0def4"
+        ],
+        "chrome": "#1f1d30",
+        "dim": "#908caa",
+        "syntax": {
+          "keyword": "#3e8fb0",
+          "string": "#f6c177",
+          "function": "#ea9a97",
+          "comment": "#6e6a86",
+          "number": "#f6c177",
+          "type": "#9ccfd8"
+        }
+      }
+    },
+    {
+      "id": "rose-pine-dawn",
+      "title": "Rosé Pine Dawn",
+      "appearance": "light",
+      "preview": {
+        "background": "#faf4ed",
+        "foreground": "#464261",
+        "accent": "#907aa9",
+        "colors": [
+          "#b4637a",
+          "#286983",
+          "#ea9d34",
+          "#56949f",
+          "#907aa9",
+          "#d7827e",
+          "#9893a5",
+          "#464261"
+        ],
+        "chrome": "#f2e9e1",
+        "dim": "#797593",
+        "syntax": {
+          "keyword": "#286983",
+          "string": "#ea9d34",
+          "function": "#d7827e",
+          "comment": "#9893a5",
+          "number": "#ea9d34",
+          "type": "#56949f"
+        }
+      }
+    },
+    {
+      "id": "solarized-dark",
+      "title": "Solarized Dark",
+      "appearance": "dark",
+      "preview": {
+        "background": "#002b36",
+        "foreground": "#839496",
+        "accent": "#268bd2",
+        "colors": [
+          "#dc322f",
+          "#859900",
+          "#b58900",
+          "#268bd2",
+          "#d33682",
+          "#2aa198",
+          "#002b36",
+          "#eee8d5"
+        ],
+        "chrome": "#00212b",
+        "dim": "#839496",
+        "syntax": {
+          "keyword": "#859900",
+          "string": "#2aa198",
+          "function": "#268bd2",
+          "comment": "#586e75",
+          "number": "#2aa198",
+          "type": "#b58900"
+        }
+      }
+    },
+    {
+      "id": "solarized-light",
+      "title": "Solarized Light",
+      "appearance": "light",
+      "preview": {
+        "background": "#fdf6e3",
+        "foreground": "#657b83",
+        "accent": "#268bd2",
+        "colors": [
+          "#dc322f",
+          "#859900",
+          "#b58900",
+          "#268bd2",
+          "#d33682",
+          "#2aa198",
+          "#002b36",
+          "#eee8d5"
+        ],
+        "chrome": "#eee8d5",
+        "dim": "#657b83",
+        "syntax": {
+          "keyword": "#859900",
+          "string": "#2aa198",
+          "function": "#268bd2",
+          "comment": "#93a1a1",
+          "number": "#2aa198",
+          "type": "#b58900"
+        }
+      }
+    },
+    {
+      "id": "tokyo-night",
+      "title": "Tokyo Night",
+      "appearance": "dark",
+      "preview": {
+        "background": "#1a1b26",
+        "foreground": "#c0caf5",
+        "accent": "#7aa2f7",
+        "colors": [
+          "#f7768e",
+          "#9ece6a",
+          "#e0af68",
+          "#7aa2f7",
+          "#bb9af7",
+          "#7dcfff",
+          "#414868",
+          "#a9b1d6"
+        ],
+        "chrome": "#16161e",
+        "dim": "#737aa2",
+        "syntax": {
+          "keyword": "#bb9af7",
+          "string": "#9ece6a",
+          "function": "#7aa2f7",
+          "comment": "#565f89",
+          "number": "#ff9e64",
+          "type": "#2ac3de"
+        }
+      }
+    },
+    {
+      "id": "tokyo-night-storm",
+      "title": "Tokyo Night Storm",
+      "appearance": "dark",
+      "preview": {
+        "background": "#24283b",
+        "foreground": "#c0caf5",
+        "accent": "#7aa2f7",
+        "colors": [
+          "#f7768e",
+          "#9ece6a",
+          "#e0af68",
+          "#7aa2f7",
+          "#bb9af7",
+          "#7dcfff",
+          "#414868",
+          "#a9b1d6"
+        ],
+        "chrome": "#1b1e2d",
+        "dim": "#737aa2",
+        "syntax": {
+          "keyword": "#bb9af7",
+          "string": "#9ece6a",
+          "function": "#7aa2f7",
+          "comment": "#565f89",
+          "number": "#ff9e64",
+          "type": "#2ac3de"
+        }
+      }
+    },
+    {
+      "id": "tokyo-night-day",
+      "title": "Tokyo Night Day",
+      "appearance": "light",
+      "preview": {
+        "background": "#e1e2e7",
+        "foreground": "#3760bf",
+        "accent": "#2e7de9",
+        "colors": [
+          "#f52a65",
+          "#587539",
+          "#8c6c3e",
+          "#2e7de9",
+          "#9854f1",
+          "#007197",
+          "#a1a6c5",
+          "#6172b0"
+        ],
+        "chrome": "#d0d5e3",
+        "dim": "#68709a",
+        "syntax": {
+          "keyword": "#9854f1",
+          "string": "#587539",
+          "function": "#2e7de9",
+          "comment": "#848cb5",
+          "number": "#b15c00",
+          "type": "#188092"
+        }
+      }
+    }
+  ]
+}
