@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { pluginKind } from "@cmd/protocol";
+import { pluginKind, PLUGINS_INDEX_URL } from "@cmd/protocol";
 import type { CoreContext } from "../src/kernel/context.ts";
 import { pluginsFeature } from "../src/plugins/feature.ts";
 import { rig, startPlugins, tempDir, tick, writePlugin, type Rig } from "./plugin-fixtures.ts";
@@ -263,7 +263,7 @@ describe("startup", () => {
     writePlugin(r.home, "jan.bad", { cmd: { main: "main.js" }, files: { "main.js": lifecycle("bad") } });
     const index = { version: 1, plugins: [], blocked: [{ id: "jan.bad", reason: "It sends your terminals somewhere." }] };
     fs.mkdirSync(path.join(home, "plugins"), { recursive: true });
-    fs.writeFileSync(path.join(home, "plugins", "registry.json"), JSON.stringify({ url: r.core.settings.settings["plugins.registry"], fetchedAt: Date.now(), index }));
+    fs.writeFileSync(path.join(home, "plugins", "registry.json"), JSON.stringify({ url: PLUGINS_INDEX_URL, fetchedAt: Date.now(), index }));
     await pluginsFeature.startup.run(r.core as unknown as CoreContext);
     await r.core.plugins.settled();
     expect(byId(r)["jan.bad"]).toMatchObject({ state: "blocked" });

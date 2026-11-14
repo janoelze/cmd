@@ -42,4 +42,4 @@ to load). When the plugin is off, its windows stay and say so, and come back wit
 
 Packaging copies this folder into the app without sources, tests and node_modules
 (`scripts/stage-runtime.mjs` → `Resources/runtime/plugins`). After adding one, run
-`node scripts/plugins-catalog.mjs` (registry/builtin.json lists what ships).
+`node scripts/plugins-catalog.mjs` (website/plugins-builtin.json lists what ships).

@@ -6,7 +6,7 @@
 
 Plugins let anyone add windows, widgets, commands and settings to cmd (themes are data, not plugins: [docs/62](62-themes.md)), and let cmd's own widgets and viewers be built the same way. A plugin is a folder with a `package.json` and up to two bundles: a core half that runs in the core, and a view half that draws in the app. Both talk to cmd through one versioned API, `@cmd/api`, which has its own version number and a checked-in report of its surface so it cannot change by accident. Plugins are trusted code with no sandbox; people see what a plugin says it does before they install it.
 
-Read first: this doc, `packages/api/README.md` (the authoring guide), `registry/README.md` (the community index), docs/09 (window types, which plugins register), docs/16 (widgets and the Library), docs/58 (Quick Commands, the precedent for commands that come and go at run time).
+Read first: this doc, `packages/api/README.md` (the authoring guide), the community index's README ([janoelze/cmd-community](https://github.com/janoelze/cmd-community), source `registry/`), docs/09 (window types, which plugins register), docs/16 (widgets and the Library), docs/58 (Quick Commands, the precedent for commands that come and go at run time).
 
 ## Why
 
@@ -199,7 +199,7 @@ What keeps that safe enough:
 | **Disclosure** | Before install the dialog shows what the plugin adds and what it says it does, in the words of `PLUGIN_PERMISSIONS` |
 | **Your choice** | Nothing installs without you; the plugin's source link is in the dialog. An update that asks for more permissions asks you again |
 | **Pinned sha256** | The index pins each release; an asset that doesn't match is refused |
-| **Review by PR** | Every plugin and every update enters the community index through a pull request reviewed against a checklist (`registry/README.md`); a released version's asset can't change |
+| **Review by PR** | Every plugin and every update enters the community index through a pull request reviewed against a checklist (the [cmd-community](https://github.com/janoelze/cmd-community) README); a released version's asset can't change |
 | **No scripts** | cmd never runs install scripts or installs dependencies; a strict archive reader refuses links, paths outside the folder and two entries at one path (case and Unicode normalisation folded), with size and file caps |
 | **Blocklist** | The index's `blocked` list stops a plugin (or versions of it) on the next read and shows why |
 | **Switches** | Per plugin in the Library; Settings → Plugins → Load plugins off, or `CMD_NO_PLUGINS=1`, starts cmd with none but the built-in ones |
@@ -222,7 +222,7 @@ The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hel
 
 ## The store
 
-**The index** is one JSON file, `index.json`, in a repository (template: `registry/`, with a validation script that is the format's definition and a pull-request workflow that runs the target branch's copy of it). `{ "version": 1, "plugins": [entry…], "blocked": [{ id, versions?, reason }…] }`. An entry: `id`, `title`, `description`, `author`, `repo`, optional `homepage` and `icon`, `version`, `api`, `asset` (URL of a `.tgz`), `sha256`, `permissions` and a summary of what it `contributes` (each window's `title` and `role`, `widget` or `window`; titles of the rest). `blocked[].versions` is `^x.y.z` or `x.y.z`. The setting `plugins.registry` holds its URL (default `https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json`).
+**The index** is one JSON file, `index.json`, in its own repository, [janoelze/cmd-community](https://github.com/janoelze/cmd-community) (source: `registry/` here, with a validation script that is the format's definition and a pull-request workflow that runs the target branch's copy of it). `{ "version": 1, "plugins": [entry…], "blocked": [{ id, versions?, reason }…] }`. An entry: `id`, `title`, `description`, `author`, `repo`, optional `homepage` and `icon`, `version`, `api`, `asset` (URL of a `.tgz`), `sha256`, `permissions` and a summary of what it `contributes` (each window's `title` and `role`, `widget` or `window`; titles of the rest). `blocked[].versions` is `^x.y.z` or `x.y.z`. Its URL is `PLUGINS_INDEX_URL`, `https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json`: not a setting (it was one, `plugins.registry`, until 2026-11-14; a leftover value is ignored). `CMD_PLUGINS_INDEX` replaces it for tests and development (DEVELOPMENT.md).
 
 **Reading it.** At most once a day (`REGISTRY_TTL`), or when asked ("Check for Updates" in the Library, `cmd plugin search --refresh`). A kept copy (`$CMD_HOME/plugins/registry.json`) serves offline with `error` set, and a failed read isn't retried for a minute. At startup the kept copy's blocklist and updates apply without a download. A broken entry is left out and logged (the registry's CI fails on any problem); a broken index (not version 1) is refused whole. Size cap 5 MB.
 
@@ -246,7 +246,7 @@ The Widget Library sheet is the **Library** (⇧⌘L, "Library…" in the menu a
 - **Widgets.** As before: yours (made with Magic), the built-in ones, and a **From Plugins** section for window types a plugin contributes with `role: "widget"`, each labelled "From <plugin>" and drawn with the plugin's icon.
 - **Plugins.** *Installed*: each plugin with its version, where it comes from (Built-in, Installed, Linked), a state (Failed, Blocked, Needs a newer cmd), a switch, Update when the index has a newer version, and a menu (Reload for linked, Show in Finder, Uninstall… for installed). *Community*: the index's plugins matching the search, with what each adds; Install opens the confirmation described above. Blocked and incompatible ones show as unavailable with the reason. The tab shows a badge with the number of updates; the button reads "Check for Updates".
 
-Elsewhere: a **Plugins menu** in the menu bar lists every active plugin's commands (a separator between plugins) with their shortcuts, the palette lists them too, and `keybindings.json` remaps them by command id (`plugin:<id>.<name>`; main builds these from a runtime list, as for Quick Commands). **Settings → Plugins** holds `plugins.enabled` and `plugins.registry`, then a section per plugin with settings, rows generated from the manifest like cmd's own and applying live.
+Elsewhere: a **Plugins menu** in the menu bar lists every active plugin's commands (a separator between plugins) with their shortcuts, the palette lists them too, and `keybindings.json` remaps them by command id (`plugin:<id>.<name>`; main builds these from a runtime list, as for Quick Commands). **Settings → Plugins** holds `plugins.enabled`, then a section per plugin with settings, rows generated from the manifest like cmd's own and applying live.
 
 ## The CLI
 
@@ -288,7 +288,7 @@ cmd's own features become built-in plugins when they can be built on the public 
 
 **Next for the API**, each only if another plugin could use it too: reading a file a window opens (with the `files` permission) and a tree/code view in the UI facade, for the JSON viewer; the command history (beyond `command.finished` from now on), for Recent Commands. Then the other viewers (Image, Markdown, Video, PDF, SQLite) and data widgets (Resources, Events, Stats, Journal, Live Diff, Workspace Actions, Agent Activity) are looked at one by one; `plugins/` shows what has moved.
 
-**The website catalogue.** `registry/builtin.json`, written by `node scripts/plugins-catalog.mjs` (a test fails while it is stale), lists what ships with cmd: the core's window types (`kind: "core"`) and the plugins in `plugins/` (`kind: "included"`); every core window type has a one-line `description` at its source (`windows/builtin.ts`, `browser.ts`), which the catalogue carries. The website shows it beside the community index (`registry/index.json`): built-in, included and community.
+**The website catalogue.** `website/plugins-builtin.json`, written by `node scripts/plugins-catalog.mjs` (a test fails while it is stale), lists what ships with cmd: the core's window types (`kind: "core"`) and the plugins in `plugins/` (`kind: "included"`); every core window type has a one-line `description` at its source (`windows/builtin.ts`, `browser.ts`), which the catalogue carries. The website shows it beside the community index (`registry/index.json`): built-in, included and community.
 
 ## Not in 1.0
 
@@ -307,7 +307,7 @@ Candidates for 1.1 and later, in no order:
 For Jan:
 
 1. **Publishing `@cmd/api` to npm.** It isn't on npm. `cmd plugin new` writes a `tsconfig.json` whose `paths` point at the running cmd's declarations (`packages/api/types` in the app, the sources in a checkout). Publishing would drop that and make `@cmd/api` a dev dependency. Its `package.json` says `AGPL-3.0-only`, unlike the plugin template's MIT; a plugin imports only types from it (the runtime comes from the app), but that wants a deliberate licence decision before publishing.
-2. **The public community index repository and its final URL.** The default `plugins.registry` points at `registry/index.json` in this repository's `master`. `registry/` is written to be copied as is into a public repository (its workflow runs on `main`); creating it, and changing the default URL, is a decision and a release.
+2. **The public community index repository** (decided 2026-11-14): [janoelze/cmd-community](https://github.com/janoelze/cmd-community), branch `main`, holding `registry/`'s contents; cmd reads `https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json` (`PLUGINS_INDEX_URL`, no setting; `CMD_PLUGINS_INDEX` replaces it in development, DEVELOPMENT.md).
 
 ## Where things are
 

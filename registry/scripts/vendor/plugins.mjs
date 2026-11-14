@@ -15,8 +15,16 @@ export const PLUGINS_TITLE = "Plugins";
 
 // ── names ────────────────────────────────────────────────
 
-/** Env vars: `off` set to 1 starts the core without plugins (safe mode); `home` moves the installed plugins (~/.cmd/plugins; tests and e2e use a throwaway). */
-export const PLUGINS_ENV = { off: "CMD_NO_PLUGINS", home: "CMD_PLUGINS_HOME" }         ;
+/**
+ * Env vars: `off` set to 1 starts the core without plugins (safe mode); `home` moves the installed plugins
+ * (~/.cmd/plugins; tests and e2e use a throwaway); `index` replaces the community index's address
+ * (PLUGINS_INDEX_URL) for tests, e2e and development: https, or file: and http to this Mac (isLocalIndex).
+ * The core reads `index` once, when it starts.
+ */
+export const PLUGINS_ENV = { off: "CMD_NO_PLUGINS", home: "CMD_PLUGINS_HOME", index: "CMD_PLUGINS_INDEX" }         ;
+
+/** The community index (plugins and themes): where the Library and `cmd plugin|theme install <id>` look. Not a setting; PLUGINS_ENV.index replaces it in development. */
+export const PLUGINS_INDEX_URL = "https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json";
 
 /** A plugin id: `<publisher>.<name>`, each lowercase letters, digits and inner dashes ("jan.pomodoro"). */
 export const PLUGIN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -263,10 +271,9 @@ export const PLUGIN_PERMISSIONS = {
 
 // ── methods, events, settings ────────────────────────────
 
-/** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. */
+/** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. The index's address is no setting (PLUGINS_INDEX_URL). */
 export const PLUGINS_SETTINGS = {
   "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off stops the plugins you added. Ones that come with cmd keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
-  "plugins.registry": { title: "Community index", type: "string", code: true, default: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", description: "Where the Library finds plugins and themes to install." },
 }                                       ;
 
 /** Plugins' events, part of CoreEvent (rpc.ts). */

@@ -109,7 +109,7 @@ export const plugins: Record<"pomodoro" | "notes" | "broken" | "old" | "linked" 
   blocked: info({ id: "evil.helper", title: "Helper", state: "blocked", error: "Blocked: it sent the files it opened to a server of its own." }),
 };
 
-export const registry = (o: Partial<RegistryList> = {}): RegistryList => ({ url: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", entries, blocked, fetchedAt: Date.now() - 2 * 60 * 60 * 1000, ...o });
+export const registry = (o: Partial<RegistryList> = {}): RegistryList => ({ url: "https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json", entries, blocked, fetchedAt: Date.now() - 2 * 60 * 60 * 1000, ...o });
 export const offline = (): RegistryList => registry({ fetchedAt: Date.now() - 3 * DAY, error: "Couldn't reach raw.githubusercontent.com. Check your connection and try again." });
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -208,7 +208,7 @@ export const userThemes: Record<"harbor" | "broken" | "blocked" | "paper", UserT
   blocked: { id: "evil.flash", path: "/Users/you/.cmd/themes/evil.flash.json", theme: THEMES.flash, blocked: "It flashes, which can trigger seizures." },
 };
 
-export const themeRegistry = (o: Partial<ThemeRegistryList> = {}): ThemeRegistryList => ({ url: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", entries: themeEntries, blocked: themeBlocked, fetchedAt: Date.now() - 2 * 60 * 60 * 1000, ...o });
+export const themeRegistry = (o: Partial<ThemeRegistryList> = {}): ThemeRegistryList => ({ url: "https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json", entries: themeEntries, blocked: themeBlocked, fetchedAt: Date.now() - 2 * 60 * 60 * 1000, ...o });
 export const themesOffline = (): ThemeRegistryList => themeRegistry({ fetchedAt: Date.now() - 3 * DAY, error: "Couldn't reach raw.githubusercontent.com. Check your connection and try again." });
 
 /** A ThemesApi over these: `install` takes `installMs` (Infinity: never finishes) or fails with `installError`. */

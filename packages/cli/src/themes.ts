@@ -65,7 +65,7 @@ export function validateTheme(file: string): number {
   console.log(`${t.id}: ${t.title} (${t.appearance})`);
   console.log(`sha256 ${sha}`);
   console.log("");
-  console.log("Attach it to a release of your theme's repository, then add this to `themes` in the community index's index.json (fill in author, description, repo, version and asset):");
+  console.log("Attach it to a release of your theme's repository, then add this to `themes` in index.json in the community index (https://github.com/janoelze/cmd-community#submit-a-theme), with your author, description, repo, version and asset:");
   console.log(JSON.stringify(themeEntry(t, sha, file), null, 2));
   return 0;
 }

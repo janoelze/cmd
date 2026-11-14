@@ -84,7 +84,7 @@ A plugin is a folder that adds windows, widgets, commands or settings to cmd, wi
 
 **Safety.** Plugins run with cmd's full access to your Mac, like an extension in VS Code. cmd says so before it installs one, shows what the plugin says it does, installs only the exact release the community index pins by sha256, never runs install scripts, and lets a maintainer block a plugin that turns out harmful. Turn one off in the Library, or start cmd without any (Settings → Plugins → Load plugins, or `CMD_NO_PLUGINS=1`: the plugins that ship with cmd still run). Install only plugins you trust.
 
-**Writing one.** `cmd plugin new my-plugin` makes a folder to build and `cmd plugin link .` loads it while you work: [packages/api/README.md](packages/api/README.md). Publishing goes through the community index ([registry/](registry/README.md)). The design is [docs/61](docs/61-plugins.md).
+**Writing one.** `cmd plugin new my-plugin` makes a folder to build and `cmd plugin link .` loads it while you work: [packages/api/README.md](packages/api/README.md). Publishing goes through the community index ([janoelze/cmd-community](https://github.com/janoelze/cmd-community)). The design is [docs/61](docs/61-plugins.md).
 
 ## Keyboard shortcuts
 

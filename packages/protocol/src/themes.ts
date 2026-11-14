@@ -320,7 +320,7 @@ export interface UserTheme {
 
 /** What the store knows of the index's themes. */
 export interface ThemeRegistryList {
-  /** The index's address (the plugins.registry setting: one index for plugins and themes). */
+  /** The index's address (PLUGINS_INDEX_URL: one index for plugins and themes). */
   url: string;
   entries: ThemeEntry[];
   /** The index's blocks of themes. */
@@ -342,7 +342,7 @@ export type ThemesEvent =
 export interface ThemesMethods {
   /** Your themes (the themes home's <id>.json files); changes arrive as themes.changed. `home`: where they are (null: a core without one). */
   "themes.list": { params: {}; result: { home: string | null; themes: UserTheme[] } };
-  /** The community index's themes (the same index and copy as plugins.registry), read again when `refresh` or at most daily. */
+  /** The community index's themes (the same index and copy as plugins.registry, the method), read again when `refresh` or at most daily. */
   "themes.registry": { params: { refresh?: boolean }; result: ThemeRegistryList };
   /**
    * Install a theme: from the index by id (its file, sha256 checked, its id and appearance the entry's), a file on this

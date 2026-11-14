@@ -143,7 +143,7 @@ export const SETTINGS_PAGES: Page[] = [
     title: "Plugins",
     icon: "puzzle-piece",
     // Each plugin's own settings (plugins.<id>.<key>) join this page at run time, a section per plugin.
-    sections: [{ items: ["plugins.enabled", "plugins.registry"] }],
+    sections: [{ items: ["plugins.enabled"] }],
   },
   {
     id: "data",

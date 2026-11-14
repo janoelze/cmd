@@ -48,8 +48,8 @@ export interface PluginStoreOptions {
   pluginsHome: string;
   /** The instance's state folder ($CMD_HOME): the index's copy goes in <stateDir>/plugins. */
   stateDir: string;
-  /** The index's URL now (the plugins.registry setting). */
-  indexUrl: () => string;
+  /** The index's URL (indexUrlFromEnv: PLUGINS_INDEX_URL or CMD_PLUGINS_INDEX), fixed for the store's life. */
+  indexUrl: string;
   /** After a plugin was installed, updated or removed: the host's rescan. Awaited; its failure is logged, not the install's. */
   onChanged?: () => Promise<void> | void;
   /** The API version this cmd speaks (tests); default @cmd/api's. */
@@ -61,7 +61,7 @@ export interface PluginStoreOptions {
 
 export interface PluginStore {
   registry: Registry;
-  /** plugins.registry: the index, read again when asked or at most daily. */
+  /** The plugins.registry method: the index, read again when asked or at most daily. */
   list(o?: { refresh?: boolean }): Promise<RegistryList>;
   install(spec: InstallSpec): Promise<Installed>;
   /** Install the index's newer version of an installed plugin. */

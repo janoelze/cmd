@@ -5,13 +5,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RPC_CODES } from "@cmd/protocol";
 import { packTgz, sha256 } from "../src/plugins/archive.ts";
 import { rig, startPlugins, tempDir, writePlugin, type Rig } from "./plugin-fixtures.ts";
 
 let r: Rig;
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await r?.core.close();
 });
 
@@ -24,7 +25,7 @@ const release = (version: string) =>
     { path: "dist/main.js", data: Buffer.from(`export default { activate(cmd) { cmd.rpc.handle("version", () => "${version}"); } };`) },
   ]);
 
-/** An index on disk offering these versions (the last is the entry), with this blocklist; sets plugins.registry to it. */
+/** An index on disk offering these versions (the last is the entry), with this blocklist; CMD_PLUGINS_INDEX names it (read when the store is made: call before the first plugins.* store call). */
 function serve(dir: string, version: string, blocked: object[] = []) {
   const tgz = release(version);
   const asset = path.join(dir, `pomodoro-${version}.tgz`);
@@ -32,7 +33,7 @@ function serve(dir: string, version: string, blocked: object[] = []) {
   const entry = { id: ID, title: "Pomodoro", description: "A pomodoro timer.", author: "Jan", repo: "https://github.com/jan/pomodoro", version, api: "^1.0.0", asset: pathToFileURL(asset).href, sha256: sha256(tgz), permissions: [] };
   const index = path.join(dir, "index.json");
   fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [entry], blocked }));
-  r.core.settings.set("plugins.registry", pathToFileURL(index).href);
+  vi.stubEnv("CMD_PLUGINS_INDEX", pathToFileURL(index).href);
 }
 
 const info = (id = ID) => r.core.plugins.list().find((p) => p.id === id);

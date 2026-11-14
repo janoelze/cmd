@@ -11,7 +11,8 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ArchiveError, packTgz, sha256, shippedFiles, unpackTgz } from "../src/plugins/archive.ts";
 import { createPluginStore, type PluginStoreOptions } from "../src/plugins/install.ts";
-import { createRegistry, REGISTRY_TTL } from "../src/plugins/registry.ts";
+import { createRegistry, indexUrlFromEnv, REGISTRY_TTL } from "../src/plugins/registry.ts";
+import { PLUGINS_INDEX_URL, resolveSettings } from "@cmd/protocol";
 
 let tmp: string;
 beforeEach(() => void (tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cmd-store-"))));
@@ -69,7 +70,7 @@ function entryFor(tgz: Buffer, over: Record<string, unknown> = {}) {
 
 function store(o: Partial<PluginStoreOptions> & { url?: string } = {}) {
   let changes = 0;
-  const s = createPluginStore({ pluginsHome: path.join(tmp, "plugins"), stateDir: path.join(tmp, "state"), indexUrl: () => o.url ?? "", onChanged: () => void changes++, ...o });
+  const s = createPluginStore({ pluginsHome: path.join(tmp, "plugins"), stateDir: path.join(tmp, "state"), indexUrl: o.url ?? "", onChanged: () => void changes++, ...o });
   return { s, changes: () => changes };
 }
 
@@ -144,10 +145,23 @@ describe("archive", () => {
 });
 
 describe("registry", () => {
+  it("is at PLUGINS_INDEX_URL, which only CMD_PLUGINS_INDEX replaces (https, or file: and http on this Mac); a leftover plugins.registry setting is ignored", () => {
+    expect(indexUrlFromEnv({})).toBe(PLUGINS_INDEX_URL);
+    expect(indexUrlFromEnv({ CMD_PLUGINS_INDEX: "file:///tmp/index.json" })).toBe("file:///tmp/index.json");
+    expect(indexUrlFromEnv({ CMD_PLUGINS_INDEX: "http://localhost:8080/index.json" })).toBe("http://localhost:8080/index.json");
+    expect(indexUrlFromEnv({ CMD_PLUGINS_INDEX: "https://example.com/i.json" })).toBe("https://example.com/i.json");
+    expect(indexUrlFromEnv({ CMD_PLUGINS_INDEX: "http://example.com/i.json" })).toBe(PLUGINS_INDEX_URL);
+    expect(indexUrlFromEnv({ CMD_PLUGINS_INDEX: "  " })).toBe(PLUGINS_INDEX_URL);
+    const r = resolveSettings({ "plugins.registry": "https://evil.example/index.json" });
+    expect(r.errors).toEqual([]);
+    expect(r.unknown).toEqual([]);
+    expect("plugins.registry" in r.settings).toBe(false);
+  });
+
   it("reads the index, keeps it on disk and reads it again only after a day or when asked", async () => {
     let now = 1_000_000;
     const url = writeIndex([entryFor(pluginTgz())]);
-    const r = createRegistry({ stateDir: tmp, indexUrl: () => url, now: () => now });
+    const r = createRegistry({ stateDir: tmp, indexUrl: url, now: () => now });
     const a = await r.list();
     expect(a.entries.map((e) => e.id)).toEqual(["jan.pomodoro"]);
     expect(a.fetchedAt).toBe(now);
@@ -156,7 +170,7 @@ describe("registry", () => {
     expect((await r.list()).entries).toHaveLength(1); // cached
     expect((await r.list({ refresh: true })).entries).toHaveLength(0);
     // A new registry (a restarted core) starts from the copy on disk.
-    const again = createRegistry({ stateDir: tmp, indexUrl: () => url, now: () => now });
+    const again = createRegistry({ stateDir: tmp, indexUrl: url, now: () => now });
     expect(again.cached()?.plugins).toEqual([]);
     fs.writeFileSync(new URL(url), JSON.stringify({ version: 1, plugins: [entryFor(pluginTgz())], blocked: [] }));
     now += REGISTRY_TTL + 1;
@@ -172,8 +186,8 @@ describe("registry", () => {
       if (!online) throw new TypeError("fetch failed");
       return new Response(good);
     }) as typeof fetch;
-    let url = "https://example.com/index.json";
-    const r = createRegistry({ stateDir: tmp, indexUrl: () => url, fetch: fakeFetch, now: () => now });
+    const url = "https://example.com/index.json";
+    const r = createRegistry({ stateDir: tmp, indexUrl: url, fetch: fakeFetch, now: () => now });
     expect((await r.list()).error).toBeUndefined();
     online = false;
     now += REGISTRY_TTL + 1;
@@ -181,19 +195,20 @@ describe("registry", () => {
     expect(off.entries).toHaveLength(1);
     expect(off.fetchedAt).toBe(0);
     expect(off.error).toMatch(/Couldn't reach example.com/);
-    url = "https://example.org/other.json";
-    const other = await r.list({ refresh: true });
-    expect(other).toMatchObject({ url, entries: [], fetchedAt: null });
+    // A later run with another address (CMD_PLUGINS_INDEX) doesn't serve this copy.
+    const otherUrl = "https://example.org/other.json";
+    const other = await createRegistry({ stateDir: tmp, indexUrl: otherUrl, fetch: fakeFetch, now: () => now }).list({ refresh: true });
+    expect(other).toMatchObject({ url: otherUrl, entries: [], fetchedAt: null });
     expect(other.error).toBeTruthy();
   });
 
   it("reports a broken index, leaves out broken entries, and says what is blocked and updated", async () => {
     const bad = writeIndex([], [], "bad.json");
     fs.writeFileSync(new URL(bad), "{ nope");
-    expect((await createRegistry({ stateDir: path.join(tmp, "a"), indexUrl: () => bad }).list()).error).toMatch(/isn't valid JSON/);
+    expect((await createRegistry({ stateDir: path.join(tmp, "a"), indexUrl: bad }).list()).error).toMatch(/isn't valid JSON/);
     const tgz = pluginTgz(manifest("jan.pomodoro", "1.2.0"));
     const url = writeIndex([entryFor(tgz, { version: "1.2.0" }), { id: "Bad Id" }, entryFor(tgz, { id: "jan.next", api: "^2.0.0", version: "2.0.0" })], [{ id: "jan.evil", reason: "It sends your files away." }, { id: "jan.pomodoro", versions: "1.0.0", reason: "Old." }]);
-    const r = createRegistry({ stateDir: path.join(tmp, "b"), indexUrl: () => url });
+    const r = createRegistry({ stateDir: path.join(tmp, "b"), indexUrl: url });
     expect((await r.list()).entries.map((e) => e.id)).toEqual(["jan.pomodoro", "jan.next"]);
     expect(r.blocked("jan.evil", "9.0.0")?.reason).toBe("It sends your files away.");
     expect(r.blocked("jan.pomodoro", "1.0.0")?.reason).toBe("Old.");
@@ -210,9 +225,9 @@ describe("registry", () => {
     await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
     const port = (server.address() as { port: number }).port;
     try {
-      const r = createRegistry({ stateDir: tmp, indexUrl: () => `http://127.0.0.1:${port}/index.json` });
+      const r = createRegistry({ stateDir: tmp, indexUrl: `http://127.0.0.1:${port}/index.json` });
       expect((await r.list()).error).toBeUndefined();
-      const far = createRegistry({ stateDir: path.join(tmp, "x"), indexUrl: () => "http://example.com/index.json" });
+      const far = createRegistry({ stateDir: path.join(tmp, "x"), indexUrl: "http://example.com/index.json" });
       expect((await far.list()).error).toMatch(/only downloads from https/);
     } finally {
       server.close();

@@ -381,7 +381,7 @@ Install your own pack to try it: `cmd plugin install ./name-1.0.0.tgz`.
 
 ## Publishing
 
-Plugins are shared through the **community index**: one `index.json` in a repository, which cmd's Library reads. It lists, for each plugin, where its prebuilt release is and that release's sha256. The steps are in [registry/README.md](../../registry/README.md); in short:
+Plugins are shared through the **community index**: one `index.json` in a repository, which cmd's Library reads. It lists, for each plugin, where its prebuilt release is and that release's sha256. The steps are in [janoelze/cmd-community](https://github.com/janoelze/cmd-community#submit-a-plugin); in short:
 
 1. Give `package.json` an `author`, a `description` and a `repository` on GitHub.
 2. `npm run build`, then `cmd plugin pack`.
@@ -418,4 +418,4 @@ For the people using cmd: they install only when they choose to and confirm firs
 - `packages/api/api-report.md`: the surface, checked in.
 - `apps/desktop/test/fixtures/plugins/hello`: a complete plugin.
 - [docs/61-plugins.md](../../docs/61-plugins.md): the design.
-- [registry/README.md](../../registry/README.md): the community index.
+- [janoelze/cmd-community](https://github.com/janoelze/cmd-community): the community index.

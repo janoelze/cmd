@@ -33,7 +33,7 @@ const until = async (fn: () => boolean, ms = 10_000) => {
   }
 };
 
-/** An index on disk offering the Sunrise theme (`bytes` as its file), with this blocklist; sets plugins.registry to it. */
+/** An index on disk offering the Sunrise theme (`bytes` as its file), with this blocklist; CMD_PLUGINS_INDEX names it (read when the store is made). */
 function serve(dir: string, o: { bytes?: Buffer; entry?: object; blocked?: object[] } = {}) {
   const bytes = o.bytes ?? SUNRISE;
   const asset = path.join(dir, "test.sunrise.json");
@@ -54,7 +54,7 @@ function serve(dir: string, o: { bytes?: Buffer; entry?: object; blocked?: objec
   };
   const index = path.join(dir, "index.json");
   fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [], themes: [entry], blocked: o.blocked ?? [] }));
-  r.core.settings.set("plugins.registry", pathToFileURL(index).href);
+  vi.stubEnv("CMD_PLUGINS_INDEX", pathToFileURL(index).href);
 }
 
 describe("themes.*", () => {

@@ -1,6 +1,6 @@
 <?php
 // The catalogue for the plugins page: cmd's own windows and the plugins included with it
-// (_data/builtin.json, from registry/builtin.json), the themes that ship with cmd
+// (_data/builtin.json, from website/plugins-builtin.json), the themes that ship with cmd
 // (_data/themes-builtin.json) and the community index's plugins and themes (fetched, cached,
 // with a bundled fallback). Everything from the index is untrusted input: entries are rebuilt
 // field by field here, so the page only ever sees plain strings, https links, Phosphor names
@@ -10,8 +10,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 
-/** The community index cmd reads (the plugins.registry setting's default). */
-const PLUGIN_INDEX_URL = 'https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json';
+/** The community index cmd reads (PLUGINS_INDEX_URL in packages/protocol/src/plugins.ts). */
+const PLUGIN_INDEX_URL = 'https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json';
 const PLUGIN_INDEX_TTL = 900;       // seconds a fetched copy is used
 const PLUGIN_INDEX_MAX = 1 << 20;   // bytes read from the index
 const PLUGIN_REPO_URL = 'https://github.com/janoelze/cmd/blob/master/';
@@ -224,7 +224,7 @@ function plugin_types(array $c): array
 
 /**
  * The swatches' names, in the order the index's preview.colors and themes-builtin.json list the terminal's
- * colours (PREVIEW_COLOR_NAMES in packages/protocol/src/themes.ts; registry/README.md says so for submitters).
+ * colours (PREVIEW_COLOR_NAMES in packages/protocol/src/themes.ts; the community index's README says so for submitters).
  */
 const THEME_SWATCH_NAMES = ['Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'Bright black', 'White'];
 
@@ -318,7 +318,7 @@ function theme_mock(array $t, string $size = 'wide'): string
     if (!$p) return '<span class="mock ' . $size . ' neutral" aria-hidden="true"><span class="bar"><i></i><i></i><i></i></span><span class="body"><i></i><i></i><i></i></span></span>';
     $vars = '--bg:' . $p['background'] . ';--fg:' . $p['foreground'] . ';--ac:' . $p['accent']
         . (isset($p['chrome']) ? ';--ch:' . $p['chrome'] : '') . (isset($p['dim']) ? ';--dim:' . $p['dim'] : '');
-    // The index's preview.colors are the terminal's, in a fixed order (registry/README.md): each swatch says which.
+    // The index's preview.colors are the terminal's, in a fixed order (the community index's README): each swatch says which.
     $sw = '';
     foreach ($p['colors'] as $i => $c) $sw .= '<i style="background:' . $c . '" title="' . (THEME_SWATCH_NAMES[$i] ?? '') . '"></i>';
     $c = $p['colors'];

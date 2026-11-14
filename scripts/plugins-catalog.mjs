@@ -1,9 +1,9 @@
 // The catalogue of what ships with cmd, for the website's plugin page beside the community
 // index: the core's window types (registered by registerBuiltins) and the built-in plugins
-// (plugins/*/package.json; none yet is fine). Writes registry/builtin.json; run it after adding
+// (plugins/*/package.json; none yet is fine). Writes website/plugins-builtin.json; run it after adding
 // a window type or a built-in plugin (test/registry.test.ts fails while it is stale).
 //
-//   node scripts/plugins-catalog.mjs           write registry/builtin.json
+//   node scripts/plugins-catalog.mjs           write website/plugins-builtin.json
 //   node scripts/plugins-catalog.mjs --check   exit 1 when it is stale
 //
 // Each entry: { id, title, description?, icon?, kind: "core" | "included", widgets, commands }.
@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.join(import.meta.dirname, "..");
-export const OUT = path.join(root, "registry", "builtin.json");
+export const OUT = path.join(root, "website", "plugins-builtin.json");
 
 export async function catalog() {
   const { WindowTypes, registerBuiltins } = await import(path.join(root, "packages/core/src/windows/index.ts"));
@@ -62,9 +62,9 @@ if (isMain) {
   const text = render(await catalog());
   if (process.argv.includes("--check")) {
     const ok = fs.existsSync(OUT) && fs.readFileSync(OUT, "utf8") === text;
-    if (!ok) console.error("registry/builtin.json is stale: node scripts/plugins-catalog.mjs");
+    if (!ok) console.error("website/plugins-builtin.json is stale: node scripts/plugins-catalog.mjs");
     process.exit(ok ? 0 : 1);
   }
   fs.writeFileSync(OUT, text);
-  console.log(`wrote registry/builtin.json`);
+  console.log(`wrote website/plugins-builtin.json`);
 }

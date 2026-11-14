@@ -29,7 +29,7 @@ describe("registry template", () => {
 
   it("has a current builtin.json (node scripts/plugins-catalog.mjs when stale)", async () => {
     const c = await catalog();
-    expect(fs.readFileSync(OUT, "utf8"), "registry/builtin.json is stale: node scripts/plugins-catalog.mjs").toBe(render(c));
+    expect(fs.readFileSync(OUT, "utf8"), "website/plugins-builtin.json is stale: node scripts/plugins-catalog.mjs").toBe(render(c));
     const terminal = c.plugins.find((p: { id: string }) => p.id === "terminal");
     expect(terminal).toMatchObject({ kind: "core", title: "Terminal", widgets: [], commands: [] });
     // Every window type says what it is, for the catalogue and New….

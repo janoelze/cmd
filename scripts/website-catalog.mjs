@@ -1,5 +1,5 @@
 // Gets the plugin catalogue to the website (website/public/_data/, read by plugins/index.php):
-// registry/builtin.json (core windows and included plugins), registry/index.json (the bundled
+// website/plugins-builtin.json (core windows and included plugins), registry/index.json (the community index's source, the bundled
 // fallback for the community index, used while the live one can't be fetched), an included
 // plugin's own icon file, the built-in themes' colours (themes-builtin.json, from
 // packages/ui/src/themes) and, with --icons, the Phosphor icon set the page draws names with.
@@ -9,7 +9,7 @@
 //   node scripts/website-catalog.mjs --icons   also rebuild phosphor.json from @phosphor-icons/core
 //                                              (needs it installed; only when Phosphor is updated)
 //
-// Run it after `node scripts/plugins-catalog.mjs` changes registry/builtin.json, and before a
+// Run it after `node scripts/plugins-catalog.mjs` changes website/plugins-builtin.json, and before a
 // release is cut: the page shows what the committed copies say. No dependencies.
 
 import fs from "node:fs";
@@ -35,7 +35,7 @@ function put(name, data) {
   console.log(`wrote website/public/_data/${name}`);
 }
 
-const builtin = JSON.parse(fs.readFileSync(path.join(root, "registry", "builtin.json"), "utf8"));
+const builtin = JSON.parse(fs.readFileSync(path.join(root, "website", "plugins-builtin.json"), "utf8"));
 // An included plugin's icon is a path in the repo ("plugins/x/icon.svg"): the page serves a copy
 // as plugin-icons/<id>.<ext> (svg or png only).
 for (const p of builtin.plugins) {

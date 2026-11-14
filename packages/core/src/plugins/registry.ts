@@ -1,5 +1,5 @@
-// The community index (protocol RegistryIndex): read from the plugins.registry setting's URL
-// (https, http to this Mac, or file:), kept on disk with when it was read, read again at most
+// The community index (protocol RegistryIndex): read from PLUGINS_INDEX_URL (CMD_PLUGINS_INDEX
+// replaces it in development: https, http to this Mac, or file:), kept on disk with when it was read, read again at most
 // daily unless asked, and served from that copy when it can't be read (offline: the last good
 // entries with `error`). A pure module: the plugins feature makes one and hands it the URL;
 // install.ts uses it to find entries and blocks. Downloading with a size cap (fetchBytes) lives
@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockedBy, isLocalIndex, parseRegistryIndex, parseVersion, satisfiesApi, type RegistryBlock, type RegistryEntry, type RegistryIndex, type RegistryList, type PluginPermission } from "@cmd/protocol";
+import { blockedBy, isLocalIndex, PLUGINS_ENV, PLUGINS_INDEX_URL, parseRegistryIndex, parseVersion, satisfiesApi, type RegistryBlock, type RegistryEntry, type RegistryIndex, type RegistryList, type PluginPermission } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 
 const log = logger("plugins");
@@ -93,11 +93,20 @@ interface Cached {
   index: RegistryIndex;
 }
 
+/** The index's address for this core: CMD_PLUGINS_INDEX when it is one cmd may read (https, or file: and http to this Mac), else PLUGINS_INDEX_URL. */
+export function indexUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string {
+  const v = env[PLUGINS_ENV.index]?.trim();
+  if (!v) return PLUGINS_INDEX_URL;
+  if (allowedUrl(v)) return v;
+  log.warn(`${PLUGINS_ENV.index} isn't an https URL, file: or http to this Mac; using the community index`, { value: v.slice(0, 200) });
+  return PLUGINS_INDEX_URL;
+}
+
 export interface RegistryOptions {
   /** Where the copy is kept: <stateDir>/plugins/registry.json. */
   stateDir: string;
-  /** The index's URL now (the plugins.registry setting): read when used, so a changed setting applies. */
-  indexUrl: () => string;
+  /** The index's URL, fixed for the registry's life (indexUrlFromEnv). A copy kept from another URL (an earlier run's CMD_PLUGINS_INDEX) doesn't count. */
+  indexUrl: string;
   fetch?: Fetch;
   now?: () => number;
 }
@@ -127,7 +136,7 @@ export function createRegistry(o: RegistryOptions): Registry {
   const file = path.join(o.stateDir, "plugins", "registry.json");
   const now = o.now ?? Date.now;
   let mem: Cached | null | undefined; // undefined: not read from disk yet
-  let lastError: { url: string; at: number; error: string } | null = null;
+  let lastError: { at: number; error: string } | null = null;
   let inflight: Promise<RegistryList> | null = null;
 
   const load = (): Cached | null => {
@@ -144,7 +153,7 @@ export function createRegistry(o: RegistryOptions): Registry {
   /** The copy for the URL in use now; a copy of another URL's index doesn't count. */
   const current = () => {
     const c = load();
-    return c && c.url === o.indexUrl() ? c : null;
+    return c && c.url === o.indexUrl ? c : null;
   };
   const save = (c: Cached) => {
     mem = c;
@@ -184,17 +193,17 @@ export function createRegistry(o: RegistryOptions): Registry {
     } catch (e) {
       const error = (e as Error).message;
       log.info("community index not read", { url, error });
-      lastError = { url, at: now(), error };
+      lastError = { at: now(), error };
       return answer(url, current(), error);
     }
   };
 
   return {
     list({ refresh = false } = {}) {
-      const url = o.indexUrl();
+      const url = o.indexUrl;
       const c = current();
       const fresh = c && now() - c.fetchedAt < REGISTRY_TTL;
-      const failedLately = lastError && lastError.url === url && now() - lastError.at < RETRY_AFTER;
+      const failedLately = lastError && now() - lastError.at < RETRY_AFTER;
       if (!refresh && fresh) return Promise.resolve(answer(url, c));
       if (!refresh && failedLately) return Promise.resolve(answer(url, c, lastError!.error));
       return (inflight ??= read(url).finally(() => (inflight = null)));

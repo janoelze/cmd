@@ -1,8 +1,8 @@
 # cmd community plugins and themes
 
-The index of plugins and themes anyone can install from cmd's Library (⇧⌘L: its Plugins and Themes areas), `cmd plugin install <id>` or `cmd theme install <id>`. The design is in [docs/61](../docs/61-plugins.md) and [docs/62](../docs/62-themes.md); the plugin authoring guide is `packages/api/README.md`. It is one file, [`index.json`](index.json): for each plugin, where its prebuilt release is and that release's sha256, and for each theme, where its `.json` is and that file's sha256. The plugins and themes themselves live in their authors' repositories; nothing here is code that runs in cmd.
+The index of plugins and themes anyone can install from cmd's Library (⇧⌘L: its Plugins and Themes areas), `cmd plugin install <id>` or `cmd theme install <id>`. [cmd](https://github.com/janoelze/cmd) is a macOS app for terminals and coding agents; the design of its plugins and themes is in [docs/61](https://github.com/janoelze/cmd/blob/master/docs/61-plugins.md) and [docs/62](https://github.com/janoelze/cmd/blob/master/docs/62-themes.md), and the plugin authoring guide is [packages/api/README.md](https://github.com/janoelze/cmd/blob/master/packages/api/README.md). It is one file, [`index.json`](index.json): for each plugin, where its prebuilt release is and that release's sha256, and for each theme, where its `.json` is and that file's sha256. The plugins and themes themselves live in their authors' repositories; nothing here is code that runs in cmd.
 
-cmd reads this index at most once a day (and when you press Check for Updates in the Library or run `cmd plugin search --refresh`), keeps a copy for when you're offline, and installs only a release whose sha256 matches the entry. The index's address is the `plugins.registry` setting (one index for plugins and themes).
+cmd reads this index at most once a day (and when you press Check for Updates in the Library or run `cmd plugin search --refresh`), keeps a copy for when you're offline, and installs only a release whose sha256 matches the entry. cmd reads it from `https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json` (one index for plugins and themes).
 
 ## Submit a plugin
 
@@ -148,4 +148,4 @@ A theme is blocked the same way with `"kind": "theme"` (without it, a block is a
 
 ## This repository
 
-This folder is a template kept in cmd's repository (`registry/`), copied as is into the public index repository. In cmd's repository, `node scripts/registry-vendor.mjs` refreshes `scripts/vendor/` from cmd's parser (cmd's tests fail while the copy is stale), and `node scripts/plugins-catalog.mjs` writes `builtin.json`, the catalogue of what ships with cmd (its own window types and the plugins included with it) that the website lists beside this index.
+`scripts/vendor/` is generated from cmd's own parser, not edited here: in [the cmd repository](https://github.com/janoelze/cmd/blob/master/registry), `node scripts/registry-vendor.mjs` refreshes it in `registry/`, the source of this repository, which is then copied here.

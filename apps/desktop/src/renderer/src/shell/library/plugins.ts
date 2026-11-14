@@ -1,5 +1,5 @@
 // The Library's plugins: what is installed (plugins.list), what the community index offers
-// (plugins.registry), and what is being done to them (install, update, uninstall, turn on or off,
+// (plugins.registry, the method), and what is being done to them (install, update, uninstall, turn on or off,
 // reload). Behind a small PluginsApi so stories and tests drive the Plugins area with stand-ins;
 // livePluginsApi is the core's plugins.* methods, each asked for with `has` first (a core
 // without the store answers as if it had nothing yet).

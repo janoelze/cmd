@@ -20,7 +20,7 @@ const TYPE_INFO = [
 ];
 const LOOKS = ['dark' => 'Dark', 'light' => 'Light'];
 const AUTHORING = 'https://github.com/janoelze/cmd/blob/master/packages/api/README.md';
-const REGISTRY = 'https://github.com/janoelze/cmd/blob/master/registry/README.md';
+const REGISTRY = 'https://github.com/janoelze/cmd-community';
 
 $plugins = plugin_catalog();
 $themes = theme_catalog();
@@ -246,7 +246,7 @@ if ($themes) {
         <div><b>No community plugins yet</b>
         <p>Yours could be the first. Make one with <code>cmd plugin new</code>, pack it, and open a pull request that adds it to the index.</p></div>
 <?php endif ?>
-        <a class="button secondary small" href="<?= h(REGISTRY) ?>">How to submit one</a>
+        <a class="button secondary small" href="<?= h(REGISTRY . ($isThemes ? '#submit-a-theme' : '#submit-a-plugin')) ?>">How to submit one</a>
       </div></li>
 <?php endif ?>
 <?php foreach ($ordered as $c):

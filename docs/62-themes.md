@@ -15,7 +15,7 @@ A theme is data, a plugin is code: they are separate concepts with separate list
 - `vars` only names tokens in `THEME_VARS` (a few colours and four 0–1 numbers), each with the value kind it allows;
 - unknown fields are errors, the title is one line of at most 80 characters, the file at most 256 KB.
 
-The registry README ("Submit a theme") is the reference for authors.
+The community index's README ([Submit a theme](https://github.com/janoelze/cmd-community#submit-a-theme)) is the reference for authors.
 
 ## Your themes
 
@@ -23,7 +23,7 @@ The registry README ("Submit a theme") is the reference for authors.
 
 ## The community index
 
-One index for plugins and themes (the `plugins.registry` setting, one copy kept by the plugin store's registry): `index.json` gains a top-level `themes` array.
+One index for plugins and themes ([janoelze/cmd-community](https://github.com/janoelze/cmd-community), read from `PLUGINS_INDEX_URL`, no setting; one copy kept by the plugin store's registry): `index.json` gains a top-level `themes` array.
 
 ```json
 { "id": "jan.sunrise", "title": "Sunrise", "author": "Jan", "description": "A warm light theme.", "appearance": "light",

@@ -149,7 +149,7 @@ export async function packPlugin(dir: string, o: { out?: string } = {}): Promise
     `sha256 ${hash}`,
     ...notes.map((n) => `note: ${n}`),
     "",
-    `Attach it to the v${m.version} release of ${repo ?? "the plugin's repository"}, then add this to index.json in the community index:`,
+    `Attach it to the v${m.version} release of ${repo ?? "the plugin's repository"}, then add this to plugins in index.json in the community index (https://github.com/janoelze/cmd-community#submit-a-plugin):`,
     JSON.stringify(json, null, 2),
   ].join("\n");
   return { file, bytes: tgz.length, files: files.length, sha256: hash, entry, json, report };

@@ -15,6 +15,7 @@ import { API_VERSION, type Caller } from "./api.ts";
 import { defaultRoots } from "./discover.ts";
 import { PluginHost } from "./host.ts";
 import { createPluginStore, PluginStoreError, type PluginStore } from "./install.ts";
+import { indexUrlFromEnv } from "./registry.ts";
 
 export type { PluginHost };
 
@@ -64,7 +65,8 @@ export function storeOf(core: CoreContext): PluginStore {
   s = createPluginStore({
     pluginsHome: home,
     stateDir: path.dirname(state),
-    indexUrl: () => core.settings.settings["plugins.registry"],
+    // Read once, when the store is made (at startup in a core with state): not a setting.
+    indexUrl: indexUrlFromEnv(),
     onChanged: () => host.rescan(),
   });
   stores.set(host, s);

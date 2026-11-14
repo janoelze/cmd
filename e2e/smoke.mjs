@@ -108,6 +108,9 @@ fs.writeFileSync(path.join(home, "settings.json"), JSON.stringify({ "agents.clau
 const pluginsHome = path.join(home, "plugins-home");
 // And installed themes here, not to ~/.cmd/themes (theme-store).
 const themesHome = path.join(home, "themes-home");
+// The community index (CMD_PLUGINS_INDEX, read by the core once at start): a file the store scenarios write, then read with refresh.
+const indexFile = path.join(home, "community", "index.json");
+fs.rmSync(path.dirname(indexFile), { recursive: true, force: true });
 
 // Screenshots of the app at each step, for a person or an agent to look at: E2E_SHOTS=1
 // (they take about a fifth of a run). A failure always saves one.
@@ -120,7 +123,7 @@ const launch = async () => {
     executablePath: packagedExe ?? require("electron"),
     // Fake camera and microphone (not a fake permission prompt): a page's getUserMedia reaches cmd's sheet without real devices.
     args: ["--use-fake-device-for-media-stream", ...(packagedExe ? [] : [path.join(root, "apps/desktop")])],
-    env: { ...process.env, CMD_HOME: home, CMD_USAGE_URL: "off", CMD_DEV_KEYS: "off", CMD_NO_SANDBOX: "1", CMD_BACKGROUND: process.env.E2E_VISIBLE ? "" : "1", CMD_MAGIC_UNSANDBOXED: "1", CMD_TRANSCRIPTS_HOME: transcripts, CMD_PLUGINS_HOME: pluginsHome, CMD_THEMES_HOME: themesHome, ...screenEnv() },
+    env: { ...process.env, CMD_HOME: home, CMD_USAGE_URL: "off", CMD_DEV_KEYS: "off", CMD_NO_SANDBOX: "1", CMD_BACKGROUND: process.env.E2E_VISIBLE ? "" : "1", CMD_MAGIC_UNSANDBOXED: "1", CMD_TRANSCRIPTS_HOME: transcripts, CMD_PLUGINS_HOME: pluginsHome, CMD_THEMES_HOME: themesHome, CMD_PLUGINS_INDEX: pathToFileURL(indexFile).href, ...screenEnv() },
   });
   // Reduce Motion in every page: the app window, Settings, browser pages (webviews are pages
   // here too). Chromium's --force-prefers-reduced-motion doesn't reach Electron's pages.
@@ -2770,7 +2773,7 @@ await scenario("plugins", async () => {
 });
 
 // The store: a plugin packed with `cmd plugin pack`, listed by a community index (the
-// plugins.registry setting, a file: URL here), installed from the Library's Community list
+// CMD_PLUGINS_INDEX, a file: URL here), installed from the Library's Community list
 // through the trust confirmation, shown as installed, and uninstalled.
 await scenario("plugin-store", async () => {
   const src = path.join(home, "greeter-src");
@@ -2786,9 +2789,9 @@ await scenario("plugin-store", async () => {
   const report = await cli("plugin", "pack", src, "--out", tgz);
   const entry = JSON.parse(report.slice(report.indexOf("\n{") + 1));
   check(fs.existsSync(tgz) && entry.id === "e2e.greeter" && /^[0-9a-f]{64}$/.test(entry.sha256), `cmd plugin pack makes the .tgz and its index entry (${entry.id}, ${entry.sha256.slice(0, 8)}…)`);
-  const index = path.join(web, "index.json");
-  fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [{ ...entry, asset: pathToFileURL(tgz).href }], blocked: [] }));
-  await win.evaluate((url) => window.cmd.call("settings.set", { key: "plugins.registry", value: url }), pathToFileURL(index).href);
+  fs.mkdirSync(path.dirname(indexFile), { recursive: true });
+  fs.writeFileSync(indexFile, JSON.stringify({ version: 1, plugins: [{ ...entry, asset: pathToFileURL(tgz).href }], blocked: [] }));
+  await win.evaluate(() => window.cmd.call("plugins.registry", { refresh: true }));
 
   await menu("widget.library");
   await win.getByRole("tab", { name: "Plugins" }).click();
@@ -2825,7 +2828,6 @@ await scenario("plugin-store", async () => {
   await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
   await win.keyboard.press("Escape");
   await gone(".widget-library");
-  await win.evaluate(() => window.cmd.call("settings.reset", { key: "plugins.registry" }));
 });
 
 // Themes (docs/62): a theme file checked with `cmd theme validate`, listed by a community index
@@ -2839,9 +2841,9 @@ await scenario("theme-store", async () => {
   const report = await cli("theme", "validate", file);
   const entry = JSON.parse(report.slice(report.indexOf("\n{") + 1));
   check(entry.id === "test.sunrise" && entry.preview?.colors?.length === 8, `cmd theme validate prints its index entry with the preview (${entry.id}, ${entry.sha256?.slice(0, 8)}…)`);
-  const index = path.join(web, "index.json");
-  fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [], themes: [{ ...entry, author: "e2e", description: "A warm light theme.", asset: pathToFileURL(file).href }], blocked: [] }));
-  await win.evaluate((url) => window.cmd.call("settings.set", { key: "plugins.registry", value: url }), pathToFileURL(index).href);
+  fs.mkdirSync(path.dirname(indexFile), { recursive: true });
+  fs.writeFileSync(indexFile, JSON.stringify({ version: 1, plugins: [], themes: [{ ...entry, author: "e2e", description: "A warm light theme.", asset: pathToFileURL(file).href }], blocked: [] }));
+  await win.evaluate(() => window.cmd.call("themes.registry", { refresh: true }));
   await win.evaluate(() => window.cmd.call("settings.set", { key: "theme.appearance", value: "light" }));
   await until(() => win.evaluate(() => document.documentElement.dataset.appearance), (a) => a === "light");
   const bg = () => win.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -2881,7 +2883,7 @@ await scenario("theme-store", async () => {
   await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
   await win.keyboard.press("Escape");
   await gone(".widget-library");
-  for (const key of ["theme.appearance", "theme.light", "plugins.registry"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
+  for (const key of ["theme.appearance", "theme.light"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
 });
 
 // The app window never leaves its page and opens no windows (it carries window.cmd): a web

@@ -14,8 +14,16 @@ export const PLUGINS_TITLE = "Plugins";
 
 // ── names ────────────────────────────────────────────────
 
-/** Env vars: `off` set to 1 starts the core without plugins (safe mode); `home` moves the installed plugins (~/.cmd/plugins; tests and e2e use a throwaway). */
-export const PLUGINS_ENV = { off: "CMD_NO_PLUGINS", home: "CMD_PLUGINS_HOME" } as const;
+/**
+ * Env vars: `off` set to 1 starts the core without plugins (safe mode); `home` moves the installed plugins
+ * (~/.cmd/plugins; tests and e2e use a throwaway); `index` replaces the community index's address
+ * (PLUGINS_INDEX_URL) for tests, e2e and development: https, or file: and http to this Mac (isLocalIndex).
+ * The core reads `index` once, when it starts.
+ */
+export const PLUGINS_ENV = { off: "CMD_NO_PLUGINS", home: "CMD_PLUGINS_HOME", index: "CMD_PLUGINS_INDEX" } as const;
+
+/** The community index (plugins and themes): where the Library and `cmd plugin|theme install <id>` look. Not a setting; PLUGINS_ENV.index replaces it in development. */
+export const PLUGINS_INDEX_URL = "https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json";
 
 /** A plugin id: `<publisher>.<name>`, each lowercase letters, digits and inner dashes ("jan.pomodoro"). */
 export const PLUGIN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -250,7 +258,7 @@ export interface RegistryIndex {
 
 /** What the store knows of the index: its entries, when it was read, and why it couldn't be. */
 export interface RegistryList {
-  /** The index's address (the plugins.registry setting). */
+  /** The index's address (PLUGINS_INDEX_URL, or CMD_PLUGINS_INDEX in development). */
   url: string;
   entries: RegistryEntry[];
   blocked: RegistryBlock[];
@@ -262,10 +270,9 @@ export interface RegistryList {
 
 // ── methods, events, settings ────────────────────────────
 
-/** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. */
+/** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. The index's address is no setting (PLUGINS_INDEX_URL). */
 export const PLUGINS_SETTINGS = {
   "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off stops the plugins you added. Ones that come with cmd keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
-  "plugins.registry": { title: "Community index", type: "string", code: true, default: "https://raw.githubusercontent.com/janoelze/cmd/master/registry/index.json", description: "Where the Library finds plugins and themes to install." },
 } as const satisfies Record<string, Def>;
 
 /** Plugins' events, part of CoreEvent (rpc.ts). */
@@ -289,7 +296,7 @@ export interface PluginsMethods {
   "plugins.call": { params: { plugin: string; method: string; params?: unknown }; result: unknown };
   /** Run a command a plugin's core half registered, by its app command id ("plugin:jan.pomodoro.start"). */
   "plugins.command": { params: { id: string; args?: unknown[] }; result: unknown };
-  /** The community index (the plugins.registry setting), read again when `refresh` or at most daily. */
+  /** The community index (PLUGINS_INDEX_URL), read again when `refresh` or at most daily. */
   "plugins.registry": { params: { refresh?: boolean }; result: RegistryList };
   /**
    * Install a plugin: from the index by id (its asset, sha256 checked), a folder (copied), or a .tgz URL (its

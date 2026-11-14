@@ -85,7 +85,7 @@ describe("cmd plugin pack", () => {
     // Round trip: the same entry, its asset served from disk, installs through the store.
     const index = path.join(tmp, "index.json");
     fs.writeFileSync(index, JSON.stringify({ version: 1, plugins: [{ ...p.json, asset: pathToFileURL(p.file).href }], blocked: [] }));
-    const store = createPluginStore({ pluginsHome: path.join(tmp, "home"), stateDir: path.join(tmp, "state"), indexUrl: () => pathToFileURL(index).href });
+    const store = createPluginStore({ pluginsHome: path.join(tmp, "home"), stateDir: path.join(tmp, "state"), indexUrl: pathToFileURL(index).href });
     const r = await store.install({ id: "jan.pomodoro" });
     expect(fs.readdirSync(r.path, { recursive: true }).map(String).sort()).toEqual(["README.md", "dist", "dist/main.js", "dist/view.js", "package.json"]);
   });
