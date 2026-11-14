@@ -2,9 +2,9 @@
 
 **Status:** partly built: the plugin API (`@cmd/api` 1.0.0), the host in the core and the app, the Library's Plugins area, `cmd plugin`, the community index template and the store are built and merged on branch `plugins`. What has moved into built-in plugins is listed in `plugins/` (see its README). The public community index repository, `@cmd/api` on npm and everything under "Not in 1.0" are not done.
 
-> Status (2026-11-14), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), the Library (`renderer/src/shell/library/`), Settings → Plugins, the Plugins menu, plugin themes, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`; Timer and Now Playing are built-in plugins. Open: the decisions in "Open decisions".
+> Status (2026-11-14), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), the Library (`renderer/src/shell/library/`), Settings → Plugins, the Plugins menu, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`; Timer and Now Playing are built-in plugins. Themes were taken out of plugins (2026-11-14): a theme is data, its own concept, [docs/62](62-themes.md). Open: the decisions in "Open decisions".
 
-Plugins let anyone add windows, widgets, commands, settings and themes to cmd, and let cmd's own widgets and viewers be built the same way. A plugin is a folder with a `package.json` and up to two bundles: a core half that runs in the core, and a view half that draws in the app. Both talk to cmd through one versioned API, `@cmd/api`, which has its own version number and a checked-in report of its surface so it cannot change by accident. Plugins are trusted code with no sandbox; people see what a plugin says it does before they install it.
+Plugins let anyone add windows, widgets, commands and settings to cmd (themes are data, not plugins: [docs/62](62-themes.md)), and let cmd's own widgets and viewers be built the same way. A plugin is a folder with a `package.json` and up to two bundles: a core half that runs in the core, and a view half that draws in the app. Both talk to cmd through one versioned API, `@cmd/api`, which has its own version number and a checked-in report of its surface so it cannot change by accident. Plugins are trusted code with no sandbox; people see what a plugin says it does before they install it.
 
 Read first: this doc, `packages/api/README.md` (the authoring guide), `registry/README.md` (the community index), docs/09 (window types, which plugins register), docs/16 (widgets and the Library), docs/58 (Quick Commands, the precedent for commands that come and go at run time).
 
@@ -41,7 +41,7 @@ What cmd takes: a manifest with a host API range, `activate` plus disposables, h
 
 ## Names
 
-A **plugin** is the package you install. **Widgets, windows, commands, settings and themes** are what a plugin contributes. "Widget" stays what it is in the Library: a window type with `role: "widget"`. The word "extension" is not used; the codebase already said plugin and reserves `plugins.<id>.*` in the settings.
+A **plugin** is the package you install. **Widgets, windows, commands and settings** are what a plugin contributes. A theme is not a plugin's: it is one JSON file of its own (docs/62). "Widget" stays what it is in the Library: a window type with `role: "widget"`. The word "extension" is not used; the codebase already said plugin and reserves `plugins.<id>.*` in the settings.
 
 | Thing | Name | Example |
 |---|---|---|
@@ -49,7 +49,6 @@ A **plugin** is the package you install. **Widgets, windows, commands, settings 
 | Window kind | `plugin:<id>/<name>` (a built-in plugin's window may keep a kind of cmd's: `legacyKind`) | `plugin:jan.pomodoro/timer` |
 | Command id | `plugin:<id>.<name>` | `plugin:jan.pomodoro.start` |
 | Setting key | `plugins.<id>.<key>`, key in camelCase words joined by dots | `plugins.jan.pomodoro.minutes` |
-| Theme id | `plugin:<id>/<name>` | `plugin:test.hello/sunrise` |
 | Log scope | `plugin:<id>` | |
 | Package | `@cmd/api` in `packages/api` | |
 
@@ -77,8 +76,7 @@ A plugin's `package.json` is its manifest. `engines.cmd` is a range of the **API
     "contributes": {
       "windows": [{ "name": "timer", "title": "Pomodoro", "role": "widget", "description": "Work in 25 minute blocks.", "opens": { "extensions": ["pomo"] } }],
       "commands": [{ "name": "start", "title": "Start Pomodoro", "keys": "CmdOrCtrl+Alt+P" }],
-      "settings": [{ "key": "minutes", "title": "Block length", "type": "number", "default": 25, "description": "Minutes per block." }],
-      "themes": [{ "name": "tomato", "title": "Tomato", "path": "themes/tomato.json" }]
+      "settings": [{ "key": "minutes", "title": "Block length", "type": "number", "default": 25, "description": "Minutes per block." }]
     }
   }
 }
@@ -86,7 +84,7 @@ A plugin's `package.json` is its manifest. `engines.cmd` is a range of the **API
 
 The full field reference is in `packages/api/README.md`. Three rules matter for the design:
 
-- `main`, `view` and `styles` are optional. A theme-only plugin has none. A plugin that contributes windows must have a `view` (its view half draws them); a window type without a core half keeps whatever it was opened with as its state.
+- `main`, `view` and `styles` are optional. `contributes.themes` is refused with a pointer to `cmd theme validate`. A plugin that contributes windows must have a `view` (its view half draws them); a window type without a core half keeps whatever it was opened with as its state.
 - `permissions` is a fixed vocabulary (`network`, `files`, `shell`, `terminals`, `agents`, `secrets`) with one line of copy each, shown before install. It is disclosure; nothing enforces it.
 - `scripts` is never run, install scripts included. Plugins arrive prebuilt.
 
@@ -220,7 +218,7 @@ Linked and built-in plugins are not reviewed by anyone but you and us; linking a
 
 The host provides one API major; how two would coexist is not designed. Until a second exists, `engines.cmd` is the only gate.
 
-The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hello` (plain DOM and React windows, both halves' commands, a setting, a theme, storage, an app event and rpc) with its host tests and the e2e scenarios `plugins` and `plugin-store`.
+The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hello` (plain DOM and React windows, both halves' commands, a setting, storage, an app event and rpc) with its host tests and the e2e scenarios `plugins` and `plugin-store`.
 
 ## The store
 
@@ -234,7 +232,7 @@ The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hel
 2. Refuse when the index blocks the version, or its `api` range excludes this cmd.
 3. Download (https; an index on this Mac, `file:` or http to localhost, may also name assets on this Mac), at most 20 MB, timeout 60 s. Compare sha256 with the entry's; refuse a mismatch.
 4. Unpack into a staging folder in the plugins home: plain files and folders only; no links, devices, `..` or absolute paths, no two entries at one path; at most 100 MB unpacked and 2,000 files. `package.json` at the root or under `package/`.
-5. Check the manifest: it parses; its id, version, permissions and contributions are the entry's; its API range includes this cmd; every file it names (`main`, `view`, `styles`, icons, theme files) exists.
+5. Check the manifest: it parses; its id, version, permissions and contributions are the entry's; its API range includes this cmd; every file it names (`main`, `view`, `styles`, icons) exists.
 6. Move to `~/.cmd/plugins/<id>/` in one rename (an old copy stays until the new one is in place) and rescan.
 
 Installing from a folder copies the files `cmd plugin pack` would ship (what `files` lists, or the built folders, plus every file the manifest names), with the same caps. Staging leftovers older than an hour are swept.
@@ -248,7 +246,7 @@ The Widget Library sheet is the **Library** (⇧⌘L, "Library…" in the menu a
 - **Widgets.** As before: yours (made with Magic), the built-in ones, and a **From Plugins** section for window types a plugin contributes with `role: "widget"`, each labelled "From <plugin>" and drawn with the plugin's icon.
 - **Plugins.** *Installed*: each plugin with its version, where it comes from (Built-in, Installed, Linked), a state (Failed, Blocked, Needs a newer cmd), a switch, Update when the index has a newer version, and a menu (Reload for linked, Show in Finder, Uninstall… for installed). *Community*: the index's plugins matching the search, with what each adds; Install opens the confirmation described above. Blocked and incompatible ones show as unavailable with the reason. The tab shows a badge with the number of updates; the button reads "Check for Updates".
 
-Elsewhere: a **Plugins menu** in the menu bar lists every active plugin's commands (a separator between plugins) with their shortcuts, the palette lists them too, and `keybindings.json` remaps them by command id (`plugin:<id>.<name>`; main builds these from a runtime list, as for Quick Commands). **Settings → Plugins** holds `plugins.enabled` and `plugins.registry`, then a section per plugin with settings, rows generated from the manifest like cmd's own and applying live. Plugin themes appear in the theme pickers (`theme.dark`, `theme.light`).
+Elsewhere: a **Plugins menu** in the menu bar lists every active plugin's commands (a separator between plugins) with their shortcuts, the palette lists them too, and `keybindings.json` remaps them by command id (`plugin:<id>.<name>`; main builds these from a runtime list, as for Quick Commands). **Settings → Plugins** holds `plugins.enabled` and `plugins.registry`, then a section per plugin with settings, rows generated from the manifest like cmd's own and applying live.
 
 ## The CLI
 
@@ -318,7 +316,7 @@ For Jan:
 | API | `packages/api/src/` (`index.ts`, `view.ts`, `react.ts`, `ui.ts`, `tokens.ts`, `version.ts`), `packages/api/api-report.md`, `scripts/api-report.ts` |
 | Contract | `packages/protocol/src/plugins.ts` (types, methods, events, settings), `plugin-check.ts` (parser, range check, generated icons) |
 | Core | `packages/core/src/plugins/`: `feature.ts` (handlers, startup), `host.ts`, `watch.ts` (linked folders), `api.ts` (the core's adapter: the only file that maps `PluginContext` onto services), `discover.ts`, `contributions.ts`, `loader.ts`, `scope.ts`, `state.ts`, `install.ts`, `registry.ts`, `archive.ts` |
-| App | `apps/desktop/src/renderer/src/plugins/` (`api.ts` the view adapter, `loader.ts`, `modules.ts`, `host.ts`, `PluginView.tsx`, `commands.ts`, `themes.ts`, `list.ts`, `app.ts`), `main/plugins.ts`, `shell/library/`, `settings/PluginSettings.tsx` |
+| App | `apps/desktop/src/renderer/src/plugins/` (`api.ts` the view adapter, `loader.ts`, `modules.ts`, `host.ts`, `PluginView.tsx`, `commands.ts`, `list.ts`, `app.ts`; your themes: `lib/user-themes.ts`, docs/62), `main/plugins.ts`, `shell/library/`, `settings/PluginSettings.tsx` |
 | CLI | `packages/cli/src/plugins.ts`, `packages/cli/templates/plugin/` |
 | Built-in | `plugins/` |
 | Index | `registry/` |
