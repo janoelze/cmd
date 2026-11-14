@@ -1721,3 +1721,27 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 }
 @keyframes ui-sheet-in { from { transform: translateY(100%); } }
 @keyframes ui-sheet-out { to { transform: translateY(100%); } }
+
+/* ThemePreview (theme-preview.tsx): a theme drawn small. Its colours arrive as --tp-* on the
+   element; the frame around them is the page's, so the preview reads on any theme. */
+.ui-theme-preview { display: inline-flex; flex-direction: column; gap: var(--space-1); flex: none; width: 104px; }
+.ui-theme-preview[data-size="lg"] { width: 100%; }
+.ui-theme-preview-window {
+  display: flex; flex-direction: column; overflow: hidden;
+  height: 58px; border-radius: var(--radius-sm); background: var(--tp-bg);
+  box-shadow: 0 0 0 1px var(--separator);
+}
+.ui-theme-preview[data-size="lg"] .ui-theme-preview-window { height: 88px; border-radius: var(--radius); }
+.ui-theme-preview-bar { display: flex; gap: var(--space-0-5); align-items: center; flex: none; height: 10px; padding-inline: var(--space-1); background: var(--tp-chrome); }
+.ui-theme-preview-bar i { width: 4px; height: 4px; border-radius: var(--radius-pill); opacity: 0.85; }
+.ui-theme-preview[data-size="lg"] .ui-theme-preview-bar { height: 14px; padding-inline: var(--space-1-5); }
+.ui-theme-preview[data-size="lg"] .ui-theme-preview-bar i { width: 6px; height: 6px; }
+.ui-theme-preview-body { display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); flex: 1; padding-inline: var(--space-1-5); }
+.ui-theme-preview[data-size="lg"] .ui-theme-preview-body { gap: var(--space-1-5); padding-inline: var(--space-2); }
+.ui-theme-preview-line { display: flex; gap: var(--space-0-5); height: 3px; }
+.ui-theme-preview[data-size="lg"] .ui-theme-preview-line { height: 4px; gap: var(--space-1); }
+.ui-theme-preview-line b { width: 14%; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tp-fg) 75%, transparent); }
+.ui-theme-preview-line b[data-cursor] { width: 4%; background: var(--tp-accent); }
+.ui-theme-preview-swatches { display: flex; overflow: hidden; height: 6px; border-radius: var(--radius-pill); box-shadow: 0 0 0 1px var(--separator); }
+.ui-theme-preview[data-size="lg"] .ui-theme-preview-swatches { height: 8px; }
+.ui-theme-preview-swatches i { flex: 1; }

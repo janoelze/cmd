@@ -22,6 +22,8 @@ const log = logger("themes");
 
 /** The folder changes this long before the list is read again (an editor writes in several steps). */
 const WATCH_DEBOUNCE_MS = 150;
+/** fs.watch can miss changes (a file rewritten in place, too many watches in one process): the folder's names, sizes and times are compared this often too. */
+const POLL_MS = 3000;
 
 export type ThemeInstallSpec = { id: string } | { path: string } | { url: string; sha256: string };
 
@@ -55,6 +57,8 @@ const problem = (errors: string[]) => `${errors.slice(0, 2).join("; ")}${errors.
 export function createThemeStore(o: ThemeStoreOptions): ThemeStore {
   let watcher: fs.FSWatcher | null = null;
   let timer: NodeJS.Timeout | undefined;
+  let poll: NodeJS.Timeout | undefined;
+  let stamp = "";
   let last = "";
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -107,7 +111,32 @@ export function createThemeStore(o: ThemeStoreOptions): ThemeStore {
     o.onChanged?.(now);
   };
 
+  /** What the folder holds, cheaply: names, sizes and modification times. */
+  const stampOf = () => {
+    try {
+      return fs
+        .readdirSync(o.home)
+        .filter((n) => n.endsWith(".json") && !n.startsWith("."))
+        .sort()
+        .map((n) => {
+          const st = fs.statSync(path.join(o.home, n), { throwIfNoEntry: false });
+          return `${n}:${st?.size}:${st?.mtimeMs}`;
+        })
+        .join("|");
+    } catch {
+      return "";
+    }
+  };
+
   const watch = () => {
+    if (!poll) {
+      stamp = stampOf();
+      poll = setInterval(() => {
+        const now = stampOf();
+        if (now !== stamp) (stamp = now), changed();
+      }, POLL_MS);
+      poll.unref();
+    }
     if (watcher) return;
     try {
       fs.mkdirSync(o.home, { recursive: true });
@@ -216,6 +245,8 @@ export function createThemeStore(o: ThemeStoreOptions): ThemeStore {
     refresh: changed,
     close() {
       clearTimeout(timer);
+      clearInterval(poll);
+      poll = undefined;
       watcher?.close();
       watcher = null;
     },

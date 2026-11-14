@@ -2,11 +2,13 @@
 // it runs and why not, a switch, Update when the index has a newer version, and a menu to reload,
 // show or uninstall it) and Community (the index's plugins matching the search, each with what it
 // adds and what it says it does, Install through InstallDialog; blocked ones shown as unavailable
-// with the reason). Offline, it lists what the index last held and says so.
+// with the reason). Offline, it lists what the index last held and says so. A cmd://plugin/<id>
+// link brings its entry into view (`focus`) with Install focused: the confirmation is one press
+// away, and installing two.
 
 import { Badge, Button, Callout, EmptyState, IconButton, Presence, SectionHeading, Spinner, Switch } from "@cmd/ui";
 import { PLUGIN_PERMISSIONS, apiMismatch, blockedBy, satisfiesApi, wantsNewerApi, type PluginInfo, type RegistryEntry } from "@cmd/protocol";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { InstallDialog } from "./InstallDialog.tsx";
 import { PluginIcon } from "./PluginIcon.tsx";
 import { addsLine, ago, matchesQuery, type PluginsState } from "./plugins.ts";
@@ -28,12 +30,24 @@ export interface PluginsAreaProps {
   onInstalled?: (title: string) => void;
   /** Stories: the install confirmation already open for this index entry, and Install pressed when `press`. */
   initialInstall?: { id: string; press?: boolean };
+  /** A plugin to bring into view (a cmd://plugin/<id> link): its row is marked and its button focused. */
+  focus?: string;
 }
 
-export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal, openSettings, onInstalled, initialInstall }: PluginsAreaProps) {
+export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal, openSettings, onInstalled, initialInstall, focus }: PluginsAreaProps) {
   const [asking, setAsking] = useState<RegistryEntry | null>(null);
   const { plugins, registry } = state;
   const pressed = useRef(false);
+  const focused = useRef<HTMLDivElement>(null);
+  const shown = useRef<string | null>(null);
+  // A link's plugin: into view once the index is there, its button focused.
+  useEffect(() => {
+    if (!focus || shown.current === focus || !focused.current) return;
+    shown.current = focus;
+    focused.current.scrollIntoView({ block: "center" });
+    focused.current.querySelector<HTMLButtonElement>(".lib-row-end button:not([disabled])")?.focus();
+  }, [focus, registry, plugins]);
+  const missing = !!focus && !!registry && !registry.error && !registry.entries.some((e) => e.id === focus) && !(plugins ?? []).some((p) => p.id === focus);
   useEffect(() => {
     const e = initialInstall && registry?.entries.find((x) => x.id === initialInstall.id);
     if (!e || pressed.current) return;
@@ -94,6 +108,7 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
       </section>
       <section className="wl-section">
         <SectionHeading aside={registry?.fetchedAt ? <span className="lib-dim">Updated {ago(registry.fetchedAt)}</span> : undefined}>Community</SectionHeading>
+        {missing && <Callout tone="warning">The community index has no plugin “{focus}”.</Callout>}
         {registry?.error && (
           <Callout
             tone={registry.entries.length ? "warning" : "danger"}
@@ -113,7 +128,7 @@ export function PluginsArea({ state, query, api, confirm, menu, openUrl, reveal,
         ) : community.length ? (
           <div className="lib-list">
             {community.map((e) => (
-              <CommunityRow key={e.id} e={e} have={have.get(e.id)} api={api} blocked={blockedBy(registry, e.id, e.version)?.reason} busy={state.busy[e.id]} error={asking ? undefined : state.errors[e.id]} onInstall={() => setAsking(e)} onUpdate={() => void (have.get(e.id) ? update(have.get(e.id)!) : state.update(e.id))} />
+              <CommunityRow key={e.id} e={e} focus={e.id === focus ? focused : undefined} have={have.get(e.id)} api={api} blocked={blockedBy(registry, e.id, e.version)?.reason} busy={state.busy[e.id]} error={asking ? undefined : state.errors[e.id]} onInstall={() => setAsking(e)} onUpdate={() => void (have.get(e.id) ? update(have.get(e.id)!) : state.update(e.id))} />
             ))}
           </div>
         ) : query && registry.entries.length ? (
@@ -151,9 +166,9 @@ function trouble(p: PluginInfo, api: string): { tone: "danger" | "warning"; labe
 
 /** A plugin made for another plugin API: updating cmd helps, or only the plugin's author can. */
 
-function Row({ icon, title, meta, badges, children, end, dim, flag }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; badges?: ReactNode; children?: ReactNode; end?: ReactNode; dim?: boolean; flag?: "danger" | "warning" }) {
+function Row({ icon, title, meta, badges, children, end, dim, flag, rowRef }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; badges?: ReactNode; children?: ReactNode; end?: ReactNode; dim?: boolean; flag?: "danger" | "warning"; rowRef?: RefObject<HTMLDivElement | null> }) {
   return (
-    <div className="lib-row" data-dim={dim || undefined} data-flag={flag}>
+    <div className="lib-row" data-dim={dim || undefined} data-flag={flag} data-focus={rowRef ? true : undefined} ref={rowRef}>
       {icon}
       <div className="lib-row-body">
         <div className="lib-row-head">
@@ -219,7 +234,7 @@ function InstalledRow({ p, api, state, onMore, onUninstall, onUpdate }: { p: Plu
   );
 }
 
-function CommunityRow({ e, have, api, blocked, busy, error, onInstall, onUpdate }: { e: RegistryEntry; have?: PluginInfo; api: string; blocked?: string; busy?: string; error?: string; onInstall: () => void; onUpdate: () => void }) {
+function CommunityRow({ e, focus, have, api, blocked, busy, error, onInstall, onUpdate }: { e: RegistryEntry; focus?: RefObject<HTMLDivElement | null>; have?: PluginInfo; api: string; blocked?: string; busy?: string; error?: string; onInstall: () => void; onUpdate: () => void }) {
   const fits = !api || satisfiesApi(e.api, api);
   const adds = addsLine(e.contributes);
   const titles = [...e.contributes.windows.map((w) => w.title), ...e.contributes.commands, ...e.contributes.settings].join(", ");
@@ -240,12 +255,12 @@ function CommunityRow({ e, have, api, blocked, busy, error, onInstall, onUpdate 
       Installed
     </Badge>
   ) : (
-    <Button size="sm" busy={busy === "installing"} onClick={onInstall}>
+    <Button size="sm" variant={focus ? "primary" : undefined} busy={busy === "installing"} onClick={onInstall}>
       Install
     </Button>
   );
   return (
-    <Row icon={<PluginIcon id={e.id} icon={e.icon} />} title={e.title} meta={`${e.author} · ${e.version}`} dim={!!blocked} end={action}>
+    <Row icon={<PluginIcon id={e.id} icon={e.icon} />} title={e.title} meta={`${e.author} · ${e.version}`} dim={!!blocked} end={action} rowRef={focus}>
       <span className="lib-row-text">{blocked ? `Unavailable: ${blocked}` : e.description}</span>
       {!blocked && (adds || e.permissions.length > 0) && (
         <span className="lib-row-facts">

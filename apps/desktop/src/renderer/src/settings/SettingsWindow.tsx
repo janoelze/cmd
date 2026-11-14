@@ -39,6 +39,7 @@ import { About } from "./About.tsx";
 import { Remote, useAccessModes } from "./Remote.tsx";
 import { AgentHooks } from "./AgentHooks.tsx";
 import { UnknownSettings } from "./UnknownSettings.tsx";
+import { MoreThemesRow } from "./MoreThemes.tsx";
 import { NotifyPermission } from "./NotifyPermission.tsx";
 import { SITE_PERMISSION_WORDS, SitePermissions } from "./SitePermissions.tsx";
 import { AgentPermissions } from "./AgentPermissions.tsx";
@@ -204,9 +205,11 @@ export function SettingsWindow() {
           if (!items.length) return null;
           const section = (
             <FormSection key={s.title ?? i} title={s.title}>
-              {items.map((it) => (
-                <ItemRow key={itemKey(it)} k={itemKey(it)} ctx={ctx} />
-              ))}
+              {items.map((it) => [
+                <ItemRow key={itemKey(it)} k={itemKey(it)} ctx={ctx} />,
+                // Right under the theme popups: where more themes come from.
+                itemKey(it) === "theme.light" && <MoreThemesRow key="more-themes" />,
+              ])}
               {s.items.some((it) => itemKey(it) === "search.archiveDirs") && <IndexStatusRow status={search} enabled={snap.settings["data.record.transcripts"]} />}
             </FormSection>
           );

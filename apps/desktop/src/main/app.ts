@@ -38,6 +38,7 @@ import { claimOnboarding, recordOnboarding } from "./onboarding.ts";
 import { FRAME_SCHEMES, frameHandler, fromFrame, isFramePage } from "./frames.ts";
 import { ensureKeybindingsFile, loadKeybindings, resetKeybindings, watchKeybindings, writeKeybinding, type KeybindingsSnapshot } from "./keybindings.ts";
 import { PLUGIN_SCHEME, servePlugins } from "./plugins.ts";
+import { startLinks } from "./links.ts";
 
 // Loaded after launch: the updater isn't needed to show the first window.
 const updater = () => import("./updater.ts");
@@ -66,9 +67,8 @@ if (devBuild) app.setName("cmd dev");
 app.userAgentFallback = app.userAgentFallback.replace(/\s(?:Electron|cmd[\w-]*)\/\S+/g, "");
 // A checkout's build; in a linked worktree that makes it its own instance (instance.ts).
 enterInstance(devBuild ? "dev" : "release", app.isPackaged ? undefined : path.resolve(import.meta.dirname, "../../../.."));
-// Never on the other instance's state dir ($CMD_HOME pointed at it): said and
-// out before anything is written there, logs and the core's runtime copy
-// included. The core refuses it as well (core/data/state-dir.ts).
+// Never on the other instance's state dir ($CMD_HOME pointed at it): said and out before anything is
+// written there, logs and the core's runtime copy included. The core refuses it as well (core/data/state-dir.ts).
 {
   const other = foreignHome(cmdHome());
   if (other) {
@@ -79,9 +79,8 @@ enterInstance(devBuild ? "dev" : "release", app.isPackaged ? undefined : path.re
   }
 }
 
-// Logs: main.log, renderer.log and (from the core) core.log in logDir(), see
-// protocol/log.ts. The core learns the app's version from this and its instance
-// from $CMD_INSTANCE.
+// Logs: main.log, renderer.log and (from the core) core.log in logDir(), see protocol/log.ts.
+// The core learns the app's version from this and its instance from $CMD_INSTANCE.
 process.env.CMD_APP_VERSION = app.getVersion();
 initLog("main", { level: devBuild ? "debug" : "info" });
 const log = logger("main");
@@ -656,6 +655,7 @@ ipcMain.on("clipboard-write", (_e, text: unknown) => typeof text === "string" &&
 // URLs and files in other apps, behind the open policy (open.ts, open-policy.ts).
 handleOpen();
 ipcMain.on("settings-window", (_e, page?: string) => void openSettings(typeof page === "string" ? page : undefined));
+startLinks({ register: app.isPackaged && !devBuild /* cmd:// links: the packaged release app's only */, appWindows: () => (workbenchOnly ? [] : appWindows()), isUtility, reopen: () => (workbenchOnly ? null : workspaces.reopen()) });
 ipcMain.on("check-updates", () => checkForUpdates());
 // The Task Manager: Electron's own processes, and showing a terminal in the app window of its workspace.
 ipcMain.handle("app-metrics", () => appMetrics());

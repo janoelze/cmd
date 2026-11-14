@@ -15,7 +15,8 @@ export type Sheet =
   | { kind: "picker"; picker: Picker }
   /** Onboarding (onboarding/Onboarding.tsx), at these steps. */
   | { kind: "setup"; ids: readonly string[] }
-  | { kind: "library" }
+  /** The Library, at an area and with an entry in view (a cmd:// link). */
+  | { kind: "library"; area?: "widgets" | "plugins" | "themes"; focus?: string }
   | { kind: "whatsNew"; releases: Release[] }
   | { kind: "feedback" }
   | { kind: "taskManager" }

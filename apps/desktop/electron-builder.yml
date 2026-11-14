@@ -17,6 +17,11 @@ extraResources:
   - from: .runtime
     to: runtime
 npmRebuild: false
+# cmd:// links from the website (src/main/links.ts): cmd://plugin/<id>, cmd://theme/<id>. The release
+# app only: electron-builder.dev.yml replaces this, so a dev build never takes the installed app's links.
+protocols:
+  - name: cmd
+    schemes: [cmd]
 mac:
   category: public.app-category.developer-tools
   # icon.icns is the flat icon for macOS 15 and older; macOS 26 uses the Liquid Glass

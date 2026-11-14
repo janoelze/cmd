@@ -1,9 +1,10 @@
 // The Library: widgets (the Workbench core's, or stand-ins with plugins' widgets among them) and
 // plugins, installed and from the community index, over stand-ins for the core's plugins.* methods
 // (library/fixtures.ts) in each state: nothing yet, a loaded index, installing, a plugin that
-// failed, updates, offline, plugins turned off.
+// failed, updates, offline, plugins turned off; and themes, yours and the community's, over
+// stand-ins for themes.* (installing, in use, broken, blocked, offline, a link's theme in view).
 import { WidgetLibrary } from "./WidgetLibrary.tsx";
-import { blocked, entries, fakeApi, offline, plugins, registry, widgets } from "./library/fixtures.ts";
+import { blocked, entries, fakeApi, fakeThemesApi, offline, plugins, registry, themeRegistry, themesOffline, userThemes, widgets } from "./library/fixtures.ts";
 
 const noop = () => {};
 
@@ -31,3 +32,22 @@ export const NeverRead = () => <WidgetLibrary onClose={noop} area="plugins" plug
 export const PluginsOff = () => <WidgetLibrary onClose={noop} area="plugins" pluginsApi={fakeApi({ enabled: false, installed: [{ ...plugins.pomodoro, state: "disabled" }], registry: registry() })} />;
 /** A search over the index: titles, authors, descriptions and what plugins add. */
 export const Search = () => <WidgetLibrary onClose={noop} area="plugins" initialQuery="agents" pluginsApi={fakeApi({ installed: [plugins.pomodoro], registry: registry({ entries, blocked }) })} />;
+
+/** Themes: yours (one in use, one to use for Light) and the community's as cards, one installed, a long title cut short, one blocked. */
+export const Themes = () => <WidgetLibrary onClose={noop} area="themes" themesApi={fakeThemesApi({ installed: [userThemes.harbor, userThemes.paper], registry: themeRegistry() })} />;
+/** No themes of your own and an empty community index: where the built-in ones are, and how to share one. */
+export const ThemesEmpty = () => <WidgetLibrary onClose={noop} area="themes" themesApi={fakeThemesApi({ registry: themeRegistry({ entries: [], blocked: [] }) })} />;
+/** Install pressed on a community theme: no confirmation (a theme is data), the button spins until it's in. */
+export const ThemeInstalling = () => <WidgetLibrary onClose={noop} area="themes" initialInstall={{ id: "kai.ember", press: true }} themesApi={fakeThemesApi({ registry: themeRegistry(), installMs: Infinity })} />;
+/** A cmd://theme/<id> link: the Library opens on Themes with that card marked and its Install focused. */
+export const ThemeLink = () => <WidgetLibrary onClose={noop} area="themes" focus="jan.low-tide" themesApi={fakeThemesApi({ installed: [userThemes.harbor], registry: themeRegistry() })} />;
+/** A link to a theme the index doesn't have. */
+export const ThemeLinkMissing = () => <WidgetLibrary onClose={noop} area="themes" focus="nobody.nothing" themesApi={fakeThemesApi({ registry: themeRegistry() })} />;
+/** Themes that can't be used: a file that isn't a theme, one the index blocks. */
+export const ThemesBroken = () => <WidgetLibrary onClose={noop} area="themes" themesApi={fakeThemesApi({ installed: [userThemes.broken, userThemes.blocked, userThemes.harbor], registry: themeRegistry() })} />;
+/** Offline: the index's themes as last read, and Try Again. */
+export const ThemesOffline = () => <WidgetLibrary onClose={noop} area="themes" themesApi={fakeThemesApi({ installed: [userThemes.harbor], registry: themesOffline() })} />;
+/** The install failed: the store's words on the card. */
+export const ThemeInstallFailed = () => <WidgetLibrary onClose={noop} area="themes" initialInstall={{ id: "kai.ember", press: true }} themesApi={fakeThemesApi({ registry: themeRegistry(), installMs: 10, installError: "The download of Ember doesn't match the community index, so it wasn't installed." })} />;
+/** A cmd://plugin/<id> link: the Library opens on Plugins with that row marked and Install focused, the confirmation one press away. */
+export const PluginLink = () => <WidgetLibrary onClose={noop} area="plugins" focus="mira.linear" pluginsApi={fakeApi({ installed: [plugins.pomodoro], registry: registry() })} />;

@@ -159,6 +159,14 @@ const api = {
   openPath: (target: string, o: { from: OpenFrom }) => ipcRenderer.send(/^[a-z][\w+.-]+:/i.test(target) && !/^file:/i.test(target) ? "open-external" : "open-file", target, { from: o.from }),
   /** The Settings window (opens it, or brings it to the front), optionally at a page (e.g. "remote"). */
   openSettings: (page?: string) => ipcRenderer.send("settings-window", page),
+  /** The Library in the front app window, at an area ("themes") and an entry in it (Settings → Appearance's Get More Themes…). */
+  openLibrary: (area: "widgets" | "plugins" | "themes", focus?: string) => ipcRenderer.send("open-library", area, focus),
+  /** App window: main asks to show the Library at an area and entry (openLibrary, a cmd:// link). */
+  onLibrary(fn: (area: string, focus?: string) => void): () => void {
+    const h = (_e: unknown, area: string, focus?: string) => fn(area, focus);
+    ipcRenderer.on("library", h);
+    return () => ipcRenderer.off("library", h);
+  },
   /** Settings window: main asks to show a page. */
   onSettingsPage(fn: (page: string) => void): () => void {
     const h = (_e: unknown, page: string) => fn(page);

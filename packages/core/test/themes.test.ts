@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 const changes = () => r.events.filter((e) => e.type === "themes.changed").map((e) => (e.themes as UserTheme[]).map((t) => t.id));
-const until = async (fn: () => boolean, ms = 3000) => {
+const until = async (fn: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
   while (!fn()) {
     if (Date.now() > end) throw new Error("timed out");
@@ -143,7 +143,7 @@ describe("themes.*", () => {
     await until(() => changes().some((c) => c.includes("test.sunrise")));
     fs.writeFileSync(path.join(home, "test.sunrise.json"), JSON.stringify({ ...theme, title: "Sunrise 2" }));
     await until(() => r.events.some((e) => e.type === "themes.changed" && (e.themes as UserTheme[]).some((t) => t.theme?.title === "Sunrise 2")));
-  });
+  }, 30_000);
 
   it("turns off an installed theme the index blocks, and refuses to install it", async () => {
     r = rig();

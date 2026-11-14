@@ -149,3 +149,16 @@ it("words what plugins add and how long ago", () => {
   expect(ago(1000, 1000 + 90 * 60 * 1000)).toBe("2 h ago");
   expect(ago(0, 30 * 60 * 60 * 1000)).toBe("yesterday");
 });
+
+it("brings a link's plugin into view with Install focused, one press from its confirmation", async () => {
+  Element.prototype.scrollIntoView ??= () => {};
+  const el = await mount({ client: fakeApi({ registry: registry() }), focus: "mira.linear" });
+  const row = el.querySelector(".lib-row[data-focus]")!;
+  expect(row.textContent).toContain("Linear Issues");
+  expect(document.activeElement?.textContent).toBe("Install");
+  expect(el.querySelector(".lib-install")).toBeNull(); // nothing asked or installed yet
+  act(() => root!.unmount());
+  root = null;
+  const el2 = await mount({ client: fakeApi({ registry: registry() }), focus: "nobody.nothing" });
+  expect(el2.textContent).toContain("The community index has no plugin “nobody.nothing”.");
+});

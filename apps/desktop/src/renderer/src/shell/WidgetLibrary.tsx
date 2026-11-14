@@ -1,10 +1,12 @@
-// The Library (docs/16-widgets.md): a sheet in two areas, Widgets and Plugins, with one search
-// field. Widgets: cards, yours (by last use), those plugins add (labelled with their plugin) and
+// The Library (docs/16-widgets.md): a sheet in three areas, Widgets, Plugins and Themes, with one
+// search field. Widgets: cards, yours (by last use), those plugins add (labelled with their plugin) and
 // built-in ones, with a New Widget button (Magic). A click puts a widget on the board of this
 // workspace; each card's menu adds, and for yours renames, duplicates, shows the folder and
 // deletes. Each card has an avatar: an icon (a plugin's own image when it has one), else the
 // widget's initial, in a colour of its own from its name (as projects' chips in the sidebar).
 // Plugins: what is installed and what the community index offers (library/PluginsArea.tsx).
+// Themes: yours and the community's (library/ThemesArea.tsx). A cmd:// link opens it on Plugins
+// or Themes with the linked entry in view (`focus`); installing is still the person's press.
 
 import { Button, Callout, Dialog, EmptyState, IconButton, Presence, SearchField, SectionHeading, Tabs, TextField, iconNode, iconOr, toast } from "@cmd/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -16,12 +18,14 @@ import { setLibrary, useStoreValue } from "../lib/store.ts";
 import { projectHue } from "../lib/model.ts";
 import { PluginsArea } from "./library/PluginsArea.tsx";
 import { livePluginsApi, matchesQuery, usePlugins, type PluginsApi } from "./library/plugins.ts";
+import { ThemesArea } from "./library/ThemesArea.tsx";
+import { liveThemesApi, useThemeStore, type ThemesApi } from "./library/themes.ts";
 import "./library.css";
 
 /** "Weather · Lisbon" → "W": the first letter or digit. */
 const initial = (title: string) => (/[\p{L}\p{N}]/u.exec(title)?.[0] ?? "✦").toUpperCase();
 
-export type LibraryArea = "widgets" | "plugins";
+export type LibraryArea = "widgets" | "plugins" | "themes";
 
 export interface WidgetLibraryProps {
   open?: boolean;
@@ -30,6 +34,10 @@ export interface WidgetLibraryProps {
   area?: LibraryArea;
   /** Stories and tests: stand-ins for the core's plugins.* methods. */
   pluginsApi?: PluginsApi;
+  /** Stories and tests: stand-ins for the core's themes.* methods. */
+  themesApi?: ThemesApi;
+  /** An entry to bring into view in its area (a cmd:// link): a plugin's or theme's id. */
+  focus?: string;
   /** Stories: widgets to show instead of the store's. */
   widgets?: WidgetEntry[];
   /** Stories: a search already typed. */
@@ -38,7 +46,7 @@ export interface WidgetLibraryProps {
   initialInstall?: { id: string; press?: boolean };
 }
 
-export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets", pluginsApi = livePluginsApi, widgets, initialQuery = "", initialInstall }: WidgetLibraryProps) {
+export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets", pluginsApi = livePluginsApi, themesApi = liveThemesApi, focus, widgets, initialQuery = "", initialInstall }: WidgetLibraryProps) {
   const stored = useStoreValue((s) => s.library);
   const library = widgets ?? stored;
   const workspaceId = useStoreValue((s) => s.workspaceId);
@@ -49,6 +57,11 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
   const [api, setApi] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const plugins = usePlugins(pluginsApi);
+  const themes = useThemeStore(themesApi);
+  const darkTheme = useStoreValue((s) => s.settings.settings["theme.dark"]);
+  const lightTheme = useStoreValue((s) => s.settings.settings["theme.light"]);
+  // A link opens the Library again on another area or entry.
+  useEffect(() => setArea(startArea), [startArea, focus]);
   // Fresh on open (widget.library events keep it current while it's open).
   useEffect(() => void (widgets || cmd.call("widget.list", {}).then(setLibrary, () => {})), [widgets]);
   useEffect(() => void pluginsApi.list().then((l) => setApi(l.api), () => {}), [pluginsApi]);
@@ -182,6 +195,7 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
             items={[
               { id: "widgets", label: "Widgets", icon: "squares-four" },
               { id: "plugins", label: "Plugins", icon: "puzzle-piece", ...(updates ? { badge: updates, tone: "accent" as const } : {}) },
+              { id: "themes", label: "Themes", icon: "palette" },
             ]}
           />
           <SearchField
@@ -189,7 +203,7 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
             ref={input}
             size="lg"
             value={query}
-            placeholder={area === "widgets" ? "Search widgets" : "Search plugins"}
+            placeholder={area === "widgets" ? "Search widgets" : area === "plugins" ? "Search plugins" : "Search themes"}
             onChange={setQuery}
             autoFocus
             onKeyDown={(k) => {
@@ -198,15 +212,19 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
           />
         </>
       }
-      aside={area === "widgets" ? "Right-click a widget to rename, duplicate or delete it" : "Plugins run with cmd's full access to your Mac"}
+      aside={area === "widgets" ? "Right-click a widget to rename, duplicate or delete it" : area === "plugins" ? "Plugins run with cmd's full access to your Mac" : "Themes are colours only: nothing in them runs"}
       actions={
         area === "widgets" ? (
           <Button variant="primary" icon="sparkle" onClick={make}>
             New Widget
           </Button>
-        ) : (
+        ) : area === "plugins" ? (
           <Button icon="arrow-clockwise" busy={plugins.reading} onClick={plugins.refresh}>
             Check for Updates
+          </Button>
+        ) : (
+          <Button icon="arrow-clockwise" busy={themes.reading} onClick={themes.refresh}>
+            Check for New Themes
           </Button>
         )
       }
@@ -218,6 +236,20 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
       )}
       {area === "widgets" ? (
         widgetsArea
+      ) : area === "themes" ? (
+        <ThemesArea
+          state={themes}
+          query={query}
+          chosen={{ dark: darkTheme, light: lightTheme }}
+          onUse={(appearance, id) => void cmd.call("settings.set", { key: `theme.${appearance}`, value: id }).catch(fail)}
+          confirm={(o) => cmd.confirm(o)}
+          menu={(items) => void showContextMenu(items)}
+          reveal={(p) => cmd.revealPath(p)}
+          openAppearance={() => cmd.openSettings("appearance")}
+          onInstalled={(title) => toast(`${title} installed`, { tone: "success" })}
+          focus={focus}
+          initialInstall={initialInstall?.press ? initialInstall : undefined}
+        />
       ) : (
         <PluginsArea
           state={plugins}
@@ -230,6 +262,7 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
           openSettings={() => cmd.openSettings("plugins")}
           onInstalled={(title) => toast(`${title} installed`, { tone: "success" })}
           initialInstall={initialInstall}
+          focus={focus}
         />
       )}
       <Presence when={renaming}>{(entry, open) => <RenameDialog open={open} entry={entry} onDone={() => setRenaming(null)} onError={fail} />}</Presence>
