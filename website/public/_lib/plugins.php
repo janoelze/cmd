@@ -26,21 +26,6 @@ const PLUGIN_PERMISSIONS = [
     'secrets' => 'Keeps keys and tokens you give it.',
 ];
 
-/** One line for the core windows whose registration carries none (the description in registry/builtin.json wins). */
-const CORE_BLURBS = [
-    'terminal' => 'Your shell, with agents recognised and sessions that outlive the app.',
-    'browser' => 'Web pages beside your terminals, with phone, tablet and desktop sizes.',
-    'inspector' => "Chrome's DevTools for a browser window, beside the page or inside it.",
-    'files' => 'A folder as a tree. Open anything from it into the workspace.',
-    'text' => 'Code and text with syntax colours, saved as you type.',
-    'markdown' => 'Markdown, rendered.',
-    'json' => 'JSON as a tree you can fold and search.',
-    'pdf' => 'PDFs, in a window.',
-    'sqlite' => 'Browse the tables of a SQLite database.',
-    'image' => 'Images, in a window.',
-    'video' => 'Videos, in a window.',
-];
-
 /** The data folder's files, read as JSON; null when missing or broken. */
 function plugin_data(string $name): ?array
 {
@@ -111,7 +96,7 @@ function plugin_builtin(): array
             'core' => $kind === 'core',
             'id' => $id,
             'title' => $title,
-            'description' => plugin_text($p['description'] ?? null, 200) ?? ($kind === 'core' ? (CORE_BLURBS[$id] ?? null) : null),
+            'description' => plugin_text($p['description'] ?? null, 200),
             'icon' => plugin_icon($p['icon'] ?? null, true),
             'widgets' => plugin_list($p['widgets'] ?? []),
             'commands' => plugin_list($p['commands'] ?? []),
@@ -237,6 +222,12 @@ function plugin_types(array $c): array
 
 // ── themes ───────────────────────────────────────────────
 
+/**
+ * The swatches' names, in the order the index's preview.colors and themes-builtin.json list the terminal's
+ * colours (PREVIEW_COLOR_NAMES in packages/protocol/src/themes.ts; registry/README.md says so for submitters).
+ */
+const THEME_SWATCH_NAMES = ['Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'Bright black', 'White'];
+
 /** $v when it is a #rrggbb or #rrggbbaa colour, else null. The only index values a style attribute gets. */
 function plugin_color(mixed $v): ?string
 {
@@ -327,8 +318,9 @@ function theme_mock(array $t, string $size = 'wide'): string
     if (!$p) return '<span class="mock ' . $size . ' neutral" aria-hidden="true"><span class="bar"><i></i><i></i><i></i></span><span class="body"><i></i><i></i><i></i></span></span>';
     $vars = '--bg:' . $p['background'] . ';--fg:' . $p['foreground'] . ';--ac:' . $p['accent']
         . (isset($p['chrome']) ? ';--ch:' . $p['chrome'] : '') . (isset($p['dim']) ? ';--dim:' . $p['dim'] : '');
+    // The index's preview.colors are the terminal's, in a fixed order (registry/README.md): each swatch says which.
     $sw = '';
-    foreach ($p['colors'] as $c) $sw .= '<i style="background:' . $c . '"></i>';
+    foreach ($p['colors'] as $i => $c) $sw .= '<i style="background:' . $c . '" title="' . (THEME_SWATCH_NAMES[$i] ?? '') . '"></i>';
     $c = $p['colors'];
     $at = fn(int $i) => $c[$i] ?? $p['accent'];
     if ($size === 'sm') {

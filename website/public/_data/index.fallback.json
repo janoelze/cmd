@@ -1,6 +1,6 @@
 {
-  "$schema": "./schema.json",
   "version": 1,
   "plugins": [],
+  "themes": [],
   "blocked": []
 }

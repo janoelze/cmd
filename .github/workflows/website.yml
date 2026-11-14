@@ -9,6 +9,7 @@ on:
     paths:
       - website/**
       - CHANGELOG.md # the releases page
+      - registry/** # the plugins page's catalogue and its bundled index
       - .github/workflows/website.yml
   workflow_dispatch:
 

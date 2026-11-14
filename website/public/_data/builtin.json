@@ -5,6 +5,7 @@
     {
       "id": "terminal",
       "title": "Terminal",
+      "description": "A shell, where you run your agents and commands.",
       "icon": "terminal-window",
       "kind": "core",
       "widgets": [],
@@ -13,6 +14,7 @@
     {
       "id": "browser",
       "title": "Browser",
+      "description": "Web pages beside your terminals, with their console and devices.",
       "icon": "globe",
       "kind": "core",
       "widgets": [],
@@ -21,6 +23,7 @@
     {
       "id": "inspector",
       "title": "Inspector",
+      "description": "A browser window's developer tools.",
       "icon": "code",
       "kind": "core",
       "widgets": [],
@@ -29,6 +32,7 @@
     {
       "id": "files",
       "title": "Files",
+      "description": "A folder's files, with their git status.",
       "icon": "folder",
       "kind": "core",
       "widgets": [],
@@ -37,6 +41,7 @@
     {
       "id": "text",
       "title": "Text Editor",
+      "description": "Edit any text or code file.",
       "icon": "file-text",
       "kind": "core",
       "widgets": [],
@@ -45,6 +50,7 @@
     {
       "id": "markdown",
       "title": "Markdown",
+      "description": "Read Markdown as it renders, images and diagrams included.",
       "icon": "article",
       "kind": "core",
       "widgets": [],
@@ -53,6 +59,7 @@
     {
       "id": "json",
       "title": "JSON",
+      "description": "Browse JSON as a tree you can fold and search.",
       "icon": "brackets-curly",
       "kind": "core",
       "widgets": [],
@@ -61,6 +68,7 @@
     {
       "id": "pdf",
       "title": "PDF",
+      "description": "Read a PDF.",
       "icon": "article",
       "kind": "core",
       "widgets": [],
@@ -69,6 +77,7 @@
     {
       "id": "sqlite",
       "title": "SQLite",
+      "description": "Browse a SQLite database's tables and run queries.",
       "icon": "database",
       "kind": "core",
       "widgets": [],
@@ -77,6 +86,7 @@
     {
       "id": "image",
       "title": "Image",
+      "description": "View an image.",
       "icon": "image",
       "kind": "core",
       "widgets": [],
@@ -85,6 +95,7 @@
     {
       "id": "video",
       "title": "Video",
+      "description": "Play a video file.",
       "icon": "film-strip",
       "kind": "core",
       "widgets": [],
@@ -212,17 +223,6 @@
       "commands": []
     },
     {
-      "id": "nowplaying",
-      "title": "Now Playing",
-      "description": "The cover and track your Mac is playing, with its controls.",
-      "icon": "music-note",
-      "kind": "core",
-      "widgets": [
-        "Now Playing"
-      ],
-      "commands": []
-    },
-    {
       "id": "resources",
       "title": "Resources",
       "description": "What each terminal uses: CPU and memory of everything running in it.",
@@ -230,17 +230,6 @@
       "kind": "core",
       "widgets": [
         "Resources"
-      ],
-      "commands": []
-    },
-    {
-      "id": "timer",
-      "title": "Timer",
-      "description": "A countdown that tells you when it's done.",
-      "icon": "timer",
-      "kind": "core",
-      "widgets": [
-        "Timer"
       ],
       "commands": []
     },
@@ -263,6 +252,28 @@
       "kind": "core",
       "widgets": [
         "Jam"
+      ],
+      "commands": []
+    },
+    {
+      "id": "cmd.nowplaying",
+      "title": "Now Playing",
+      "description": "The cover and track your Mac is playing, with its controls.",
+      "icon": "music-note",
+      "kind": "included",
+      "widgets": [
+        "Now Playing"
+      ],
+      "commands": []
+    },
+    {
+      "id": "cmd.timer",
+      "title": "Timer",
+      "description": "A countdown that tells you when it's done.",
+      "icon": "timer",
+      "kind": "included",
+      "widgets": [
+        "Timer"
       ],
       "commands": []
     }
