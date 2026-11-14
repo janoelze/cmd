@@ -168,9 +168,10 @@ export function apiTypesDir(root = path.resolve(import.meta.dirname, "../../..")
 }
 
 /**
- * A new plugin's tsconfig.json: its editor and tsc find @cmd/api's types in the running cmd
- * (`types`), since @cmd/api isn't on npm. Once it is, the paths go and the package is a
- * devDependency like react.
+ * A new plugin's tsconfig.json. @cmd/api's types are a devDependency (npm's
+ * @endtime-instruments/cmd-api under the alias @cmd/api); `paths` tries that installed package
+ * first and falls back to the running cmd's copy (`types`), so the folder type-checks before
+ * `npm install` and offline, and uses the npm types once they are installed.
  */
 export function pluginTsconfig(types = apiTypesDir()): string {
   const config = {
@@ -185,14 +186,14 @@ export function pluginTsconfig(types = apiTypesDir()): string {
       skipLibCheck: true,
       allowImportingTsExtensions: true,
       types: [],
-      paths: { "@cmd/api": [path.join(types, "index")], "@cmd/api/*": [path.join(types, "*")] },
+      // react: for the fallback's declarations, which live outside this folder.
+      paths: { "@cmd/api": ["./node_modules/@cmd/api/index", path.join(types, "index")], "@cmd/api/*": ["./node_modules/@cmd/api/*", path.join(types, "*")], react: ["./node_modules/@types/react"] },
     },
     include: ["src"],
   };
   return [
-    "// @cmd/api's types come from the cmd that made this folder (`paths`), because @cmd/api isn't",
-    "// published on npm yet. When it is, drop `paths` and add @cmd/api to devDependencies. If you",
-    "// move cmd, run `cmd plugin new` elsewhere and copy its tsconfig.json over this one.",
+    "// @cmd/api's types: the devDependency in node_modules once installed, else (before `npm install`,",
+    "// offline) those of the cmd that made this folder. With the package installed you can drop `paths`.",
     JSON.stringify(config, null, 2),
     "",
   ].join("\n");

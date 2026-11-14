@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { API_VERSION } from "@cmd/api";
 import { parsePluginManifest, parseRegistryIndex } from "@cmd/protocol";
 import { createPluginStore } from "@cmd/core/plugins/store";
 import { apiTypesDir, newPlugin, packPlugin, TEMPLATE_DIR } from "../src/plugins.ts";
@@ -33,14 +34,17 @@ describe("cmd plugin new", () => {
     expect(fs.readFileSync(path.join(dir, "build.mjs"), "utf8")).toContain(`"@cmd/api", "@cmd/api/*", "react", "react/jsx-runtime"`);
   });
 
-  it("points the plugin's tsconfig at this cmd's @cmd/api types (it isn't on npm)", () => {
+  it("types @cmd/api from the npm package once installed, else from this cmd", () => {
     const dir = newPlugin("typed", { cwd: tmp, publisher: "jan" });
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    expect(pkg.devDependencies["@cmd/api"]).toBe(`npm:@endtime-instruments/cmd-api@^${API_VERSION}`);
     const text = fs.readFileSync(path.join(dir, "tsconfig.json"), "utf8");
-    expect(text).toMatch(/^\/\/ @cmd\/api's types come from the cmd that made this folder/);
+    expect(text).toMatch(/^\/\/ @cmd\/api's types: the devDependency in node_modules once installed/);
     const config = JSON.parse(text.replace(/^\/\/.*$/gm, ""));
     const types = apiTypesDir();
     expect(types).toBe(path.resolve(import.meta.dirname, "../../api/src")); // a checkout: the sources
-    expect(config.compilerOptions.paths).toEqual({ "@cmd/api": [path.join(types, "index")], "@cmd/api/*": [path.join(types, "*")] });
+    // tsc tries each in order: the installed package first (packages/api/test/publish.test.ts builds against it).
+    expect(config.compilerOptions.paths).toEqual({ "@cmd/api": ["./node_modules/@cmd/api/index", path.join(types, "index")], "@cmd/api/*": ["./node_modules/@cmd/api/*", path.join(types, "*")], react: ["./node_modules/@types/react"] });
     for (const entry of ["index", "view", "react", "ui", "tokens"]) expect(fs.existsSync(path.join(types, `${entry}.ts`)), entry).toBe(true);
     // A packaged cmd: the declarations staged beside the CLI.
     const staged = path.join(tmp, "app");

@@ -1,6 +1,6 @@
 # Plugins
 
-**Status:** partly built: the plugin API (`@cmd/api` 1.0.0), the host in the core and the app, the Library's Plugins area, `cmd plugin`, the community index template and the store are built and merged on branch `plugins`. What has moved into built-in plugins is listed in `plugins/` (see its README). The public community index repository, `@cmd/api` on npm and everything under "Not in 1.0" are not done.
+**Status:** partly built: the plugin API (`@cmd/api` 1.0.0), the host in the core and the app, the Library's Plugins area, `cmd plugin`, the community index template and the store are built and merged on branch `plugins`. What has moved into built-in plugins is listed in `plugins/` (see its README). The public community index repository, publishing `@cmd/api` to npm (the package is ready, `pnpm api:pack`; it waits for Jan's go) and everything under "Not in 1.0" are not done.
 
 > Status (2026-11-14), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), the Library (`renderer/src/shell/library/`), Settings → Plugins, the Plugins menu, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`; Timer and Now Playing are built-in plugins. Themes were taken out of plugins (2026-11-14): a theme is data, its own concept, [docs/62](62-themes.md). Open: the decisions in "Open decisions".
 
@@ -306,14 +306,14 @@ Candidates for 1.1 and later, in no order:
 
 For Jan:
 
-1. **Publishing `@cmd/api` to npm.** It isn't on npm. `cmd plugin new` writes a `tsconfig.json` whose `paths` point at the running cmd's declarations (`packages/api/types` in the app, the sources in a checkout). Publishing would drop that and make `@cmd/api` a dev dependency. Its `package.json` says `AGPL-3.0-only`, unlike the plugin template's MIT; a plugin imports only types from it (the runtime comes from the app), but that wants a deliberate licence decision before publishing.
+1. **Publishing `@cmd/api` to npm** (name decided 2026-11-14; publishing pending Jan's go). The `@cmd` scope isn't ours: the package is `@endtime-instruments/cmd-api` (the `endtime-instruments` npm org), and authors install it under the import name, `"@cmd/api": "npm:@endtime-instruments/cmd-api@^1.0.0"`, which `cmd plugin new` writes. It is types only, plus a small `.js` for the pure entries (`index`, `view`, `tokens`), and MIT, unlike cmd and `packages/api`'s sources (AGPL-3.0-only), since a plugin takes only types from it. The scaffold's `tsconfig.json` tries the installed package first and falls back to the running cmd's declarations. `pnpm api:pack` writes the publishable folder; publishing is a person's `npm publish` (DEVELOPMENT.md, "The plugin API on npm"), not CI's. Until the first publish, `npm install` in a new scaffold fails on that devDependency: publish 1.0.0 before releasing a cmd with this template.
 2. **The public community index repository** (decided 2026-11-14): [janoelze/cmd-community](https://github.com/janoelze/cmd-community), branch `main`, holding `registry/`'s contents; cmd reads `https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json` (`PLUGINS_INDEX_URL`, no setting; `CMD_PLUGINS_INDEX` replaces it in development, DEVELOPMENT.md).
 
 ## Where things are
 
 | | |
 |---|---|
-| API | `packages/api/src/` (`index.ts`, `view.ts`, `react.ts`, `ui.ts`, `tokens.ts`, `version.ts`), `packages/api/api-report.md`, `scripts/api-report.ts` |
+| API | `packages/api/src/` (`index.ts`, `view.ts`, `react.ts`, `ui.ts`, `tokens.ts`, `version.ts`), `packages/api/api-report.md`, `scripts/api-report.ts`; the npm package: `scripts/api-pack.mjs`, `packages/api/CHANGELOG.md`, `test/api-publish.test.ts` |
 | Contract | `packages/protocol/src/plugins.ts` (types, methods, events, settings), `plugin-check.ts` (parser, range check, generated icons) |
 | Core | `packages/core/src/plugins/`: `feature.ts` (handlers, startup), `host.ts`, `watch.ts` (linked folders), `api.ts` (the core's adapter: the only file that maps `PluginContext` onto services), `discover.ts`, `contributions.ts`, `loader.ts`, `scope.ts`, `state.ts`, `install.ts`, `registry.ts`, `archive.ts` |
 | App | `apps/desktop/src/renderer/src/plugins/` (`api.ts` the view adapter, `loader.ts`, `modules.ts`, `host.ts`, `PluginView.tsx`, `commands.ts`, `list.ts`, `app.ts`; your themes: `lib/user-themes.ts`, docs/62), `main/plugins.ts`, `shell/library/`, `settings/PluginSettings.tsx` |

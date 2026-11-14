@@ -23,10 +23,26 @@ package.json     the manifest: id, what it adds, what it says it does
 build.mjs        the esbuild config (the bundle format lives here alone)
 src/main.ts      the core half
 src/view.tsx     the view half
-tsconfig.json    editor types: `paths` point @cmd/api at the cmd that made the folder
+tsconfig.json    editor and tsc settings: where @cmd/api's types are
 ```
 
-`@cmd/api` isn't on npm yet; its types come from the running cmd through `tsconfig.json`. If you move cmd, run `cmd plugin new` elsewhere and copy its `tsconfig.json` over yours.
+## Install
+
+A plugin needs `@cmd/api` for its **types** only: cmd provides the modules at run time, and your bundles keep `@cmd/api` and its entries as bare imports (`build.mjs` leaves them out). The types are on npm as [`@endtime-instruments/cmd-api`](https://www.npmjs.com/package/@endtime-instruments/cmd-api); install them under the name your code imports:
+
+```sh
+npm install --save-dev "@cmd/api@npm:@endtime-instruments/cmd-api@^1.0.0"
+```
+
+which is this line in `package.json` (`cmd plugin new` writes it for you):
+
+```json
+"devDependencies": { "@cmd/api": "npm:@endtime-instruments/cmd-api@^1.0.0" }
+```
+
+Its version is the plugin API's, the same one `engines.cmd` names: ask for the API version your `engines.cmd` starts at. The views that use `@cmd/api/react` or `@cmd/api/ui` want `@types/react` too (the template has it).
+
+Until it is installed (before `npm install`, or offline), the `tsconfig.json` that `cmd plugin new` writes falls back to the types of the cmd that made the folder: its `paths` try `node_modules` first. With the package installed you can drop `paths`.
 
 ## The manifest
 
@@ -365,7 +381,8 @@ Anything else you import (a date library, a parser) is bundled in. Only the view
 - **By hand:** link it, open its windows, run its commands, change its settings, and read `cmd plugin ls` and the logs. Installing your own pack (below) tests what people get.
 - **Logic:** keep it in plain functions that take what they need (a `cmd`-shaped object, or just values) and test those with your runner; your halves become thin glue.
 - **Against cmd:** `cmd plugin call <id> <method> '<json>'` and `cmd plugin run plugin:<id>.<name>` drive the core half from a script; `cmd plugin info <id> --json` shows state and error.
-- **Types:** `tsc --noEmit` with the scaffold's `tsconfig.json` checks you against the API of the cmd that made it.
+- **Types:** `tsc --noEmit` with the scaffold's `tsconfig.json` checks you against the API version you installed (else that of the cmd that made the folder).
+- **In Node:** `@cmd/api`, `@cmd/api/view` and `@cmd/api/tokens` load outside cmd too (`definePlugin`, `defineView`, `API_VERSION`, `token`), so a test can import your halves' modules; `@cmd/api/react` and `@cmd/api/ui` are types only, their modules are cmd's.
 - **The reference:** cmd's own test plugin, `apps/desktop/test/fixtures/plugins/hello` in the repository, uses plain DOM and React windows, commands in both halves, a setting, storage, an app event and rpc.
 
 ## Packaging

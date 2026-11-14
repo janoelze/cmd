@@ -14,6 +14,8 @@ out-dev/
 packages/core/native/build/
 plugins/*/native/build/
 .runtime/
+# The plugin API's npm package, written by pnpm api:pack
+packages/api/publish/
 apps/desktop/native/build/
 # cropped by website/shots.mjs on deploy
 website/public/shots/

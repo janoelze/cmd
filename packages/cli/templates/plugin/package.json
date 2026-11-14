@@ -12,6 +12,7 @@
     "pack": "cmd plugin pack"
   },
   "devDependencies": {
+    "@cmd/api": "npm:@endtime-instruments/cmd-api@^{{api}}",
     "esbuild": "^0.25.0",
     "react": "^19.0.0",
     "@types/react": "^19.0.0"
