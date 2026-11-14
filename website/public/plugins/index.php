@@ -284,7 +284,7 @@ if ($themes) {
 <?php if (!$isThemes): ?>
     <a class="button small" href="<?= h(AUTHORING) ?>">Authoring guide</a>
 <?php endif ?>
-    <a class="button<?= $isThemes ? '' : ' secondary' ?> small" href="<?= h(REGISTRY) ?>">Submit <?= $isThemes ? 'a theme' : 'a plugin' ?></a>
+    <a class="button<?= $isThemes ? '' : ' secondary' ?> small" href="<?= h(REGISTRY . ($isThemes ? '#submit-a-theme' : '#submit-a-plugin')) ?>">Submit <?= $isThemes ? 'a theme' : 'a plugin' ?></a>
   </div>
 </section>
 <?= plugin_sprite() ?>
