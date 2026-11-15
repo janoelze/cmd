@@ -9,7 +9,6 @@ import "./shell/commands/index.ts"; // the app's commands
 import "./lib/presence.ts"; // focus time stops while cmd is in the background (docs/49)
 import { startPlugins } from "./plugins/app.ts";
 import { followUserThemes } from "./lib/user-themes.ts";
-import { openSheet } from "./shell/sheets.ts";
 import { App } from "./shell/App.tsx";
 import { TOPBAR_HEIGHT } from "../../shared/chrome.ts";
 import { cmd } from "./lib/bridge.ts";
@@ -26,8 +25,6 @@ installTooltips();
 installDrops();
 startPlugins();
 followUserThemes();
-// The Library at an area and entry (Settings' Get More Themes…, a cmd:// link); before the first render, so a link at launch isn't missed.
-cmd.onLibrary((area, focus) => (area === "widgets" || area === "plugins" || area === "themes") && openSheet({ kind: "library", area, focus }));
 
 // macOS draws the traffic lights over the page; elsewhere the platform's frame sits above it.
 document.documentElement.classList.add(navigator.platform.startsWith("Mac") ? "platform-mac" : "platform-other");

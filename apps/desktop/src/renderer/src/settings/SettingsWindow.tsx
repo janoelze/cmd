@@ -39,13 +39,13 @@ import { About } from "./About.tsx";
 import { Remote, useAccessModes } from "./Remote.tsx";
 import { AgentHooks } from "./AgentHooks.tsx";
 import { UnknownSettings } from "./UnknownSettings.tsx";
-import { MoreThemesRow } from "./MoreThemes.tsx";
 import { NotifyPermission } from "./NotifyPermission.tsx";
 import { SITE_PERMISSION_WORDS, SitePermissions } from "./SitePermissions.tsx";
 import { AgentPermissions } from "./AgentPermissions.tsx";
 import { QuickCommands } from "./QuickCommands.tsx";
 import { useThemes } from "@cmd/ui/themes";
-import { PluginSettings } from "./PluginSettings.tsx";
+import { PluginsPage, ThemesPage } from "./pages.tsx";
+import { focusAsk, type FocusAsk } from "./useFocusEntry.ts";
 import { itemKey, itemShown, settingsPages, type Item, type ItemKey, type Page as SettingsPage } from "./layout.ts";
 
 const PAGES: SettingsPage[] = settingsPages();
@@ -56,8 +56,8 @@ const APPLIES_NOTE = { newTerminals: "Applies to new terminals.", firstLaunch: "
 const COMMAND_GROUPS: Record<string, string> = { app: "App", file: "File", edit: "Edit", view: "View", session: "Sessions", workspace: "Workspaces", help: "Help" };
 
 const PAGE_KEY = "settings.page";
-/** Opened at a page (main's openSettings): "remote", or "remote/pair" to show a pairing code. */
-const askedPage = new URLSearchParams(location.search).get("page");
+/** Opened at a page (main's openSettings): "remote", or "remote/pair" to show a pairing code; and an entry on it (a plugin's id). */
+const asked = new URLSearchParams(location.search), askedPage = asked.get("page"), askedFocus = asked.get("focus");
 function initialPage(): string {
   const asked = askedPage?.split("/")[0];
   if (asked && NAV.some((n) => n.id === asked)) return asked;
@@ -107,13 +107,15 @@ export function SettingsWindow() {
   const [pairAsk, setPairAsk] = useState(askedPage === "remote/pair" ? 1 : 0);
   /** Bumped by Session → New Quick Command…: the editor opens. */
   const [quickAsk, setQuickAsk] = useState(askedPage === "quick/new" ? 1 : 0);
+  const [focus, setFocus] = useState<FocusAsk | null>(askedPage && askedFocus ? focusAsk(askedFocus) : null); // an entry to bring into view (a cmd:// link's)
   useEffect(
     () =>
-      cmd.onSettingsPage((p) => {
+      cmd.onSettingsPage((p, entry) => {
         const [id, sub] = p.split("/");
         if (!NAV.some((n) => n.id === id)) return;
         setQuery("");
         setPage(id!);
+        setFocus(entry ? focusAsk(entry) : null);
         if (sub === "pair") setPairAsk((n) => n + 1);
         if (sub === "new") setQuickAsk((n) => n + 1);
       }),
@@ -205,11 +207,7 @@ export function SettingsWindow() {
           if (!items.length) return null;
           const section = (
             <FormSection key={s.title ?? i} title={s.title}>
-              {items.map((it) => [
-                <ItemRow key={itemKey(it)} k={itemKey(it)} ctx={ctx} />,
-                // Right under the theme popups: where more themes come from.
-                itemKey(it) === "theme.light" && <MoreThemesRow key="more-themes" />,
-              ])}
+              {items.map((it) => <ItemRow key={itemKey(it)} k={itemKey(it)} ctx={ctx} />)}
               {s.items.some((it) => itemKey(it) === "search.archiveDirs") && <IndexStatusRow status={search} enabled={snap.settings["data.record.transcripts"]} />}
             </FormSection>
           );
@@ -219,9 +217,11 @@ export function SettingsWindow() {
           if (s.items.some((it) => itemKey(it) === "agents.permissions.web")) return [section, <AgentPermissions key="permissions" />];
           // Whether macOS shows them at all, before what to notify about.
           if (s.items.some((it) => itemKey(it) === "notifications.needsInput")) return [<NotifyPermission key="macos" />, section];
+          // The themes, right after the popups that choose one.
+          if (s.items.some((it) => itemKey(it) === "theme.light")) return [section, <ThemesPage key="themes" ctx={ctx} focus={focus} />];
           return section;
         })}
-        {p.id === "plugins" && <PluginSettings ctx={ctx} />}
+        {p.id === "plugins" && <PluginsPage ctx={ctx} focus={focus} />}
         <FormActions>
           <Button disabled={!changed.length} onClick={() => changed.forEach(ctx.reset)}>
             Restore Defaults

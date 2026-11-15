@@ -1,23 +1,23 @@
-// cmd:// links, as the website's "Add to cmd" buttons make them: cmd://plugin/<id> and
-// cmd://theme/<id> open the Library on that entry (main/links.ts). Only the kind and the id are
+// cmd:// links, as the website's "Add to cmd" buttons make them: cmd://plugin/<id> opens Settings →
+// Plugins and cmd://theme/<id> Settings → Appearance, on that entry (main/links.ts). Only the kind and the id are
 // read, and the id must be one (protocol's PLUGIN_ID, THEME_ID); anything else in the URL (a
 // query, a fragment, more path) is ignored or refuses the link. A link never installs anything:
-// the Library shows the entry, and the person presses Install.
+// Settings shows the entry, and the person presses Install.
 
 import { PLUGIN_ID, THEME_ID } from "@cmd/protocol";
 
 /** The URL scheme the release app registers. */
 export const LINK_SCHEME = "cmd";
 
-/** What a link asks for: the Library's area and the entry in it. */
+/** What a link asks for: a Settings page and the entry on it to bring into view. */
 export interface CmdLink {
-  area: "plugins" | "themes";
-  id: string;
+  page: "plugins" | "appearance";
+  focus: string;
 }
 
 const MAX = 300;
 
-/** A cmd:// link's area and id, or null for anything that isn't exactly one. */
+/** A cmd:// link's Settings page and entry, or null for anything that isn't exactly one. */
 export function parseCmdLink(raw: unknown): CmdLink | null {
   if (typeof raw !== "string" || raw.length > MAX) return null;
   let u: URL;
@@ -37,8 +37,8 @@ export function parseCmdLink(raw: unknown): CmdLink | null {
     return null;
   }
   const kind = u.hostname.toLowerCase();
-  if (kind === "plugin" && PLUGIN_ID.test(id)) return { area: "plugins", id };
-  if (kind === "theme" && THEME_ID.test(id)) return { area: "themes", id };
+  if (kind === "plugin" && PLUGIN_ID.test(id)) return { page: "plugins", focus: id };
+  if (kind === "theme" && THEME_ID.test(id)) return { page: "appearance", focus: id };
   return null;
 }
 

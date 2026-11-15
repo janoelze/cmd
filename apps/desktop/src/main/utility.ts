@@ -20,13 +20,13 @@ export const isSettings = (w: BrowserWindow | null | undefined) => !!w && w === 
 /** Settings or the Workbench: not an app window. */
 export const isUtility = (w: BrowserWindow | null | undefined) => !!w && [...utility.values()].includes(w);
 
-/** at: a page inside the window to show (Settings: "remote", "remote/pair"). */
-export function openUtility(page: UtilityPage, o: { title: string; width: number; height: number; minWidth: number; minHeight: number }, at?: string): BrowserWindow {
+/** at: a page inside the window to show (Settings: "remote", "remote/pair"); focus: an entry on it to bring into view (Settings: a plugin's or theme's id). */
+export function openUtility(page: UtilityPage, o: { title: string; width: number; height: number; minWidth: number; minHeight: number }, at?: string, focus?: string): BrowserWindow {
   const open = utility.get(page);
   if (open && !open.isDestroyed()) {
     open.show();
     open.focus();
-    if (at) open.webContents.send("settings-page", at);
+    if (at) open.webContents.send("settings-page", at, focus);
     return open;
   }
   const win = new BrowserWindow({
@@ -54,7 +54,7 @@ export function openUtility(page: UtilityPage, o: { title: string; width: number
     });
   // `pnpm workbench --headless`: an agent drives it without taking over the screen (no window, no Dock icon: whenReady).
   win.once("ready-to-show", () => (page !== "workbench" || !process.env.CMD_WORKBENCH_HIDDEN) && win.show());
-  const search = `?${new URLSearchParams({ ...(at ? { [page === "workbench" ? "story" : "page"]: at } : {}), ...themeQuery() })}`;
+  const search = `?${new URLSearchParams({ ...(at ? { [page === "workbench" ? "story" : "page"]: at } : {}), ...(at && focus ? { focus } : {}), ...themeQuery() })}`;
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html${search}`);
   else win.loadFile(path.join(here, `../renderer/${page}.html`), { search });
   return win;

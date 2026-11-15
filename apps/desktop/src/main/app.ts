@@ -526,7 +526,7 @@ function createWindow(workspaceId: string, b: Bounds): BrowserWindow {
 const workspaces = new WorkspaceWindows(createWindow);
 
 // ── utility windows (utility.ts) ────────────────────────
-const openSettings = (at?: string) => openUtility("settings", { title: "Settings", width: 860, height: 620, minWidth: 700, minHeight: 440 }, at);
+const openSettings = (at?: string, focus?: string) => openUtility("settings", { title: "Settings", width: 860, height: 620, minWidth: 700, minHeight: 440 }, at, focus);
 /** Dev only: `pnpm workbench [story]` (scripts/workbench.mjs) sets CMD_WORKBENCH and gets this window instead of the app's. */
 const workbench = process.env.ELECTRON_RENDERER_URL ? process.env.CMD_WORKBENCH : undefined;
 /** The Workbench is the only window: nothing opens an app window (Dock, menu commands, stories), closing it quits. */
@@ -654,8 +654,8 @@ ipcMain.on("edit-native", (e, op: string, guestId?: number) => editNative(e.send
 ipcMain.on("clipboard-write", (_e, text: unknown) => typeof text === "string" && clipboard.writeText(text));
 // URLs and files in other apps, behind the open policy (open.ts, open-policy.ts).
 handleOpen();
-ipcMain.on("settings-window", (_e, page?: string) => void openSettings(typeof page === "string" ? page : undefined));
-startLinks({ register: app.isPackaged && !devBuild /* cmd:// links: the packaged release app's only */, appWindows: () => (workbenchOnly ? [] : appWindows()), isUtility, reopen: () => (workbenchOnly ? null : workspaces.reopen()) });
+// openSettings/openSettingsPage ("settings-window") and cmd:// links: Settings at a page and entry.
+startLinks({ register: app.isPackaged && !devBuild /* cmd:// links: the packaged release app's only */, openSettings: (a) => void openSettings(a.page, a.focus), links: !workbenchOnly });
 ipcMain.on("check-updates", () => checkForUpdates());
 // The Task Manager: Electron's own processes, and showing a terminal in the app window of its workspace.
 ipcMain.handle("app-metrics", () => appMetrics());
@@ -865,7 +865,7 @@ app.whenReady().then(async () => {
   if (!workbenchOnly) app.dock?.setMenu(
     Menu.buildFromTemplate([
       // Its picker needs the app in front; macOS lists the open windows above these.
-      { label: "New Window…", click: () => (app.focus({ steal: true }), send("file.newWindow")) },
+      { label: "New App Window…", click: () => (app.focus({ steal: true }), send("file.newWindow")) },
       { label: "New Terminal", click: () => send("file.newTerminal") },
     ]),
   );

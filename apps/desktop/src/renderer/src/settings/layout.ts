@@ -50,8 +50,9 @@ export const SETTINGS_PAGES: Page[] = [
       { title: "Outline", items: ["ui.windowOutline", "ui.windowOutlineContrast", "ui.windowShadow", "ui.attentionOutline"] },
       { title: "Selected window", items: ["ui.focusOutline", "ui.focusColor", "ui.focusGlow", "ui.focusTitleBar", "ui.unfocusedDim", "ui.dimBrowsers", "ui.unfocusedDesaturation", "ui.showResources"] },
       { title: "Canvas", items: ["canvas.minimap", "canvas.minZoom", "canvas.maxZoom"] },
-      { title: "File windows", items: ["files.git", "files.showHidden"] },
-      { title: "Text windows", items: ["editor.wordWrap"] },
+      { title: "Files", items: ["files.git", "files.showHidden"] },
+      { title: "Text Editor", items: ["editor.wordWrap"] },
+      { title: "Developer", items: ["widgets.developer"] },
     ],
   },
   {
@@ -129,12 +130,11 @@ export const SETTINGS_PAGES: Page[] = [
   },
   {
     id: "magic",
-    title: "Magic Widgets",
+    title: "Magic",
     icon: "magic-wand",
     sections: [
       { title: "While building", items: ["magic.explore", "magic.showSteps"] },
-      { title: "Running widgets", items: ["magic.autoFix", "magic.deno"] },
-      { title: "Library", items: ["widgets.developer"] },
+      { title: "Running windows", items: ["magic.autoFix", "magic.deno"] },
       actionsSettings,
     ],
   },
@@ -142,8 +142,8 @@ export const SETTINGS_PAGES: Page[] = [
     id: "plugins",
     title: "Plugins",
     icon: "puzzle-piece",
-    // Each plugin's own settings (plugins.<id>.<key>) join this page at run time, a section per plugin.
-    sections: [{ items: ["plugins.enabled"] }],
+    // The plugins themselves and each plugin's own settings (plugins.<id>.<key>) join this page at run time (pages.tsx).
+    sections: [{ title: "Plugins", items: ["plugins.enabled"] }],
   },
   {
     id: "data",
