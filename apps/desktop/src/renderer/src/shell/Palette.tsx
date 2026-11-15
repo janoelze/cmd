@@ -5,7 +5,7 @@ import { IndexRing } from "../components/IndexRing.tsx";
 
 export interface PaletteItem {
   id: string;
-  /** "Commands", "Sessions", "Workspaces", "Windows", "Widgets"… */
+  /** "Commands", "Sessions", "Workspaces", "Windows"… */
   group: string;
   label: string;
   /** The icon before the label. */
@@ -98,7 +98,7 @@ export function Palette({
   searchStatus?: SearchStatus | null;
   /** Extra items computed from the raw query (e.g. "Open <url>"), listed first. */
   dynamic?: (query: string) => PaletteItem[];
-  /** Items computed from the raw query, listed last (e.g. "Make a widget: …"). */
+  /** Items computed from the raw query, listed last (e.g. "Make a window: …"). */
   fallback?: (query: string) => PaletteItem[];
   /**
    * Groups in the order they are listed, whatever the query: matches are

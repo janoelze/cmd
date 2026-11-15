@@ -20,7 +20,7 @@ const here = () => getState().workspaceId;
 /**
  * The folder a window is in: a terminal's working directory, a file browser's
  * folder, the folder of a text or Markdown window's file (an untitled one's
- * save folder). Browser and Magic widgets have none.
+ * save folder). Browser and Magic windows have none.
  */
 function folderOf(id: string | null): string | undefined {
   if (!id) return undefined;
@@ -226,14 +226,14 @@ export async function openPath(target: string, from: OpenFrom): Promise<void> {
   else cmd.openPath(t, { from });
 }
 
-/** Put a widget from the library (`type:timer`, `magic:<id>`) on the board; throws when it can't. */
-/** Adds a widget; a built-in one is about the selected terminal's folder (Live Diff shows that repository). */
+/** Put a window from the library (`type:timer`, `magic:<id>`) on the board; throws when it can't. */
+/** Adds a window; a built-in one is about the selected terminal's folder (Live Diff shows that repository). */
 export async function addWidget(ref: string, workspaceId: string = here()): Promise<void> {
   const w = await cmd.call("widget.add", { ref, workspaceId, cwd: contextCwd() });
   select(w.id);
 }
 
-/** A new widget made with Magic (docs/12-magic-widgets.md); with a request, it starts making it right away. */
+/** A new window made with Magic (docs/12-magic-widgets.md); with a request, it starts making it right away. */
 export async function newMagic(prompt?: string): Promise<void> {
   const w = await cmd.call("window.open", { kind: "magic", input: {}, workspaceId: here() });
   select(w.id);

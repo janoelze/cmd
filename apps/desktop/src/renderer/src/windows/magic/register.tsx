@@ -1,4 +1,4 @@
-// Magic widgets (renderer half): the title from the request, the actions on right-click and in the View menu (Change, Edit, Refresh, Mute, Fix It).
+// Magic windows (renderer half): the title from the request, the actions on right-click and in the View menu (Change, Edit, Refresh, Mute, Fix It).
 
 import "./commands.ts"; // its commands (shell/commands/registry.ts)
 import type { AppWindow } from "@cmd/protocol";
@@ -12,7 +12,7 @@ import { MagicView, setEditing } from "./MagicView.tsx";
 import { intervalLabel, refreshChoices } from "./magic.ts";
 import { registerWindowView, stateStr } from "../registry.ts";
 
-/** Refresh Every ▸: the widget's interval, chosen by the model until the person picks one. */
+/** Refresh Every ▸: the window's interval, chosen by the model until the person picks one. */
 function refreshEvery(w: AppWindow): MenuEntry {
   const cur = typeof w.state.refresh === "number" ? w.state.refresh : 0;
   // The model's own interval (e.g. 3 s) is listed too, so it shows as checked.
@@ -34,14 +34,14 @@ registerWindowView({
     const src = w.state.source as { type?: string; url?: string; command?: string } | null | undefined;
     const place = src?.type === "fetch" ? hostOf(src.url ?? "").replace(/^www\./, "") : src?.type === "command" ? (src.command ?? "").split(/\s+/)[0] : undefined;
     // No "magic" kind label: the sparkle icon says it, and title bars are short on room.
-    // "Magic" is the placeholder title of widgets made before the rename.
+    // "Magic" is the placeholder title of windows made before the rename.
     const placeholder = w.title === "Magic Widget" || w.title === "Magic";
     // The icon the build picked (manifest.json), else the type's sparkle.
     const icon = stateStr(w, "icon");
     return { name: placeholder ? stateStr(w, "prompt") || "Magic" : w.title, place, kind: null, icon: isIconName(icon) ? icon : undefined };
   },
   // Change, Refresh and Stop have no buttons on the window (nothing covers a
-  // widget): they are here, on right-click in the widget or its title bar, and
+  // window): they are here, on right-click in the window or its title bar, and
   // in the View menu (⌘L, ⌘R, ⌘.). All go through MagicView's window actions.
   actions: (w) => {
     const phase = stateStr(w, "phase");

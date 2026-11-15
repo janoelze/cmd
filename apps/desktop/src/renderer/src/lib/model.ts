@@ -21,13 +21,13 @@ export interface SidebarRow {
   urgent: Agent | null;
 }
 
-/** A window's attention marker (a widget's notification), kept in its state until seen. */
+/** A window's attention marker (a made window's notification), kept in its state until seen. */
 export function windowAttention(w: AppWindow | null | undefined): Attention | null {
   const a = w?.state.attention as Attention | null | undefined;
   return a && typeof a.text === "string" ? a : null;
 }
 
-/** A widget's status line (data.ts status()). */
+/** A made window's status line (data.ts status()). */
 function widgetStatus(w: AppWindow): MagicStatus | null {
   const st = w.state.status as MagicStatus | null | undefined;
   return st && typeof st.text === "string" && st.text ? st : null;
@@ -268,7 +268,7 @@ export function fieldsOf(r: SidebarRow, live: LiveStatus | undefined, now: numbe
     const w = r.win;
     const type = typeFor(w.kind);
     const d = viewFor(w.kind)?.describe?.(w) ?? {};
-    // Unseen news first (like a terminal's marker), then a widget's own status
+    // Unseen news first (like a terminal's marker), then a made window's own status
     // line unless the window has something more pressing to say (stale, working).
     const attn = windowAttention(w);
     const ws = widgetStatus(w);

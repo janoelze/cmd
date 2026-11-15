@@ -51,7 +51,7 @@ export const States = () => (
         <SecretField set hint="…a3f9" live fill size="lg" status={{ tone: "warning", label: "Not checked" }} onSave={noop} />
       </FormRow>
     </FormSection>
-    <FormSection title="Without checking (Settings, Magic widget tokens)">
+    <FormSection title="Without checking (Settings, Magic window tokens)">
       <FormRow title="Token">
         <SecretField set={false} placeholder="Paste a token" onSave={noop} />
       </FormRow>

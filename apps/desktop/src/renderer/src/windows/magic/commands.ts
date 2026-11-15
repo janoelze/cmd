@@ -1,5 +1,5 @@
-// A Magic widget's commands (Widgets menu): change it, stop a build, take it
-// off the board; through the widget's window actions (MagicView).
+// A Magic window's commands (Window menu): change it, stop a build, take it
+// off the board; through its window actions (MagicView).
 
 import { closePane } from "../../lib/actions.ts";
 import { isGlanceable } from "../../lib/model.ts";

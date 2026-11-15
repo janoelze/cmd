@@ -2,7 +2,7 @@
 //  - actions: commands route here (⌘S → the focused text window's save)
 //  - status: what a window wants shown in its title bar / the status bar
 //    (e.g. "Edited", "682 lines · 17 KB"), set by the content component.
-//  - title edits: the title bar as an input for a moment (Magic widgets' Change)
+//  - title edits: the title bar as an input for a moment (Magic windows' Change)
 
 import { useSyncExternalStore } from "react";
 import type { FindRequest } from "./find.tsx";
@@ -10,11 +10,11 @@ import type { FindRequest } from "./find.tsx";
 export type WindowActions = {
   save?: () => void | Promise<void>;
   openExternally?: () => void;
-  /** Magic widgets: change (refine), refresh the data (a browser: reload its page), stop a run. */
+  /** Magic windows: change (refine), refresh the data (a browser: reload its page), stop a run. */
   change?: () => void;
   refresh?: () => void;
   stop?: () => void;
-  /** ⌘E: a window's other face (Markdown preview / source, a Magic widget's edit view). */
+  /** ⌘E: a window's other face (Markdown preview / source, a Magic window's edit view). */
   toggleEdit?: () => void;
   /** The line the cursor or selection is on (1-based), carried across ⌘E (windows/preview.ts). */
   line?: () => number | null;

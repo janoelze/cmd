@@ -1,4 +1,4 @@
-// The Journal widget, on two days
+// The Journal window, on two days
 // of this repo's own history as a summariser might write them up.
 import { Window, WindowBar, WindowBarMenu, WindowBody, WindowFrame } from "@cmd/ui";
 import type { ReactNode } from "react";
@@ -126,7 +126,7 @@ const DAYS: JournalDay[] = (
   ] satisfies { date: number; headline: string; entries: Draft[] }[]
 ).map(day);
 
-/** A widget tile as the board draws it. */
+/** A tile as the board draws it. */
 function Tile({ width, height, children }: { width: number; height: number; children: ReactNode }) {
   return (
     <Window style={{ width, height, position: "relative" }}>

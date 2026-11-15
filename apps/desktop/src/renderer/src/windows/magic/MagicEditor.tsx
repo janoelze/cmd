@@ -1,12 +1,12 @@
-// A Magic widget's edit view (docs/14-magic-v2.md), ⌘E from its widget:
+// A Magic window's edit view (docs/14-magic-v2.md), ⌘E from its window:
 //  - Changes: ask for a change, and every version so far (what was asked, a
 //    screenshot, whether its checks passed), any of which can be brought back.
-//  - Settings: how often the data runs, the widget's own settings (from its
+//  - Settings: how often the data runs, the window's own settings (from its
 //    manifest: a city, a repository, a token), and what its data.ts may touch.
-//  - Files: the widget's folder; files open in cmd, and edits made anywhere
-//    (by hand, by Claude Code) show up in the widget as a new version.
+//  - Files: the window's folder; files open in cmd, and edits made anywhere
+//    (by hand, by Claude Code) show up in the window as a new version.
 //  - Health: is the data coming, why not, what the last build's checks left,
-//    how it was made (the agent's steps), and what widgets run on.
+//    how it was made (the agent's steps), and what windows run on.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AppWindow, MagicConfigField, MagicRuntime, MagicState, MagicWidgetInfo } from "@cmd/protocol";
@@ -245,7 +245,7 @@ function Settings({ win, info }: { win: AppWindow; info: MagicWidgetInfo | null 
       )}
       {!m && (
         <Callout tone={s.widgetId ? "warning" : "neutral"}>
-          {s.widgetId ? "The widget's manifest.json has a problem (see Health)." : "Made before widgets had settings: change it once to rebuild it as a window."}
+          {s.widgetId ? "This window's manifest.json has a problem (see Health)." : "Made before windows had settings: change it once to rebuild it."}
         </Callout>
       )}
     </>
@@ -325,7 +325,7 @@ function Files({ info }: { info: MagicWidgetInfo | null }) {
         ))}
       </FormSection>
       <Dim>
-        Edit them in cmd or anywhere else (Claude Code too: <code>cmd widget check {info.dir}</code> runs the same checks). Saved changes show up in the window and become a new version.
+        Edit them in cmd or anywhere else (Claude Code too: <code>cmd window check {info.dir}</code> runs the same checks). Saved changes show up in the window and become a new version.
       </Dim>
     </>
   );

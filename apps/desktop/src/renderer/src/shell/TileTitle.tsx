@@ -77,13 +77,13 @@ export const TileTitle = memo(function TileTitle({
   // A status can be a button ("Updated 12s ago" refreshes); presses on it don't start a drag.
   const action = useWindowStatus(row.win?.id ?? null)?.action;
   const edit = useTitleEdit(row.win?.id ?? null);
-  // Docked too: a widget's scope and options shouldn't go away in a sidebar.
+  // Docked too: a window's scope and options shouldn't go away in a sidebar.
   const menu = row.win ? viewFor(row.win.kind)?.titleMenu?.(row.win) : undefined;
   // A Place its toolbar already shows (an address, a path) isn't said twice.
   const place = f.place && !bare && !(row.win && viewFor(row.win.kind)?.placeInToolbar) ? f.place : undefined;
   const file = fileOf(row);
   const url = file ? null : urlOf(row);
-  // A tool call acting on this window (a coding agent's, a widget's) says so where the status goes,
+  // A tool call acting on this window (a coding agent's, a window's) says so where the status goes,
   // and rings it (docs/54); one waiting for the person asks in the approval sheet (shell/Approvals.tsx).
   const acting = useActingMark(windowIdOf(row));
   const status = acting ? { text: acting.waiting ? `${acting.call.caller} asks…` : `${acting.call.caller}: ${acting.call.why}`, key: "acting" } : f.status;

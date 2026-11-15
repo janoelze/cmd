@@ -1,10 +1,10 @@
-// Magic widget (docs/14-magic-v2.md): a request in, a live widget (or a
+// Magic window (docs/14-magic-v2.md): a request in, a live window (or a
 // terminal command) out. Empty, the window asks (an AiField, examples under it).
 // While the agent builds, its current step shows (every tool call too with
-// magic.showSteps), in the footer with Stop once there is a widget to keep
-// showing; the widget appears only once its frame has painted it.
+// magic.showSteps), in the footer with Stop once there is a window to keep
+// showing; the window appears only once its frame has painted it.
 // ⌘E (and "Edit Window" in its menu) turns the window to its edit view
-// (MagicEditor): changes and versions, settings, files, health. The widget
+// (MagicEditor): changes and versions, settings, files, health. The window
 // runs in a sandboxed frame (cmd-widget://, see the main process), fed with
 // theme tokens, its data and its saved cmd.state. Data that stops coming shows
 // as "Stale" with the reason; problems a build left show in a line with Fix.
@@ -54,7 +54,7 @@ export function MagicView({ win, focused }: { win: AppWindow; focused: boolean }
   const widget = s.kind === "widget" && !!s.html;
   const edit = useEditing(win.id);
 
-  // A run's progress stays up until the frame has painted the finished widget
+  // A run's progress stays up until the frame has painted the finished window
   // with its data, so a half-built page never shows. `painted` is the HTML the
   // frame last reported as painted.
   const [painted, setPainted] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export function MagicView({ win, focused }: { win: AppWindow; focused: boolean }
 
   // Change (title-bar input), Refresh, Stop and the edit view: the window's
   // menu and the View menu (⌘L, ⌘R, ⌘., ⌘E) route here, so they work while the
-  // widget has the keyboard.
+  // window has the keyboard.
   const stop = () => void cmd.call("magic.cancel", { id: win.id });
   const latest = useRef({ ready: !building && s.phase !== "empty", data: hasData, working, run, empty: s.phase === "empty" });
   latest.current = { ready: !building && s.phase !== "empty", data: hasData, working, run, empty: s.phase === "empty" };
@@ -115,7 +115,7 @@ export function MagicView({ win, focused }: { win: AppWindow; focused: boolean }
   }, [win.id, building]);
   useEffect(() => () => editTitle(win.id, null), [win.id]);
 
-  // Once, the first time a widget is made here: how to change it (no button shows it).
+  // Once, the first time a window is made here: how to change it (no button shows it).
   const wasBuilding = useRef(false);
   useEffect(() => {
     if (building) wasBuilding.current = true;
@@ -139,7 +139,7 @@ export function MagicView({ win, focused }: { win: AppWindow; focused: boolean }
     <View
       className="magic"
       scroll={false}
-      // While it builds over a widget, the widget stays; the footer says what's happening.
+      // While it builds over a window, the window stays; the footer says what's happening.
       footer={building && (widget || s.kind === "terminal") && <BuildingLine live={live} onStop={working ? stop : undefined} />}
     >
       <WebStage cover={working && s.askRuntime ? runtimeRequest(answerRuntime) : asking ? mediaRequest(pending, (allow) => void cmd.call("magic.media", { id: win.id, allow })) : null}>
@@ -305,7 +305,7 @@ export function Building({ live, showSteps, onStop }: { live: MagicLive; showSte
   );
 }
 
-/** Over a widget (a change): the current step and Stop, in the footer. */
+/** Over a window (a change): the current step and Stop, in the footer. */
 function BuildingLine({ live, onStop }: { live: MagicLive; onStop?: () => void }) {
   return (
     <StatusLine
@@ -367,11 +367,11 @@ function StepRow({ step }: { step: MagicStep }) {
   );
 }
 
-// ── ready: the widget ───────────────────────────────────
+// ── ready: the window ───────────────────────────────────
 
 /**
  * "Play media from …?": the person allows or declines the window's origins,
- * once per window. It covers the widget (still loaded underneath) until answered.
+ * once per window. It covers the window (still loaded underneath) until answered.
  */
 export function mediaRequest(origins: string[], onAnswer: (allow: boolean) => void): ViewStateSpec {
   const hosts = origins.map((o) => new URL(o).host);
@@ -449,7 +449,7 @@ function Frame({ win, src, active, html, data, kv, onPainted }: { win: AppWindow
   const tokens = useMemo(() => widgetTokens({ appearance: theme.appearance, vars: themeVars(theme) }, { text: fonts["font.text"], mono: fonts["font.code"] }), [theme, fonts]);
   const post = (m: unknown) => ref.current?.contentWindow?.postMessage(m, "*");
 
-  // cmd.state.set from the widget: kept in the window's state by the core, a moment later (sliders send many).
+  // cmd.state.set from the made window: kept in the window's state by the core, a moment later (sliders send many).
   const pendingState = useRef(new Map<string, unknown>());
   const stateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushState = () => {
@@ -460,7 +460,7 @@ function Frame({ win, src, active, html, data, kv, onPainted }: { win: AppWindow
   useEffect(() => () => void (stateTimer.current && (clearTimeout(stateTimer.current), flushState())), []);
 
   // Messages from the frame: only from our own frame (opaque origins all say "null").
-  // What the widget does on the person's behalf (host.js sends those only after
+  // What the window does on the person's behalf (host.js sends those only after
   // a click) is limited again here: a terminal or path at most once a second.
   const winRef = useRef(win);
   winRef.current = win;
@@ -498,7 +498,7 @@ function Frame({ win, src, active, html, data, kv, onPainted }: { win: AppWindow
     return () => window.removeEventListener("message", onMessage);
   }, [win.id]);
 
-  // The finished widget, rendered once per HTML; the page says when it has painted.
+  // The finished window, rendered once per HTML; the page says when it has painted.
   useEffect(() => {
     if (!ready) return;
     sent.current = html;
@@ -506,7 +506,7 @@ function Frame({ win, src, active, html, data, kv, onPainted }: { win: AppWindow
     // Never stay hidden if the page doesn't answer.
     const t = setTimeout(() => markPainted(html), 1500);
     return () => clearTimeout(t);
-    // data is sent on its own below; re-rendering on every refresh would reset the widget.
+    // data is sent on its own below; re-rendering on every refresh would reset the window.
   }, [ready, html]);
   useEffect(() => {
     if (ready) post({ type: "tokens", tokens });
