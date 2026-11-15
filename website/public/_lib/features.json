@@ -19,33 +19,5 @@
     { "title": "Calm notifications", "text": "Waiting agents, bells and finished commands mark their window until you look. Nothing else nags." },
     { "title": "Keyboard first", "text": "⌘K finds windows, commands and sessions. Save your own commands and prompts, each on a shortcut." },
     { "title": "Themes and updates", "text": "29 themes, light and dark, following the system or not. Updates install quietly when you quit." }
-  ],
-  "windows_comment": "The Windows list under the grid: what comes with cmd, one row each (a window is anything on the board; plugins add more). Titles and lines follow New… in the app.",
-  "windows": [
-    {"title": "Terminal", "text": "A shell, where you run your agents and commands."},
-    {"title": "Browser", "text": "Web pages beside your terminals, with their console and devices."},
-    {"title": "Inspector", "text": "A browser window's developer tools."},
-    {"title": "Files", "text": "A folder's files, with their git status."},
-    {"title": "Text Editor", "text": "Edit any text or code file."},
-    {"title": "Markdown", "text": "Read Markdown as it renders, images and diagrams included."},
-    {"title": "JSON", "text": "Browse JSON as a tree you can fold and search."},
-    {"title": "PDF", "text": "Read a PDF."},
-    {"title": "SQLite", "text": "Browse a SQLite database's tables and run queries."},
-    {"title": "Image", "text": "View an image."},
-    {"title": "Video", "text": "Play a video file."},
-    {"title": "Magic", "text": "Describe what you want to see, and watch it being made."},
-    {"title": "Agent Activity", "text": "Every agent at a glance: who is working, who waits for you, what just finished."},
-    {"title": "Live Diff", "text": "The uncommitted changes in a folder's repository, updated as files change."},
-    {"title": "Workspace Actions", "text": "The project's scripts and commands, one click away: dev servers, tests, builds and deploys."},
-    {"title": "YouTube", "text": "Paste a YouTube link, video id or embed code and watch it here."},
-    {"title": "Navigator", "text": "Search, and everything open in this workspace: agents, windows and recent sessions."},
-    {"title": "Commands", "text": "Every command your terminals ran: how long it took and whether it worked."},
-    {"title": "Notifications", "text": "The notifications cmd sent, including the ones you missed."},
-    {"title": "Journal", "text": "What happened, a few lines a day: releases, features, fixes and investigations, from your agents, terminals and git."},
-    {"title": "Stats", "text": "How you and your agents used cmd: time, turns, commands and what failed, tokens, commits."},
-    {"title": "Operator", "text": "Ask it to run your workspace: run the tests, start agents on what fails, wait for them and tell you. You watch every step and say yes before it types anything."},
-    {"title": "Resources", "text": "What each terminal uses: CPU and memory of everything running in it."},
-    {"title": "Visualizer", "text": "MilkDrop visuals that move to the music."},
-    {"title": "Jam", "text": "Make music with code, and ask the AI for changes as it plays."}
   ]
 }

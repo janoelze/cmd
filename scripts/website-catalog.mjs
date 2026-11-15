@@ -1,5 +1,5 @@
 // Gets the plugin catalogue to the website (website/public/_data/, read by plugins/index.php):
-// website/plugins-builtin.json (the included plugins), registry/index.json (the community index's source, the bundled
+// website/plugins-builtin.json (the included plugins), website/windows-builtin.json (the core's windows), registry/index.json (the community index's source, the bundled
 // fallback for the community index, used while the live one can't be fetched), an included
 // plugin's own icon file, the built-in themes' colours (themes-builtin.json, from
 // packages/ui/src/themes) and, with --icons, the Phosphor icon set the page draws names with.
@@ -48,6 +48,7 @@ for (const p of builtin.plugins) {
   p.icon = name;
 }
 put("builtin.json", JSON.stringify(builtin, null, 2) + "\n");
+put("windows-builtin.json", fs.readFileSync(path.join(root, "website", "windows-builtin.json"), "utf8"));
 
 // The themes that ship with cmd, in the order Settings lists them, with what the page draws their
 // previews from. Each theme file is plain data (it imports only types), so it loads without the

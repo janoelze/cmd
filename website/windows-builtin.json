@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "windows": [
+    {
+      "id": "terminal",
+      "title": "Terminal",
+      "description": "A shell, where you run your agents and commands.",
+      "icon": "terminal-window"
+    },
+    {
+      "id": "browser",
+      "title": "Browser",
+      "description": "Web pages beside your terminals, with their console and devices.",
+      "icon": "globe"
+    },
+    {
+      "id": "inspector",
+      "title": "Inspector",
+      "description": "A browser window's developer tools.",
+      "icon": "code"
+    },
+    {
+      "id": "files",
+      "title": "Files",
+      "description": "A folder's files, with their git status.",
+      "icon": "folder"
+    },
+    {
+      "id": "text",
+      "title": "Text Editor",
+      "description": "Edit any text or code file.",
+      "icon": "file-text"
+    },
+    {
+      "id": "markdown",
+      "title": "Markdown",
+      "description": "Read Markdown as it renders, images and diagrams included.",
+      "icon": "article"
+    },
+    {
+      "id": "json",
+      "title": "JSON",
+      "description": "Browse JSON as a tree you can fold and search.",
+      "icon": "brackets-curly"
+    },
+    {
+      "id": "pdf",
+      "title": "PDF",
+      "description": "Read a PDF.",
+      "icon": "article"
+    },
+    {
+      "id": "sqlite",
+      "title": "SQLite",
+      "description": "Browse a SQLite database's tables and run queries.",
+      "icon": "database"
+    },
+    {
+      "id": "image",
+      "title": "Image",
+      "description": "View an image.",
+      "icon": "image"
+    },
+    {
+      "id": "video",
+      "title": "Video",
+      "description": "Play a video file.",
+      "icon": "film-strip"
+    },
+    {
+      "id": "magic",
+      "title": "Magic",
+      "description": "Describe what you want to see, and watch it being made.",
+      "icon": "sparkle"
+    },
+    {
+      "id": "agents",
+      "title": "Agent Activity",
+      "description": "Every agent at a glance: who is working, who waits for you, what just finished.",
+      "icon": "users"
+    },
+    {
+      "id": "diff",
+      "title": "Live Diff",
+      "description": "The uncommitted changes in a folder's repository, updated as files change.",
+      "icon": "plus-minus"
+    },
+    {
+      "id": "actions",
+      "title": "Workspace Actions",
+      "description": "The project's scripts and commands, one click away: dev servers, tests, builds and deploys.",
+      "icon": "monitor-play"
+    },
+    {
+      "id": "youtube",
+      "title": "YouTube",
+      "description": "Paste a YouTube link, video id or embed code and watch it here.",
+      "icon": "monitor-play"
+    },
+    {
+      "id": "navigator",
+      "title": "Navigator",
+      "description": "Search, and everything open in this workspace: agents, windows, widgets and recent sessions.",
+      "icon": "sidebar-simple"
+    },
+    {
+      "id": "commands",
+      "title": "Commands",
+      "description": "Every command your terminals ran: how long it took and whether it worked.",
+      "icon": "terminal-window"
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "description": "The notifications cmd sent, including the ones you missed.",
+      "icon": "bell"
+    },
+    {
+      "id": "journal",
+      "title": "Journal",
+      "description": "What happened, a few lines a day: releases, features, fixes and investigations, from your agents, terminals and git.",
+      "icon": "book"
+    },
+    {
+      "id": "stats",
+      "title": "Stats",
+      "description": "How you and your agents used cmd: time, turns, commands and what failed, tokens, commits.",
+      "icon": "chart-bar"
+    },
+    {
+      "id": "operator",
+      "title": "Operator",
+      "description": "Ask it to run your workspace: run the tests, start agents on what fails, wait for them and tell you. You watch every step and say yes before it types anything.",
+      "icon": "brain"
+    },
+    {
+      "id": "resources",
+      "title": "Resources",
+      "description": "What each terminal uses: CPU and memory of everything running in it.",
+      "icon": "gauge"
+    },
+    {
+      "id": "visualizer",
+      "title": "Visualizer",
+      "description": "MilkDrop visuals that move to the music.",
+      "icon": "waveform"
+    },
+    {
+      "id": "jam",
+      "title": "Jam",
+      "description": "Make music with code, and ask the AI for changes as it plays.",
+      "icon": "music-note"
+    }
+  ]
+}

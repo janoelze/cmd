@@ -6,11 +6,25 @@
 declare(strict_types=1);
 require __DIR__ . '/_lib/releases.php';
 require __DIR__ . '/_lib/layout.php';
+require __DIR__ . '/_lib/plugins.php';
 
 /** The feature grid: [{title, text, badge?}]. */
-function features(string $key = 'features'): array
+function features(): array
 {
-    return json_decode((string) file_get_contents(__DIR__ . '/_lib/features.json'), true, 8, JSON_THROW_ON_ERROR)[$key];
+    return json_decode((string) file_get_contents(__DIR__ . '/_lib/features.json'), true, 8, JSON_THROW_ON_ERROR)['features'];
+}
+
+/** The core's window types (_data/windows-builtin.json, from the app by scripts/plugins-catalog.mjs): [{id, title, description?, icon}]. */
+function core_windows(): array
+{
+    return json_decode((string) @file_get_contents(__DIR__ . '/_data/windows-builtin.json'), true, 8)['windows'] ?? [];
+}
+
+/** A Phosphor glyph by name, inline (_data/phosphor.json, as the plugins page draws them). */
+function window_glyph(?string $name): string
+{
+    $shapes = $name ? (plugin_phosphor()[$name] ?? null) : null;
+    return $shapes ? '<svg class="glyph" viewBox="0 0 256 256" aria-hidden="true">' . $shapes . '</svg>' : '<span class="glyph"></span>';
 }
 
 $releases = releases();
@@ -140,8 +154,8 @@ page_start('cmd', 'A software workbench for macOS. Terminals, coding agents, web
 <h2>Windows</h2>
 <p class="muted"><?= rich('Anything on the board is a window, whoever made it. These come with cmd; plugins and Magic add more. ⌘N lists them all.') ?></p>
 <ul class="windows">
-<?php foreach (features('windows') as $w): ?>
-  <li><b><?= h($w['title']) ?></b><span><?= h($w['text']) ?></span></li>
+<?php foreach (core_windows() as $w): ?>
+  <li><?= window_glyph($w['icon'] ?? null) ?><span><b><?= h($w['title']) ?></b><?= h($w['description'] ?? '') ?></span></li>
 <?php endforeach ?>
 </ul>
 

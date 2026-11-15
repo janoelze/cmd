@@ -12,7 +12,7 @@ import { packTgz, sha256 } from "../packages/core/src/plugins/archive.ts";
 // @ts-expect-error: a plain .mjs script, no types
 import { SOURCES, vendored } from "../scripts/registry-vendor.mjs";
 // @ts-expect-error: a plain .mjs script, no types
-import { catalog, OUT, render } from "../scripts/plugins-catalog.mjs";
+import { catalog, OUT, render, windowsCatalog, WINDOWS_OUT } from "../scripts/plugins-catalog.mjs";
 
 const root = path.join(import.meta.dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cmd-registry-test-"));
@@ -36,6 +36,14 @@ describe("registry template", () => {
     expect(c.plugins.filter((p: { kind: string }) => p.kind !== "included")).toEqual([]);
     // Every plugin says what it is, for the catalogue.
     expect(c.plugins.filter((p: { description?: string }) => !p.description).map((p: { id: string }) => p.id)).toEqual([]);
+  });
+
+  it("has a current windows-builtin.json (node scripts/plugins-catalog.mjs when stale)", async () => {
+    const c = await windowsCatalog();
+    expect(fs.readFileSync(WINDOWS_OUT, "utf8"), "website/windows-builtin.json is stale: node scripts/plugins-catalog.mjs").toBe(render(c));
+    expect(c.windows.find((w: { id: string }) => w.id === "terminal")).toMatchObject({ title: "Terminal" });
+    // Every window type says what it is, for the product page.
+    expect(c.windows.filter((w: { description?: string }) => !w.description).map((w: { id: string }) => w.id)).toEqual([]);
   });
 
   it("ships an empty index", () => {

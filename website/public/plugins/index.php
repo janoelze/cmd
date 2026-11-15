@@ -1,8 +1,9 @@
 <?php
-// The plugins page: one catalogue of plugins (the ones included with cmd, the community's) and, beside it, of themes (cmd's own and the community's): two kinds,
-// switched with ?kind=themes. ?id=<id> (with ?kind=themes for a theme) is one entry's own page
-// (_lib/plugin-page.php, _lib/theme-page.php). The search, the filters (?show= source, ?type= or
-// ?look=) and the sort (?sort=) work without JavaScript; a script applies them live.
+// The plugins page: one catalogue of plugins (the ones included with cmd, the community's) and,
+// beside it, of themes (cmd's own and the community's): two kinds, switched with ?kind=themes.
+// ?id=<id> (with ?kind=themes for a theme) is one entry's own page (_lib/plugin-page.php,
+// _lib/theme-page.php). The search, the filters (?show= source, ?type= or ?look=) and the sort
+// (?sort=) work without JavaScript; a script applies them live.
 // Data: _lib/plugins.php. Style: _lib/plugins.css.
 
 declare(strict_types=1);
@@ -10,6 +11,8 @@ require __DIR__ . '/../_lib/plugins.php';
 require __DIR__ . '/../_lib/layout.php';
 
 const SOURCES = ['included' => ['Included', 'accent'], 'community' => ['Community', 'success']];
+/** What a source is called for themes: they ship built in, they are not plugins. */
+const THEME_SOURCES = ['included' => ['Built in', 'neutral'], 'community' => ['Community', 'success']];
 const SORTS = ['source' => 'Source', 'name' => 'Name'];
 /** Each plugin type: its glyph, what one is called, and its line under Explore. */
 const TYPE_INFO = [
@@ -59,7 +62,7 @@ function glyph(string $name): string
 
 function badge(array $c): string
 {
-    [$label, $tone] = SOURCES[$c['badge']];
+    [$label, $tone] = (isset($c['appearance']) ? THEME_SOURCES : SOURCES)[$c['badge']];
     return '<span class="badge" data-tone="' . $tone . '">' . h($label) . '</span>';
 }
 
@@ -85,7 +88,7 @@ if ($id !== null) {
 $values = fn(array $c) => ['show' => [$c['badge']], 'type' => $c['types'] ?? [], 'look' => isset($c['appearance']) ? [$c['appearance']] : []];
 $noun = $isThemes ? 'themes' : 'plugins';
 $groups = ['show' => ['Source', ['' => ['All', 0, 'All ' . $noun]]]];
-foreach (SOURCES as $k => [$label]) {
+foreach (($isThemes ? THEME_SOURCES : SOURCES) as $k => [$label]) {
     $groups['show'][1][$k] = [$label, 0, $label . ' ' . $noun];
 }
 $groups += $isThemes
@@ -252,7 +255,7 @@ if ($themes) {
     foreach ($values($c) as $g => $vs) if (isset($groups[$g])) $data .= ' data-' . $g . '="' . h(implode(' ', $vs)) . '"'; ?>
       <li<?= $data ?> data-rank="<?= $rank[$c['badge']] ?>" data-title="<?= h(mb_strtolower($c['title'])) ?>" data-text="<?= h(haystack($c)) ?>"<?= $matches($c) ? '' : ' hidden' ?>>
 <?php if ($isThemes): ?>
-        <a href="<?= h(entry_url($c)) ?>"><?= theme_mock($c) ?><span class="tm"><span class="t"><b><?= h($c['title']) ?></b><span class="badge" data-tone="neutral"><?= LOOKS[$c['appearance']] ?></span></span><span class="by"><?= $c['badge'] === 'community' ? ($c['author'] ? 'by ' . h($c['author']) : 'Community') : 'Included' ?></span></span></a>
+        <a href="<?= h(entry_url($c)) ?>"><?= theme_mock($c) ?><span class="tm"><span class="t"><b><?= h($c['title']) ?></b><span class="badge" data-tone="neutral"><?= LOOKS[$c['appearance']] ?></span></span><span class="by"><?= $c['badge'] === 'community' ? ($c['author'] ? 'by ' . h($c['author']) : 'Community') : 'Built in' ?></span></span></a>
 <?php else: ?>
         <a href="<?= h(entry_url($c)) ?>"><?= plugin_tile($c) ?><span><span class="t"><b><?= h($c['title']) ?></b><?= badge($c) ?></span><span class="d<?= $c['description'] ? '' : ' none' ?>"><?= h($c['description'] ?? 'No description.') ?></span></span></a>
 <?php endif ?>
