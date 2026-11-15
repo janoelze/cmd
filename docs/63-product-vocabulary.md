@@ -1,6 +1,6 @@
 # Product vocabulary: Window, Plugin, Theme
 
-**Status:** proposal (2026-11-15), branch `naming`: a handoff for the refactor that retires "widget" and the Library sheet. Nothing here is built yet.
+**Status:** built (2026-11-15), branch `naming`: "widget" and the Library sheet are retired; New… lists every window, plugins live in Settings → Plugins, themes in Settings → Appearance's gallery. `test/vocabulary.test.ts` keeps the words out. Sections 4 and 7 describe the state before and the plan as it was carried out.
 
 This document is written to be executed by a session that has read nothing else. Section 7 is the task list; sections 1 to 6 are what it needs to know. All paths are relative to the repo root; `RS` = `apps/desktop/src/renderer/src`, `core` = `packages/core/src`, `proto` = `packages/protocol/src`. File:line references are against master at `fa39b923` and were spot-checked; if a line has moved, search for the quoted string.
 
