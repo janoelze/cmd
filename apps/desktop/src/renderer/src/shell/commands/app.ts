@@ -14,6 +14,11 @@ import { registerCommands } from "./registry.ts";
 registerCommands({
   "app.settings": { run: () => cmd.openSettings() },
   "app.setup": { run: () => showSetup() },
+  // Settings → Plugins (Browse community there) and Appearance's themes (docs/63). widget.library
+  // opened the Library; it is kept for keybindings.json and opens Plugins too.
+  "plugins.browse": { run: () => cmd.openSettingsPage("plugins") },
+  "themes.browse": { run: () => cmd.openSettingsPage("appearance") },
+  "widget.library": { run: () => cmd.openSettingsPage("plugins") },
   "app.checkUpdates": { run: () => cmd.checkForUpdates() },
   "app.restartCore": { run: () => void restartCore() },
   "app.remoteAccess": { run: () => cmd.openSettings("remote") },

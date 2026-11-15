@@ -10,7 +10,7 @@ import { useKeybindings } from "../lib/keybindings.ts";
 
 const TIPS: [CommandId, string][] = [
   ["view.palette", "for the command palette"],
-  ["file.new", "to open a window or widget"],
+  ["file.new", "to open a window"],
   ["file.newTerminal", "for a new terminal"],
   ["view.search", "to search windows and past sessions"],
   ["file.openWorkspace", "to open a folder as a workspace"],

@@ -32,6 +32,11 @@ const spec = <const T extends CommandSpec[]>(xs: T) => xs;
 
 export const COMMANDS = spec([
   { id: "app.settings", label: "Settings…", keys: ["Cmd+,"], menu: "App/settings" },
+  // Settings → Plugins and Settings → Appearance's themes (docs/63), from the menu and the palette.
+  { id: "plugins.browse", label: "Browse Plugins…", menu: "App/settings" },
+  { id: "themes.browse", label: "Browse Themes…", menu: "App/settings" },
+  // Opened the Library once; keybindings.json may still name it, so it stays (hidden) and opens Settings → Plugins.
+  { id: "widget.library", label: "Open Plugin Settings", paletteHidden: true, menu: "App/settings", hidden: true },
   { id: "app.setup", label: "Set Up cmd…", menu: "App/settings" },
   { id: "app.checkUpdates", label: "Check for Updates…", menu: "App/updates" },
   { id: "app.taskManager", label: "Task Manager", menu: "Window/app" },
@@ -40,20 +45,16 @@ export const COMMANDS = spec([
   { id: "app.pairDevice", label: "Pair a Device…", menu: "App/settings" },
   { id: "app.disconnectRemote", label: "Disconnect Remote Devices", menu: "App/settings" },
 
-  // ⌘N: one picker for every new window and widget (renderer/src/shell/newItems.ts); the rest skip it.
+  // ⌘N: one picker for every new window (renderer/src/shell/newItems.ts); the rest skip it.
   { id: "file.new", label: "New…", keys: ["Cmd+N"], menu: "File/new" },
+  // Ids keep their old names (this one, view.magic*, widget.*): keybindings.json uses them.
+  { id: "file.newMagic", label: "Make a Window with Magic…", keys: ["Shift+Cmd+M"], menu: "File/new" },
   { id: "file.newTerminal", label: "New Terminal", keys: ["Cmd+T"], menu: "File/agents" },
-  { id: "file.newBrowser", label: "New Browser Window", keys: ["Shift+Cmd+B"], menu: "File/windows" },
+  { id: "file.newBrowser", label: "New Browser", keys: ["Shift+Cmd+B"], menu: "File/windows" },
   { id: "file.newFiles", label: "New File Browser", keys: ["Shift+Cmd+O"], menu: "File/windows" },
   { id: "file.newText", label: "New Text Editor", keys: ["Shift+Cmd+E"], menu: "File/windows" },
   { id: "file.openWorkspace", label: "Open Workspace…", keys: ["Cmd+O"], menu: "File/workspace" },
-  { id: "file.newWindow", label: "New Window…", keys: ["Shift+Cmd+N"], menu: "File/workspace" },
-  // Widgets (docs/16-widgets.md). Ids keep their old names: keybindings.json uses them.
-  { id: "widget.library", label: "Library…", keys: ["Shift+Cmd+L"], menu: "Widgets/library" },
-  { id: "file.newMagic", label: "New Widget with Magic…", keys: ["Shift+Cmd+M"], menu: "Widgets/library" },
-  { id: "view.magicChange", label: "Change Widget…", keys: ["Cmd+L"], menu: "Widgets/widget" },
-  { id: "view.magicStop", label: "Stop Making Widget", keys: ["Cmd+."], menu: "Widgets/widget" },
-  { id: "widget.remove", label: "Remove from Board", menu: "Widgets/remove" },
+  { id: "file.newWindow", label: "New App Window…", keys: ["Shift+Cmd+N"], menu: "File/workspace" },
   { id: "file.save", label: "Save", keys: ["Cmd+S"], menu: "File/save" },
   // A file browser's own (windows/files/commands.ts): its keys work only there (scope "window").
   { id: "files.newFolder", label: "New Folder", menu: "File/files", scope: "window" },
@@ -64,6 +65,8 @@ export const COMMANDS = spec([
   { id: "file.close", label: "Close Window", keys: ["Cmd+W"], menu: "File/close" },
   // A given window (right-click → Close Window/Terminal); ⌘W is file.close: the frontmost thing, this last.
   { id: "window.close", label: "Close This Window", paletteHidden: true, menu: "File/close", hidden: true },
+  // Was "Remove from Board"; kept for keybindings.json, it closes the selected window like window.close.
+  { id: "widget.remove", label: "Close Window", paletteHidden: true, menu: "File/close", hidden: true },
   { id: "file.closeWindow", label: "Close App Window", keys: ["Shift+Cmd+W"], menu: "File/close" },
   { id: "file.reopenClosed", label: "Reopen Closed Window", keys: ["Shift+Cmd+T"], menu: "File/close" },
   { id: "file.openSettingsFile", label: "Open settings.json", menu: "File/settings" },
@@ -109,6 +112,9 @@ export const COMMANDS = spec([
   { id: "view.narrow", label: "Narrower Window", keys: ["Alt+Cmd+-"], menu: "View/layout" },
   // The selected window's Refresh (a page, a widget's data, a table); the id is from when only widgets had it.
   { id: "view.magicRefresh", label: "Refresh Window", keys: ["Cmd+R"], menu: "View/window" },
+  // A window made with Magic: change it, stop a build (windows/magic/commands.ts).
+  { id: "view.magicChange", label: "Change with Magic…", keys: ["Cmd+L"], menu: "View/window" },
+  { id: "view.magicStop", label: "Stop Magic", keys: ["Cmd+."], menu: "View/window" },
   // docs/59: a browser window's DevTools; checked while open.
   { id: "browser.inspector", label: "Show Inspector", keys: ["Alt+Cmd+I"], checkable: "checkbox", menu: "View/browser" },
   { id: "view.toggleEdit", label: "Toggle Preview / Edit", keys: ["Cmd+E"], menu: "View/layout" },

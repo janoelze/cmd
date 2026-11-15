@@ -108,7 +108,11 @@ export function Palette({
   placeholder?: string;
   /** Replaces the footer's hints (pickers other than the command palette). */
   footer?: React.ReactNode;
-  emptyText?: string;
+  /**
+   * When nothing matches. With `fallback`, it may take the query and is shown above the
+   * fallback's rows when they are all there is (New…: "Nothing matches “x”. Press ↵ to make it with Magic.").
+   */
+  emptyText?: string | ((query: string) => string);
   /** Its accessible name ("Command Palette"); the placeholder if not given. */
   label?: string;
 }) {
@@ -150,7 +154,8 @@ export function Palette({
     };
   }, [searching, searchText, search]);
 
-  const results = useMemo(() => {
+  // `own`: how many results are the items' and dynamic's, not the fallback's.
+  const [results, own] = useMemo((): [PaletteItem[], number] => {
     if (searching) {
       const q = searchText.toLowerCase();
       const here = q
@@ -162,7 +167,8 @@ export function Palette({
             .slice(0, 8)
             .map((x) => x.it)
         : [];
-      return [...here, ...(found ?? [])];
+      const xs = [...here, ...(found ?? [])];
+      return [xs, xs.length];
     }
     const extra = dynamic?.(query) ?? [];
     const prefixed = PREFIX[query[0] ?? ""];
@@ -181,7 +187,7 @@ export function Palette({
       .sort((a, b) => (groups ? rank(groups, a.it.group) - rank(groups, b.it.group) : 0) || b.s - a.s)
       .slice(0, 50)
       .map((x) => x.it);
-    return [...extra, ...matched, ...(fallback?.(query) ?? [])];
+    return [[...extra, ...matched, ...(fallback?.(query) ?? [])], extra.length + matched.length];
   }, [items, query, recent, searching, searchText, searchGroups, found, dynamic, fallback, groups]);
 
   // The highlighted row: the first for a new query; once moved, the same item while results arrive above it.
@@ -196,7 +202,7 @@ export function Palette({
   // Keep the active row in view as ↑↓ move past the list's edge (not on hover: the list would move under the mouse).
   const byKey = useRef(false);
   useEffect(() => {
-    if (byKey.current) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+    if (byKey.current) list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
     byKey.current = false;
   }, [active]);
 
@@ -213,7 +219,11 @@ export function Palette({
         ? "Searching…"
         : "Nothing matches."
       : 'Search open windows and past Claude Code and Codex sessions. "Phrases" and -exclusions work.'
-    : (emptyText ?? "Nothing matches. Type ? to search past agent sessions.");
+    : typeof emptyText === "function"
+      ? emptyText(query.trim())
+      : (emptyText ?? "Nothing matches. Type ? to search past agent sessions.");
+  // Only the fallback's rows for a typed query: say so above them.
+  const onlyFallback = !searching && own === 0 && results.length > 0 && !!query.trim() && !!emptyText;
 
   // A combobox over a listbox: scripts and VoiceOver find `option "New Terminal"`, and the highlighted one is selected.
   const id = useId();
@@ -258,6 +268,11 @@ export function Palette({
           }}
         />
         <ul ref={list} className="palette-list" id={`${id}-list`} role="listbox" aria-label={label ?? placeholder}>
+          {onlyFallback && (
+            <li className="palette-empty" role="presentation">
+              {empty}
+            </li>
+          )}
           {results.map((it, i) => (
             <Fragment key={it.id}>
             {/* Search mixes kinds: each kind under its name. */}

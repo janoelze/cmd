@@ -57,6 +57,12 @@ describe("commands in the renderer", () => {
     }
   });
 
+  it("offers Browse Plugins and Browse Themes in the palette, and not the old widget ids (docs/63)", () => {
+    const ids = palette.commandItems(context(false), DEFAULT_KEYBINDINGS).map((i) => i.id);
+    expect(ids).toEqual(expect.arrayContaining(["plugins.browse", "themes.browse", "file.newMagic"]));
+    for (const id of ["widget.library", "widget.remove"]) expect(ids).not.toContain(id);
+  });
+
   it("names commands in context menus instead of repeating their labels", () => {
     const labels = new Set(COMMANDS.map((c) => c.label as string));
     const root = path.join(import.meta.dirname, "../src/renderer/src");

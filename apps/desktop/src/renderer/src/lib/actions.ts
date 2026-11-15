@@ -226,12 +226,16 @@ export async function openPath(target: string, from: OpenFrom): Promise<void> {
   else cmd.openPath(t, { from });
 }
 
-/** Put a window from the library (`type:timer`, `magic:<id>`) on the board; throws when it can't. */
-/** Adds a window; a built-in one is about the selected terminal's folder (Live Diff shows that repository). */
-export async function addWidget(ref: string, workspaceId: string = here()): Promise<void> {
+/**
+ * Put a window from New…'s list (`type:timer`, `magic:<id>`) on the board; throws when it can't.
+ * A built-in one is about the selected terminal's folder (Live Diff shows that repository).
+ */
+export async function addWindow(ref: string, workspaceId: string = here()): Promise<void> {
   const w = await cmd.call("widget.add", { ref, workspaceId, cwd: contextCwd() });
   select(w.id);
 }
+/** The old name, for the Library sheet until it goes (docs/63, T5). */
+export const addWidget = addWindow;
 
 /** A new window made with Magic (docs/12-magic-widgets.md); with a request, it starts making it right away. */
 export async function newMagic(prompt?: string): Promise<void> {

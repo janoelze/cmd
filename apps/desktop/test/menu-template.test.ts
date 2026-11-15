@@ -18,6 +18,22 @@ describe("the menu bar", () => {
     });
   }
 
+  it("has no Widgets menu: Magic is in File, a made window's commands in View, browsing in the app menu (docs/63)", () => {
+    const mac = platformDefaults(true);
+    const menus = menuTemplate(() => {}, mac, { mac: true, appName: "cmd" });
+    expect(menus.map((m) => m.label ?? m.role)).not.toContain("Widgets");
+    const shown = (label: string) => flat(menus.find((m) => m.label === label)!.submenu as MenuItemConstructorOptions[]).filter((i) => i.type !== "separator" && i.visible !== false).map((i) => i.label);
+    expect(shown("File").slice(0, 2)).toEqual(["New…", "Make a Window with Magic…"]);
+    expect(shown("File")).toContain("New App Window…");
+    expect(shown("View")).toEqual(expect.arrayContaining(["Refresh Window", "Change with Magic…", "Stop Magic"]));
+    expect(shown("cmd")).toEqual(expect.arrayContaining(["Settings…", "Browse Plugins…", "Browse Themes…"]));
+    const items = flat(menus);
+    // Old ids stay for keybindings.json, hidden; ⇧⌘L is no longer bound.
+    expect(items.find((i) => i.id === "widget.library")).toMatchObject({ visible: false });
+    expect(items.find((i) => i.id === "widget.remove")).toMatchObject({ label: "Close Window", visible: false });
+    expect(Object.values(mac).flat()).not.toContain("Shift+Cmd+L");
+  });
+
   it("has a group for every command's slot", () => {
     const slots = new Set(menuSlots(true));
     expect((COMMANDS as readonly CommandSpec[]).filter((c) => !slots.has(c.menu)).map((c) => c.id)).toEqual([]);

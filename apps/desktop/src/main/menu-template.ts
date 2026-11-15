@@ -25,7 +25,6 @@ function layout(mac: boolean, appName: string): Menu[] {
     { label: "View", groups: [["View/layout"], ["View/sidebars"], ["View/palette"], ["View/zoom"], ["View/editor"], ["View/window", "View/browser"], [r("togglefullscreen")], ["@developer"]] },
     { label: "Session", groups: [["Session/move"], ["Session/select", "Session/agent"], [{ quick: "Session/quick" }]] },
     { label: "Workspace", groups: [["Workspace/move", "Workspace/select"], ["Workspace/edit"], ["Workspace/actions"], ["Workspace/close"]] },
-    { label: "Widgets", groups: [["Widgets/library"], ["Widgets/widget"], ["Widgets/remove"]] },
     // Only while a plugin adds commands: menus left empty are dropped.
     { label: "Plugins", groups: [[{ plugins: true }]] },
     { role: "windowMenu", groups: [[r("minimize"), r("zoom")], ["Window/dock"], ["Window/size"], ["Window/app"], ...(mac ? [[r("front")]] : [])] },
