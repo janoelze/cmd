@@ -6,7 +6,7 @@
       "id": "cmd.nowplaying",
       "title": "Now Playing",
       "description": "The cover and track your Mac is playing, with its controls.",
-      "icon": "music-note",
+      "icon": "vinyl-record",
       "kind": "included",
       "windows": [
         "Now Playing"

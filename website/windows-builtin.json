@@ -47,7 +47,7 @@
       "id": "pdf",
       "title": "PDF",
       "description": "Read a PDF.",
-      "icon": "article"
+      "icon": "file-pdf"
     },
     {
       "id": "sqlite",
@@ -95,7 +95,7 @@
       "id": "youtube",
       "title": "YouTube",
       "description": "Paste a YouTube link, video id or embed code and watch it here.",
-      "icon": "monitor-play"
+      "icon": "youtube-logo"
     },
     {
       "id": "navigator",
@@ -107,7 +107,7 @@
       "id": "commands",
       "title": "Commands",
       "description": "Every command your terminals ran: how long it took and whether it worked.",
-      "icon": "terminal-window"
+      "icon": "clock-counter-clockwise"
     },
     {
       "id": "notifications",

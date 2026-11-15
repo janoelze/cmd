@@ -171,7 +171,7 @@ export interface PdfState extends Record<string, unknown> {
 export const pdfType: WindowType<PdfState> = {
   kind: "pdf",
   title: "PDF",
-  icon: "article",
+  icon: "file-pdf",
   description: "Read a PDF.",
   // Before the browser, which used to show PDFs.
   opens: { extensions: ["pdf"], priority: 10 },
@@ -350,7 +350,7 @@ export const agentsType: WindowType<{ scope: "workspace" | "all" }> = {
   },
 };
 
-export const commandsType = scopedWidget("commands", "Commands", "terminal-window", "Every command your terminals ran: how long it took and whether it worked.", ["failedOnly"]);
+export const commandsType = scopedWidget("commands", "Commands", "clock-counter-clockwise", "Every command your terminals ran: how long it took and whether it worked.", ["failedOnly"]);
 export const notificationsType = scopedWidget("notifications", "Notifications", "bell", "The notifications cmd sent, including the ones you missed.");
 export const resourcesType = scopedWidget("resources", "Resources", "gauge", "What each terminal uses: CPU and memory of everything running in it.");
 
@@ -582,7 +582,7 @@ export function parseYouTube(input: string): YouTubeRef | null {
 export const youtubeType: WindowType<YouTubeRef & { fill?: boolean }> = {
   kind: "youtube",
   title: "YouTube",
-  icon: "monitor-play",
+  icon: "youtube-logo",
   role: "widget",
   description: "Paste a YouTube link, video id or embed code and watch it here.",
   create(input) {

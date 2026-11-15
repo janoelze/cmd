@@ -15,7 +15,7 @@ describe("fileIcon", () => {
   it("takes the icon of the viewer that opens the file", () => {
     expect(fileIcon("clip.MP4")).toBe("film-strip");
     expect(fileIcon("shot.png")).toBe("image");
-    expect(fileIcon("paper.pdf")).toBe("article");
+    expect(fileIcon("paper.pdf")).toBe("file-pdf");
     expect(fileIcon("cmd.sqlite")).toBe("database");
     expect(fileIcon("package.json")).toBe("brackets-curly");
     expect(fileIcon("beat.strudel")).toBe("music-note");

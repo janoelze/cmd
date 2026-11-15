@@ -57,7 +57,7 @@ describe("Now Playing", () => {
   it("is a built-in plugin under its old kind, and answers what is playing from its core half", async () => {
     const { core } = await started();
     expect(core.plugins.list().find((p) => p.id === "cmd.nowplaying")).toMatchObject({ source: "builtin", state: "active", contributes: { windows: [{ kind: "nowplaying" }] } });
-    expect(core.windowTypes.get("nowplaying")).toMatchObject({ plugin: "cmd.nowplaying", builtin: true, title: "Now Playing", icon: "music-note" });
+    expect(core.windowTypes.get("nowplaying")).toMatchObject({ plugin: "cmd.nowplaying", builtin: true, title: "Now Playing", icon: "vinyl-record" });
     // No window open: the adapter isn't running, so nothing is known to play.
     expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "get" })).toBeNull();
     expect(await core.call("plugins.call", { plugin: "cmd.nowplaying", method: "control", params: { command: "nope" } })).toBeNull();
