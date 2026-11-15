@@ -216,14 +216,14 @@ export const terminalType: WindowType<{ paneId: string }> = {
  */
 export const magicType: WindowType<{ prompt: string; phase: string; widgetId?: string }> = {
   kind: "magic",
-  title: "Magic Widget",
+  title: "Magic",
   icon: "sparkle",
   role: "widget",
   description: "Describe what you want to see, and watch it being made.",
   create(input) {
     const widgetId = str(input.widgetId);
     if (widgetId !== undefined && !/^[\w-]+$/.test(widgetId)) throw new Error(`bad widget id: ${widgetId}`);
-    return { state: { prompt: str(input.prompt) ?? "", phase: "empty", ...(widgetId ? { widgetId } : {}) }, title: "Magic Widget" };
+    return { state: { prompt: str(input.prompt) ?? "", phase: "empty", ...(widgetId ? { widgetId } : {}) }, title: "Magic" };
   },
 };
 

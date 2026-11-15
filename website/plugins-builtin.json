@@ -103,12 +103,12 @@
     },
     {
       "id": "magic",
-      "title": "Magic Widget",
+      "title": "Magic",
       "description": "Describe what you want to see, and watch it being made.",
       "icon": "sparkle",
       "kind": "core",
       "widgets": [
-        "Magic Widget"
+        "Magic"
       ],
       "commands": []
     },

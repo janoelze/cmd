@@ -35,7 +35,7 @@ export class WidgetLibrary {
     const others = windows.others();
     const builtin = windowTypes
       .all()
-      .filter((t) => t.role === "widget" && t.kind !== "magic" && (!t.tags?.includes("developer") || settings.settings["widgets.developer"]))
+      .filter((t) => (t.plugin || t.role === "widget") && t.kind !== "magic" && (!t.tags?.includes("developer") || settings.settings["widgets.developer"]))
       .map((t): WidgetEntry => ({
         ref: `type:${t.kind}`,
         source: t.plugin && !t.builtin ? "plugin" : "builtin",

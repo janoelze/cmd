@@ -10,7 +10,8 @@ export const widgetHandlers = (core: CoreContext) =>
     "widget.list": () => core.library.entries(),
     "widget.add": (p) => {
       const r = widgetRef(p.ref);
-      if (!r.widgetId && core.windowTypes.get(r.kind)?.role !== "widget") throw new Error(`not a widget: ${p.ref}`);
+      const t = core.windowTypes.get(r.kind);
+      if (!r.widgetId && !t?.plugin && t?.role !== "widget") throw new Error(`not a widget: ${p.ref}`);
       return core.windowOps.open({ ...p, kind: r.kind, input: r.widgetId ? { widgetId: r.widgetId } : p.cwd ? { cwd: p.cwd } : {} });
     },
     "widget.rename": (p) => (core.magic.renameWidget(magicRef(p.ref), p.title), null),

@@ -139,6 +139,19 @@ const timer = {
   },
 };
 
+describe("plugin windows in the library", () => {
+  it("lists a role: window plugin type and lets widget.add open it", async () => {
+    r = rig();
+    const plain = { ...timer, contributes: { ...timer.contributes, windows: [{ name: "timer", title: "Plain", role: "window", opens: {} }] } };
+    writePlugin(r.home, "jan.plain", { cmd: plain, files: { "view.js": "" } });
+    await startPlugins(r);
+    const kind = pluginKind("jan.plain", "timer");
+    expect(r.core.windowTypes.get(kind)?.role).toBe("window");
+    expect(r.core.library.entries().find((e) => e.kind === kind)).toMatchObject({ ref: `type:${kind}`, source: "plugin", plugin: "jan.plain", title: "Plain" });
+    expect((await r.core.call("widget.add", { ref: `type:${kind}` })).kind).toBe(kind);
+  });
+});
+
 describe("declarative contributions", () => {
   it("are there before any plugin code runs, and gone when it is turned off", async () => {
     r = rig();
