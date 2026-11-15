@@ -51,12 +51,16 @@ const rank = (groups: string[], g: string) => (groups.indexOf(g) + 1 || groups.l
 // Arrow keys drawn as Phosphor glyphs: the text arrows (↑↓↵) sit low and thin in the UI font.
 const KEY_GLYPHS: Record<string, IconName> = { "↑": "arrow-up", "↓": "arrow-down", "←": "arrow-left", "→": "arrow-right", "↵": "arrow-elbow-down-left" };
 
-/** A key in a palette footer, e.g. <Keys k="⌘↵" />: arrows drawn as icons, other characters as text. */
+/** Keys in a palette footer, e.g. <Keys k="⌘↵" />: one cap per key, the glyph centred in it, arrows drawn as icons. */
 export function Keys({ k }: { k: string }) {
   return (
-    <kbd className="palette-keys">
-      {[...k].map((c, i) => (KEY_GLYPHS[c] ? <Icon key={i} name={KEY_GLYPHS[c]} size={ICON.control} weight="bold" /> : <span key={i}>{c}</span>))}
-    </kbd>
+    <span className="palette-keys">
+      {[...k].map((c, i) => (
+        <kbd key={i} className="palette-key">
+          {KEY_GLYPHS[c] ? <Icon name={KEY_GLYPHS[c]} size={ICON.disclosure} weight="bold" /> : c}
+        </kbd>
+      ))}
+    </span>
   );
 }
 
@@ -319,9 +323,17 @@ export function Palette({
                   {searchStatus ? `${searchStatus.sessions.toLocaleString()} session${searchStatus.sessions === 1 ? "" : "s"} indexed` : ""}
                 </span>
               ) : (
-                <span>
-                  <kbd>&gt;</kbd> commands <kbd>@</kbd> sessions <kbd>?</kbd> search
-                </span>
+                <>
+                  <span>
+                    <Keys k="&gt;" /> commands
+                  </span>
+                  <span>
+                    <Keys k="@" /> sessions
+                  </span>
+                  <span>
+                    <Keys k="?" /> search
+                  </span>
+                </>
               )}
             </>
           )}

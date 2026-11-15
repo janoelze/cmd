@@ -447,14 +447,31 @@ kbd {
 .palette-empty { color: var(--text-dim); }
 .palette-foot {
   display: flex;
+  align-items: center;
   gap: var(--space-3);
   padding: var(--space-1-5) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-dim);
   border-top: 1px solid var(--separator);
 }
-.palette-keys { display: inline-flex; align-items: center; gap: var(--space-0-5); }
-.palette-keys .ui-icon { line-height: 1; }
+/* Each hint is a row of its own: the keys and the word centred on one line. */
+.palette-foot > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+/* The labels are lowercase: their middle is the x-height's, 1px under the line box's, so the caps go down to it. */
+.palette-keys { display: inline-flex; gap: var(--space-0-5); translate: 0 1px; }
+.palette-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--space-4);
+  height: var(--space-4);
+  padding-inline: var(--space-1);
+  font: var(--text-2xs) / 1 var(--font-ui);
+  color: var(--text-dim);
+  border-radius: var(--radius-xs);
+  background: var(--control-bg);
+  box-shadow: inset 0 0 0 1px var(--control-edge);
+}
+/* Characters (>, @, ?) sit on the baseline, below the cap's middle; the icons are centred already. */
+.palette-key:not(:has(.ui-icon)) { padding-bottom: 1px; }
 
 /* ── windows (all view modes, see WindowsView / layouts.ts) ── */
 
