@@ -1888,6 +1888,8 @@ await scenario("magic", async () => {
     const groups = (await groupOf()).filter(Boolean);
     await win.mouse.move(0, 0);
     if (process.env.E2E_SHOTS) await win.waitForTimeout(500); // the rows' symbols load from macOS (for the screenshot)
+    // Scrolled to the end, for the shot: Made by you and Magic.
+    await win.locator(".palette-list").evaluate((el) => (el.scrollTop = el.scrollHeight));
     await shot(win, "new-picker.png");
     check(
       offered[0] === "Terminal" && offered.includes("Files") && !offered.includes("File Browser") && offered.indexOf("Counter") > offered.indexOf("Agent Activity") && offered.at(-1) === "Make a Window with Magic" && groups.join(",") === "Windows,Made by you",
@@ -2743,6 +2745,9 @@ await scenario("plugins", async () => {
   const pluginRows = () => win.locator(".palette-list li[role=option]").evaluateAll((rows) => rows.map((r) => `${r.querySelector(".palette-label")?.textContent} | ${r.querySelector("kbd")?.textContent ?? ""}`));
   const offered = await until(pluginRows, (r) => r.includes("Hello Panel | Hello"));
   await win.mouse.move(0, 0);
+  // Filtered to the plugin's windows, for the shot.
+  await win.locator(".palette-input").fill("Hello");
+  await until(() => win.locator(".palette-list .palette-label").allTextContents(), (l) => l.includes("Hello Panel") && l.includes("Hello"));
   await shot(win, "new-picker-plugin.png");
   check(offered.includes("Hello Panel | Hello") && offered.includes("Hello | Hello"), `the plugin's windows are in New…, each with the plugin's title (${offered.filter((r) => r.includes("Hello")).join(", ")})`);
   await win.locator(".palette-input").fill("Hello Panel");
