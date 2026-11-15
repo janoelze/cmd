@@ -40,7 +40,7 @@ Since v0.22.0 (5 commits):
 
 New
 - Image windows: images open in their own viewer with zoom, pan and ← → through the folder (af2a223, 9ad57b1, 36f4629)
-- Visualizer widget: MilkDrop presets moving to the microphone, system audio or a window (8c35dd4)
+- Visualizer window: MilkDrop presets moving to the microphone, system audio or a window (8c35dd4)
 
 Not user-facing: AGPL licence, test logging, triage --group (3 commits)
 

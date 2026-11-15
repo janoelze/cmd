@@ -1,6 +1,6 @@
 # Writing a cmd plugin
 
-A plugin adds windows, widgets, commands and settings to [cmd](https://github.com/janoelze/cmd). It is a folder with a `package.json` and up to two bundles: a **core half** that runs in cmd's background process, and a **view half** that draws in the app. Both get the plugin API, `@cmd/api`, as the argument to `activate(cmd)`.
+A plugin adds windows, commands and settings to [cmd](https://github.com/janoelze/cmd). It is a folder with a `package.json` and up to two bundles: a **core half** that runs in cmd's background process, and a **view half** that draws in the app. Both get the plugin API, `@cmd/api`, as the argument to `activate(cmd)`.
 
 Plugins are trusted code: they run with cmd's full access to the Mac, with no sandbox ([the trust model](#the-trust-model)). The design is in [docs/61](../../docs/61-plugins.md).
 
@@ -14,7 +14,7 @@ npm run watch                  # builds dist/ and keeps it current
 cmd plugin link .              # cmd loads it from this folder and reloads it as dist/ changes
 ```
 
-The scaffold is a widget that says hello: a window type (`panel`, a widget), a command (Say Hello) and a setting (Greeting). Open it from the Library (⇧⌘L), run Say Hello from the command palette or the Plugins menu, change Greeting in Settings → Plugins.
+The scaffold is a window that says hello: a window type (`panel`), a command (Say Hello) and a setting (Greeting). Open it from New… (⌘N), run Say Hello from the command palette or the Plugins menu, change Greeting in Settings → Plugins.
 
 What `cmd plugin new` writes:
 
@@ -55,7 +55,7 @@ A plugin's `package.json` is its manifest. The standard fields are checked; ever
 | `name` | Required. A valid npm package name. |
 | `version` | Required. `1.2.3` (no prereleases). |
 | `engines.cmd` | Required. The **plugin API** versions it works with: `"^1.0.0"`. Not cmd's version. `"^1.2.0"` (1.2.0 and any later 1.x) or an exact `"1.2.0"`; no other range forms. Outside the range, the plugin is listed as incompatible and doesn't load. |
-| `description`, `license`, `homepage` | Optional strings. `description` is the Library's line. |
+| `description`, `license`, `homepage` | Optional strings. `description` is the line Settings → Plugins shows. |
 | `author` | Optional: a string, or `{ "name": … }`. |
 | `repository` | Optional, not read by cmd; `cmd plugin pack` uses it to write the index entry. |
 | `files` | Optional: what `cmd plugin pack` ships (see [Packaging](#packaging)). |
@@ -66,7 +66,7 @@ A plugin's `package.json` is its manifest. The standard fields are checked; ever
 | Field | |
 |---|---|
 | `id` | Required. `<publisher>.<name>`, each lowercase letters, digits and inner dashes: `jan.pomodoro`. Your publisher part is yours; use the same one for all your plugins. |
-| `title` | Required. What the Library shows. |
+| `title` | Required. What New… and Settings → Plugins show. |
 | `icon` | A [Phosphor](https://phosphoricons.com) icon name (`"timer"`), or an `.svg` or `.png` in the package (`"icon.svg"`; no `..`, no dot-files). Leave it out and cmd draws one from the id. |
 | `main` | The core half: a path in the folder ending in `.js`, `.mjs`, `.ts` or `.mts`. Optional. |
 | `view` | The view half: a path ending in `.js` or `.mjs`. Optional, but required when you contribute windows. |
@@ -83,8 +83,8 @@ Paths are relative to the plugin's folder: no leading `/`, no `\`, no `..`.
 | `name` | Required. Lowercase letters, digits, dashes. The window's kind is `plugin:<id>/<name>`. (`legacyKind` keeps a kind of cmd's own; only plugins that come with cmd may set it.) |
 | `title` | Required. |
 | `icon` | Its own icon (same forms as above); the plugin's by default. |
-| `role` | `"window"` (default): where you work, offered like cmd's own windows and by `open`. `"widget"`: shown at a glance; it is in the Library's widgets. |
-| `description` | One line for the Library. |
+| `role` | `"window"` (default): where you work, offered like cmd's own windows and by `open`. `"widget"`: the same, a small window meant for glancing; it sits after your other windows in the sidebar. |
+| `description` | One line for Settings → Plugins. |
 | `opens` | What `open` routes to this window: `folders` (bool), `extensions` (lowercase, no dot: `["pomo"]`), `text` (bool: any text file), `schemes` (`["https"]`), `priority` (whole number; higher wins a tie). |
 
 A window without a core-half `registerType` keeps whatever it was opened with as its state.
@@ -111,7 +111,7 @@ Declared like cmd's own settings; the key is stored as `plugins.<id>.<key>` in `
 | `default` | Required, of that type (within `min` and `max`; one of `options`). |
 | per type | string: `multiline`, `placeholder`, `code`. number: `min`, `max`, `step`, `unit`. enum: `options` (required, strings), `labels` (option to text). |
 
-A theme isn't part of a plugin: it is data, one `.json` file of its own that people install from the Library's Themes area or with `cmd theme install` (docs/62-themes.md in the repository; `cmd theme validate` checks one and prints its entry for the community index). A manifest that still lists `contributes.themes` is refused with a pointer to that.
+A theme isn't part of a plugin: it is data, one `.json` file of its own that people install from Settings → Appearance or with `cmd theme install` (docs/62-themes.md in the repository; `cmd theme validate` checks one and prints its entry for the community index). A manifest that still lists `contributes.themes` is refused with a pointer to that.
 
 ## The core half
 
@@ -398,14 +398,14 @@ Install your own pack to try it: `cmd plugin install ./name-1.0.0.tgz`.
 
 ## Publishing
 
-Plugins are shared through the **community index**: one `index.json` in a repository, which cmd's Library reads. It lists, for each plugin, where its prebuilt release is and that release's sha256. The steps are in [janoelze/cmd-community](https://github.com/janoelze/cmd-community#submit-a-plugin); in short:
+Plugins are shared through the **community index**: one `index.json` in a repository, which cmd's Settings → Plugins reads (Browse community). It lists, for each plugin, where its prebuilt release is and that release's sha256. The steps are in [janoelze/cmd-community](https://github.com/janoelze/cmd-community#submit-a-plugin); in short:
 
 1. Give `package.json` an `author`, a `description` and a `repository` on GitHub.
 2. `npm run build`, then `cmd plugin pack`.
 3. Create a release `v<version>` in your repository and attach the `.tgz`.
 4. Open a pull request that adds the printed entry to `plugins` in `index.json`, sorted by id. CI checks the release; a maintainer reviews it.
 
-A released version's asset never changes: release a new version. People see updates in the Library and choose when to install; cmd never updates a plugin by itself.
+A released version's asset never changes: release a new version. People see updates in Settings → Plugins and choose when to install; cmd never updates a plugin by itself.
 
 ## Compatibility
 

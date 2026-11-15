@@ -1,18 +1,18 @@
 # Plugins
 
-**Status:** partly built: the plugin API (`@cmd/api` 1.0.0), the host in the core and the app, the Library's Plugins area, `cmd plugin`, the community index template and the store are built and merged on branch `plugins`. What has moved into built-in plugins is listed in `plugins/` (see its README). The public community index repository, publishing `@cmd/api` to npm (the package is ready, `pnpm api:pack`; it waits for Jan's go) and everything under "Not in 1.0" are not done.
+**Status:** partly built: the plugin API (`@cmd/api` 1.0.0), the host in the core and the app, Settings → Plugins, `cmd plugin`, the community index template and the store are built and merged on branch `plugins`. What has moved into built-in plugins is listed in `plugins/` (see its README). The public community index repository, publishing `@cmd/api` to npm (the package is ready, `pnpm api:pack`; it waits for Jan's go) and everything under "Not in 1.0" are not done.
 
-> Status (2026-11-14), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), the Library (`renderer/src/shell/library/`), Settings → Plugins, the Plugins menu, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`; Timer and Now Playing are built-in plugins. Themes were taken out of plugins (2026-11-14): a theme is data, its own concept, [docs/62](62-themes.md). Open: the decisions in "Open decisions".
+> Status (2026-11-14), branch `plugins`: built: manifest and API range check (`protocol/src/plugins.ts`, `plugin-check.ts`), `@cmd/api` with its API report, the host (`packages/core/src/plugins/`), the app's loader and adapters (`renderer/src/plugins/`, `main/plugins.ts`), Settings → Plugins (Included, Installed, Browse community), the Plugins menu, the store (`install.ts`, `registry.ts`, `archive.ts`), `cmd plugin …`, `registry/`, e2e scenarios `plugins` and `plugin-store`; Timer and Now Playing are built-in plugins. Themes were taken out of plugins (2026-11-14): a theme is data, its own concept, [docs/62](62-themes.md). Open: the decisions in "Open decisions".
 
-Plugins let anyone add windows, widgets, commands and settings to cmd (themes are data, not plugins: [docs/62](62-themes.md)), and let cmd's own widgets and viewers be built the same way. A plugin is a folder with a `package.json` and up to two bundles: a core half that runs in the core, and a view half that draws in the app. Both talk to cmd through one versioned API, `@cmd/api`, which has its own version number and a checked-in report of its surface so it cannot change by accident. Plugins are trusted code with no sandbox; people see what a plugin says it does before they install it.
+Plugins let anyone add windows, commands and settings to cmd (themes are data, not plugins: [docs/62](62-themes.md)), and let cmd's own small windows and viewers be built the same way. A plugin is a folder with a `package.json` and up to two bundles: a core half that runs in the core, and a view half that draws in the app. Both talk to cmd through one versioned API, `@cmd/api`, which has its own version number and a checked-in report of its surface so it cannot change by accident. Plugins are trusted code with no sandbox; people see what a plugin says it does before they install it.
 
-Read first: this doc, `packages/api/README.md` (the authoring guide), the community index's README ([janoelze/cmd-community](https://github.com/janoelze/cmd-community), source `registry/`), docs/09 (window types, which plugins register), docs/16 (widgets and the Library), docs/58 (Quick Commands, the precedent for commands that come and go at run time).
+Read first: this doc, `packages/api/README.md` (the authoring guide), the community index's README ([janoelze/cmd-community](https://github.com/janoelze/cmd-community), source `registry/`), docs/09 (window types, which plugins register), docs/16 (windows Magic makes; its Library is gone, docs/63), docs/58 (Quick Commands, the precedent for commands that come and go at run time).
 
 ## Why
 
-Everything cmd can show is built in. A new viewer or widget means a change to the app, a release, and a decision about whether it belongs. Magic makes widgets from a prompt, but they are one-offs in a sandbox with a fixed format, not things you share, version or install.
+Everything cmd can show is built in. A new viewer or widget means a change to the app, a release, and a decision about whether it belongs. Magic makes windows from a prompt, but they are one-offs in a sandbox with a fixed format, not things you share, version or install.
 
-An earlier attempt, **Widgets V3** (branch `widgets-v3`, about 52,000 lines), made widgets packages: one sandboxed Deno process per window, a custom React reconciler that sent UI trees over a wire, a mirrored element API, grants sheets and a fake host. It was dropped as over-engineered, and it was not a core capability: it could only add widgets, not commands, settings, themes or window types, and cmd's own features could not use it. Kept from it: `package.json` as the manifest, an API version separate from the app's, and a thin registry. Nothing of its runtime was reused.
+An earlier attempt, **Widgets V3** (branch `widgets-v3`, about 52,000 lines), made windows packages: one sandboxed Deno process per window, a custom React reconciler that sent UI trees over a wire, a mirrored element API, grants sheets and a fake host. It was dropped as over-engineered, and it was not a core capability: it could only add windows, not commands, settings, themes or window types, and cmd's own features could not use it. Kept from it: `package.json` as the manifest, an API version separate from the app's, and a thin registry. Nothing of its runtime was reused.
 
 This design starts from the other side. cmd already has registries (window types and their views, commands, the settings schema, themes, features). They become dynamic, a thin API in the product's own words sits over them, and cmd's own features use it where they can.
 
@@ -34,14 +34,14 @@ What cmd takes: a manifest with a host API range, `activate` plus disposables, h
 2. **One API, in the product's words.** Workspaces, windows, agents, terminals, commands, settings. Never `Methods` or `CoreContext`.
 3. **The API only grows within a major.** A report of its surface is checked in; changing the surface without the right version bump fails a test.
 4. **A plugin owns its UI.** The view contract is a DOM container. React and the kit are opt-in, provided by the app so there is one of each.
-5. **Declarative first.** What a plugin adds is in its `package.json`, read without running code, so the Library, palette, menus, Settings and `open` know before anything loads.
+5. **Declarative first.** What a plugin adds is in its `package.json`, read without running code, so New…, the palette, menus, Settings and `open` know before anything loads.
 6. **Mistakes stay the plugin's.** A throwing plugin is turned off and says why; the core carries on.
 7. **First-party code uses the public API** where it can be built on it without widening it for itself.
 8. **The registry is thin.** An index file in a repository, not a service.
 
 ## Names
 
-A **plugin** is the package you install. **Widgets, windows, commands and settings** are what a plugin contributes. A theme is not a plugin's: it is one JSON file of its own (docs/62). "Widget" stays what it is in the Library: a window type with `role: "widget"`. The word "extension" is not used; the codebase already said plugin and reserves `plugins.<id>.*` in the settings.
+A **plugin** is the package you install. **Widgets, windows, commands and settings** are what a plugin contributes. A theme is not a plugin's: it is one JSON file of its own (docs/62). "Widget" is retired as a user-facing word (docs/63): it stays only as the manifest's `role: "widget"`, a small glanceable window. The word "extension" is not used; the codebase already said plugin and reserves `plugins.<id>.*` in the settings.
 
 | Thing | Name | Example |
 |---|---|---|
@@ -178,7 +178,7 @@ A plugin is built with esbuild into **one ES module per half**: no code splittin
 
 The core finds plugins at startup as a startup job (after `listen()`, docs/34): built-in (`plugins/<name>/` in the code folder), installed (`~/.cmd/plugins/<id>/`; `CMD_PLUGINS_HOME` moves it) and linked folders (per instance). One id loads once: **linked over built-in over installed**; an installed folder never takes a built-in plugin's place (installing refuses `cmd.*` ids), only `cmd plugin link` stands in for one, to develop it.
 
-For each plugin the host decides whether it runs, in this order: a valid manifest (else `failed`); `engines.cmd` includes this cmd's API (else `incompatible`); the community index doesn't block this version, which built-in plugins don't need (else `blocked`; at startup the index read last time applies before any plugin activates); you haven't turned it off (else `disabled`); and safe mode is off, which built-in plugins don't need (else `disabled`). If it runs, its **declarative contributions apply first** (window types, settings), so the Library and Settings know it before any code runs; then its core half's `activate`, and the app loads its view half.
+For each plugin the host decides whether it runs, in this order: a valid manifest (else `failed`); `engines.cmd` includes this cmd's API (else `incompatible`); the community index doesn't block this version, which built-in plugins don't need (else `blocked`; at startup the index read last time applies before any plugin activates); you haven't turned it off (else `disabled`); and safe mode is off, which built-in plugins don't need (else `disabled`). If it runs, its **declarative contributions apply first** (window types, settings), so New…, Settings before any code runs; then its core half's `activate`, and the app loads its view half.
 
 - **One change at a time.** Loading, stopping, reloading, turning on and off, rescans (installing, uninstalling, linking) and the blocklist go through a queue per plugin, so one never starts on a plugin another is still stopping.
 - **Activation** is awaited up to 3 s by whoever asked (reload, enable, a call); it carries on after that. The startup job doesn't wait for it, so the startup jobs after it aren't held up. `deactivate` gets 2 s.
@@ -202,7 +202,7 @@ What keeps that safe enough:
 | **Review by PR** | Every plugin and every update enters the community index through a pull request reviewed against a checklist (the [cmd-community](https://github.com/janoelze/cmd-community) README); a released version's asset can't change |
 | **No scripts** | cmd never runs install scripts or installs dependencies; a strict archive reader refuses links, paths outside the folder and two entries at one path (case and Unicode normalisation folded), with size and file caps |
 | **Blocklist** | The index's `blocked` list stops a plugin (or versions of it) on the next read and shows why |
-| **Switches** | Per plugin in the Library; Settings → Plugins → Load plugins off, or `CMD_NO_PLUGINS=1`, starts cmd with none but the built-in ones |
+| **Switches** | Per plugin in Settings → Plugins; Settings → Plugins → Load plugins off, or `CMD_NO_PLUGINS=1`, starts cmd with none but the built-in ones |
 | **Isolation** | A failing plugin stops alone |
 | **Out of reach** | No `plugins.*` method but `plugins.list` is available to agents' tools (`read`), and none to paired phones |
 
@@ -210,7 +210,7 @@ Linked and built-in plugins are not reviewed by anyone but you and us; linking a
 
 ## Versioning
 
-`API_VERSION` (`packages/api/src/version.ts`, 1.0.0) is semver and independent of the app's version. `plugins.list` reports it. A plugin's `engines.cmd` (`^x.y.z` or `x.y.z`) is checked against it (`satisfiesApi`); outside the range, the plugin is `incompatible` and the Library and `cmd plugin ls` say "Needs a newer cmd" when updating cmd would help (`wantsNewerApi`) and "Made for an older cmd" when it wouldn't (`apiMismatch`).
+`API_VERSION` (`packages/api/src/version.ts`, 1.0.0) is semver and independent of the app's version. `plugins.list` reports it. A plugin's `engines.cmd` (`^x.y.z` or `x.y.z`) is checked against it (`satisfiesApi`); outside the range, the plugin is `incompatible` and Settings → Plugins and `cmd plugin ls` say "Needs a newer cmd" when updating cmd would help (`wantsNewerApi`) and "Made for an older cmd" when it wouldn't (`apiMismatch`).
 
 **Within a major, the API only grows.** Additions need a higher version; anything else is a major. `@deprecated since x.y` stays for the rest of the major.
 
@@ -224,7 +224,7 @@ The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hel
 
 **The index** is one JSON file, `index.json`, in its own repository, [janoelze/cmd-community](https://github.com/janoelze/cmd-community) (source: `registry/` here, with a validation script that is the format's definition and a pull-request workflow that runs the target branch's copy of it). `{ "version": 1, "plugins": [entry…], "blocked": [{ id, versions?, reason }…] }`. An entry: `id`, `title`, `description`, `author`, `repo`, optional `homepage` and `icon`, `version`, `api`, `asset` (URL of a `.tgz`), `sha256`, `permissions` and a summary of what it `contributes` (each window's `title` and `role`, `widget` or `window`; titles of the rest). `blocked[].versions` is `^x.y.z` or `x.y.z`. Its URL is `PLUGINS_INDEX_URL`, `https://raw.githubusercontent.com/janoelze/cmd-community/main/index.json`: not a setting (it was one, `plugins.registry`, until 2026-11-14; a leftover value is ignored). `CMD_PLUGINS_INDEX` replaces it for tests and development (DEVELOPMENT.md).
 
-**Reading it.** At most once a day (`REGISTRY_TTL`), or when asked ("Check for Updates" in the Library, `cmd plugin search --refresh`). A kept copy (`$CMD_HOME/plugins/registry.json`) serves offline with `error` set, and a failed read isn't retried for a minute. At startup the kept copy's blocklist and updates apply without a download. A broken entry is left out and logged (the registry's CI fails on any problem); a broken index (not version 1) is refused whole. Size cap 5 MB.
+**Reading it.** At most once a day (`REGISTRY_TTL`), or when asked ("Check for Updates" in Settings → Plugins, `cmd plugin search --refresh`). A kept copy (`$CMD_HOME/plugins/registry.json`) serves offline with `error` set, and a failed read isn't retried for a minute. At startup the kept copy's blocklist and updates apply without a download. A broken entry is left out and logged (the registry's CI fails on any problem); a broken index (not version 1) is refused whole. Size cap 5 MB.
 
 **Installing** (`plugins.install`, one change at a time):
 
@@ -237,16 +237,20 @@ The conformance check is the test plugin `apps/desktop/test/fixtures/plugins/hel
 
 Installing from a folder copies the files `cmd plugin pack` would ship (what `files` lists, or the built folders, plus every file the manifest names), with the same caps. Staging leftovers older than an hour are swept.
 
-**Updates.** The index read marks installed plugins with `update` when it holds a newer version this cmd can run and that isn't blocked. Updating is explicit (a button, `cmd plugin update <id>`): the same install. An update whose new version asks for permissions the installed one didn't is confirmed again in the Library, and `cmd plugin update` lists them. No auto-update. **Uninstalling** deletes the folder; the plugin's settings and storage stay in case you install it again. Built-in plugins are turned off, not uninstalled; linked ones are unlinked.
+**Updates.** The index read marks installed plugins with `update` when it holds a newer version this cmd can run and that isn't blocked. Updating is explicit (a button, `cmd plugin update <id>`): the same install. An update whose new version asks for permissions the installed one didn't is confirmed again in Settings → Plugins, and `cmd plugin update` lists them. No auto-update. **Uninstalling** deletes the folder; the plugin's settings and storage stay in case you install it again. Built-in plugins are turned off, not uninstalled; linked ones are unlinked.
 
-## The Library
+## Settings → Plugins
 
-The Widget Library sheet is the **Library** (⇧⌘L, "Library…" in the menu and palette; the command id stays `widget.library`), in two areas with one search field.
+Plugins have one place: **Settings → Plugins** (docs/63; the Library sheet is gone, and ⇧⌘L is unbound: the command id `widget.library` stays as a hidden alias that opens this page). One callout at the top ("Plugins run with cmd's full access to your Mac. Install ones you trust."), then:
 
-- **Widgets.** As before: yours (made with Magic), the built-in ones, and a **From Plugins** section for window types a plugin contributes with `role: "widget"`, each labelled "From <plugin>" and drawn with the plugin's icon.
-- **Plugins.** *Installed*: each plugin with its version, where it comes from (Built-in, Installed, Linked), a state (Failed, Blocked, Needs a newer cmd), a switch, Update when the index has a newer version, and a menu (Reload for linked, Show in Finder, Uninstall… for installed). *Community*: the index's plugins matching the search, with what each adds; Install opens the confirmation described above. Blocked and incompatible ones show as unavailable with the reason. The tab shows a badge with the number of updates; the button reads "Check for Updates".
+- **Plugins.** The switch `plugins.enabled`, "Use plugins": off stops the ones you installed; included ones keep running.
+- **Included.** Timer and Now Playing: a row each with the plugin tile, what it adds and a switch. No Uninstall.
+- **Installed.** Each plugin with its version, where it comes from (Installed, Linked), a state (Failed, Blocked, Needs a newer cmd), a switch, Update when the index has a newer version, and a menu (Reload for linked, Show in Finder, Uninstall…).
+- **Browse community.** A search field and the index's plugins matching it, with what each adds; Install opens the confirmation described above. Blocked and incompatible ones show as unavailable with the reason. "Check for Updates" refreshes the index.
 
-Elsewhere: a **Plugins menu** in the menu bar lists every active plugin's commands (a separator between plugins) with their shortcuts, the palette lists them too, and `keybindings.json` remaps them by command id (`plugin:<id>.<name>`; main builds these from a runtime list, as for Quick Commands). **Settings → Plugins** holds `plugins.enabled`, then a section per plugin with settings, rows generated from the manifest like cmd's own and applying live.
+A plugin's windows are windows: New… (⌘N) lists every window type of every enabled plugin, whatever its `role`, with the plugin's title as a quiet hint for community and linked ones. `role` only says what kind of window it is: `"window"` (default), or `"widget"`, a small window meant for glancing, which sits after the others in the sidebar.
+
+Elsewhere: a **Plugins menu** in the menu bar lists every active plugin's commands (a separator between plugins) with their shortcuts, the palette lists them too, and `keybindings.json` remaps them by command id (`plugin:<id>.<name>`; main builds these from a runtime list, as for Quick Commands). After those parts, Settings → Plugins has a section per plugin with settings, rows generated from the manifest like cmd's own and applying live.
 
 ## The CLI
 
@@ -286,7 +290,7 @@ cmd's own features become built-in plugins when they can be built on the public 
 | JSON viewer, Recent Commands | Each needs API pieces not there yet (below) |
 | Terminal, browser and inspector, files, text, the navigator, notifications, Magic, Operator | The rest of the app is built around them, or they need seams no plugin should have |
 
-**Next for the API**, each only if another plugin could use it too: reading a file a window opens (with the `files` permission) and a tree/code view in the UI facade, for the JSON viewer; the command history (beyond `command.finished` from now on), for Recent Commands. Then the other viewers (Image, Markdown, Video, PDF, SQLite) and data widgets (Resources, Events, Stats, Journal, Live Diff, Workspace Actions, Agent Activity) are looked at one by one; `plugins/` shows what has moved.
+**Next for the API**, each only if another plugin could use it too: reading a file a window opens (with the `files` permission) and a tree/code view in the UI facade, for the JSON viewer; the command history (beyond `command.finished` from now on), for Recent Commands. Then the other viewers (Image, Markdown, Video, PDF, SQLite) and data windows (Resources, Events, Stats, Journal, Live Diff, Workspace Actions, Agent Activity) are looked at one by one; `plugins/` shows what has moved.
 
 **The website catalogue.** `website/plugins-builtin.json`, written by `node scripts/plugins-catalog.mjs` (a test fails while it is stale), lists what ships with cmd: the core's window types (`kind: "core"`) and the plugins in `plugins/` (`kind: "included"`); every core window type has a one-line `description` at its source (`windows/builtin.ts`, `browser.ts`), which the catalogue carries. The website shows it beside the community index (`registry/index.json`): built-in, included and community.
 
@@ -320,4 +324,4 @@ For Jan:
 | CLI | `packages/cli/src/plugins.ts`, `packages/cli/templates/plugin/` |
 | Built-in | `plugins/` |
 | Index | `registry/` |
-| Tests | `packages/api/test`, `packages/core/test` plugin host and store tests, `apps/desktop/test` (loader, import map, Library), `packages/cli/test/plugins.test.ts`, `test/registry.test.ts`, e2e `plugins` and `plugin-store` |
+| Tests | `packages/api/test`, `packages/core/test` plugin host and store tests, `apps/desktop/test` (loader, import map, Settings → Plugins), `packages/cli/test/plugins.test.ts`, `test/registry.test.ts`, e2e `plugins` and `plugin-store` |

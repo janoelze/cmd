@@ -1,6 +1,6 @@
 ---
 name: window-design
-description: Design or build the inside of any cmd window or widget so it matches the rest: a built-in window type, a React widget, a sidebar or inspector, a dashboard, a table, a list of things to run, a document or media viewer, or the Magic kit and prompt that AI-made widgets use. Covers the design tokens (packages/ui/tokens, DTCG), the kit's window pieces (View, Split, List, Panes, Stat, Chart, DataGrid, Text, Stack, Inline), the five reference windows, the rules settled for insets, bars, tables, charts and lists, how to measure a layout, and Magic's kit versions. Use when adding or changing a window's layout, spacing, toolbar, footer, empty or error state, table, chart or list; when adding or changing a design token; when a stylesheet test (design-css, tokens) fails; when migrating a window off its own CSS; and when changing Magic's kit.css, prompt or kit versions.
+description: Design or build the inside of any cmd window so it matches the rest: a built-in window type, a plugin's window, a sidebar or inspector, a dashboard, a table, a list of things to run, a document or media viewer, or the Magic kit and prompt that windows made with Magic use. Covers the design tokens (packages/ui/tokens, DTCG), the kit's window pieces (View, Split, List, Panes, Stat, Chart, DataGrid, Text, Stack, Inline), the five reference windows, the rules settled for insets, bars, tables, charts and lists, how to measure a layout, and Magic's kit versions. Use when adding or changing a window's layout, spacing, toolbar, footer, empty or error state, table, chart or list; when adding or changing a design token; when a stylesheet test (design-css, tokens) fails; when migrating a window off its own CSS; and when changing Magic's kit.css, prompt or kit versions.
 ---
 
 # Window design
@@ -26,7 +26,7 @@ Every window in cmd, built-in or made with Magic, is drawn from one set of desig
   - `Tree`, `TreeRow`, `TreeHeader`, `TreeRename`: files and folders (the Files window and sidebar): disclosure, icon, name, git mark (`tone`), size and date (dropped when narrow), a dense sidebar version with guides, sortable column heads, rename in place, drop targets. A focused selection is the accent with `--on-accent` on it. States go inside the `Tree` (it still takes drops).
   - `WebStage`: a web page (the Browser): on white, faded in once painted; a device's page lifted with its caption; a `cover` state over the page.
   - `Mark` (the icon that gives way to a status light) also goes in a table cell (Resources); `TwistySpace` holds a disclosure's place. `LiveBadge`: a device on a window, its note fading (`--dur-note`). `IconButton` takes `tone` and `pulse`. A `Dialog` dressed as a window takes `window.status` at its title bar's right.
-  - `Thumb`: a small screenshot at a row's start (first in a `ListRow`), a placeholder without one. `WebStage` also hosts an `iframe` (a Magic widget).
+  - `Thumb`: a small screenshot at a row's start (first in a `ListRow`), a placeholder without one. `WebStage` also hosts an `iframe` (a window made with Magic).
   - `Document`: a reading column for rendered Markdown or HTML, in the person's text and code fonts (the Markdown window).
   - `Viewport` (pan and zoom a picture: grab cursors, a loading cover; the view zooms) and `Picture` (a checkerboard behind transparency, crisp pixels far in): the Image window. Third-party markup (pdf.js) keeps a small stylesheet of its own, on tokens.
   - `Ribbon` (bars between two times on lanes, hour ticks) and `Timeline` / `TimelineEntry` (a time, a mark on a rail, the entry), marks in a hue with `--mark` (the Journal).
@@ -102,16 +102,16 @@ For text, measure ink, not boxes: a `Range` over a text node gives its line box;
 
 `apps/desktop/test/design-css.test.ts` counts the literal colours, font sizes, radii and spacings left in every stylesheet (`packages/ui/src`, the renderer) against `design-debt.json`. Adding one fails with the declaration; use a token. Removing some fails until `pnpm design-debt` writes the lower count, which belongs in the same commit. Hairlines (1px) and 0 don't count. Migrating a window is mostly this: move it onto the kit's pieces, delete its CSS, lock in the lower numbers.
 
-## Magic widgets
+## Windows Magic makes
 
-Widgets made with Magic share the tokens through **kit versions** (`KIT_FILES` in `packages/protocol/src/magic.ts`). A widget's `manifest.json` pins its kit (`"kit"`; absent: 1), so changing the kit never changes a widget nobody asked to change.
+Windows made with Magic share the tokens through **kit versions** (`KIT_FILES` in `packages/protocol/src/magic.ts`). Such a window's `manifest.json` pins its kit (`"kit"`; absent: 1), so changing the kit never changes a window nobody asked to change.
 
 - **Kit 1** (`packages/core/src/magic/prompt/kits/1.css`) is Magic's kit before the tokens, frozen: a test pins its hash. Never edit it.
 - **Kit 2** (`kits/2.css`): the app's tokens and kit with the 12px inset, frozen (hash pinned). Never edit it.
-- **Kit 3** (current) is the generated `prompt/tokens.css` plus `prompt/kit.css`, the app's tokens (16px content inset, 12px bars) and the rules above in `k-*` classes. Fixes to kit.css are fine while it is current; a change that would alter how existing kit-3 widgets lay out is a new version: concatenate the current tokens.css and kit.css into `kits/3.css`, point `KIT_FILES[3]` at it, add the next version, bump `CURRENT_KIT`, write a rename table if names change (like `KIT1_RENAMES`), and pin kit 3's hash in `kits.test.ts`.
-- New widgets get the current kit (Magic's write tool fills it in and keeps a widget's kit on rewrites); a change to a widget on an older kit asks the model to move it up (`kitMove` in `magic/prompt.ts`; from kit 1 that also renames variables), and the lint names old variables left behind.
+- **Kit 3** (current) is the generated `prompt/tokens.css` plus `prompt/kit.css`, the app's tokens (16px content inset, 12px bars) and the rules above in `k-*` classes. Fixes to kit.css are fine while it is current; a change that would alter how existing kit-3 windows lay out is a new version: concatenate the current tokens.css and kit.css into `kits/3.css`, point `KIT_FILES[3]` at it, add the next version, bump `CURRENT_KIT`, write a rename table if names change (like `KIT1_RENAMES`), and pin kit 3's hash in `kits.test.ts`.
+- New windows get the current kit (Magic's write tool fills it in and keeps a window's kit on rewrites); a change to a window on an older kit asks the model to move it up (`kitMove` in `magic/prompt.ts`; from kit 1 that also renames variables), and the lint names old variables left behind.
 - The prompt (`prompt/prompt.md`, "How cmd looks", "Layout", "The kit") states these rules for the model in the kit's terms; when a rule here changes, change it there, and in the examples (`prompt/examples/`).
-- Check a kit change with `pnpm cmd widget preview <dir>` on copies of the examples (dark, light, small, wide), before and after.
+- Check a kit change with `pnpm cmd window preview <dir>` on copies of the examples (dark, light, small, wide), before and after.
 
 ## Don't
 
@@ -120,4 +120,4 @@ Widgets made with Magic share the tokens through **kit versions** (`KIT_FILES` i
 - Don't place controls in the body, a spinner by hand, or a second toolbar.
 - Don't compensate for scrollbars (gutters, padding maths): they float.
 - Don't edit `tokens.css`, `tokens.gen.ts`, the Magic frame's `tokens.css` or `preview-themes.json`: they're generated.
-- Don't edit `kits/1.css` or `kits/2.css`, or change kit 3 in a way that moves existing widgets: version it.
+- Don't edit `kits/1.css` or `kits/2.css`, or change kit 3 in a way that moves existing windows: version it.

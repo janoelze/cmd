@@ -65,7 +65,7 @@ Optional one-line summary of the release, shown as its headline.
 - Sections, in this order, each optional but not empty: `### New`, `### Improved`, `### Fixed`,
   `### Removed`. A release needs at least one entry or a summary.
 - One `- ` bullet per entry, on one line. Inline Markdown: `**bold**`, `` `code` ``, `[links](https://…)`.
-- **New** entries start with a bold name, ending in a period: `**Magic widgets.**` Then one or two
+- **New** entries start with a bold name, ending in a period: `**Magic windows.**` Then one or two
   sentences on what you can do now. Other sections don't need a bold name.
 
 ## Limits
@@ -104,8 +104,8 @@ Follow the voice in `docs/15-positioning.md`: calm, plain, concrete, first-hand.
   "Pasting into a terminal no longer drops the last character." Not "Fix off-by-one in paste
   handler."
 - **Short, within the limits below.** Every sentence ends with a period.
-- **Name things as the app names them:** windows, workspaces, the board, agents, sessions, Magic
-  widgets, the command palette. Menu paths as `Settings → Terminal`. Shortcuts as the menu shows
+- **Name things as the app names them:** windows, workspaces, the board, agents, sessions, Magic,
+  plugins, themes, the command palette. Never "widget" or "Library" (docs/63). Menu paths as `Settings → Terminal`. Shortcuts as the menu shows
   them (⌘K, ⇧⌘T). Setting keys in backticks only when someone would type them (`updates.mode`).
 - **No internals:** no file names, function names, RPC methods, process names (core, PTY host),
   OSC numbers, commit hashes, PR numbers or issue numbers. "Terminals keep running while cmd
@@ -127,6 +127,6 @@ The rest is on you. When in doubt, read the last few releases and match them.
 | Commit | Entry |
 |---|---|
 | `Popover: re-place when its content resizes, so one above its anchor stays attached` | Fixed: Popovers stay attached to their button when their content grows. |
-| `Magic windows are now Magic widgets` | Improved: Magic windows are now called Magic widgets. |
+| `Magic: the title bar says Magic until it has a name` | Improved: a new Magic window's title bar says Magic until it has a name. |
 | `core: restore resurrects lost panes under the same id, resuming agent sessions` | New: **Terminals survive restarts.** After a crash or a reboot, cmd reopens your terminals and resumes the agent sessions that were in them. |
 | `website: hack the planet` | (left out) |
