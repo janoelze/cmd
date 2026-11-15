@@ -653,8 +653,10 @@ await until(panes, (n) => n === 3);
 await menu("view.grid");
 await until(() => countOf(".windows-track > .tile"), (n) => n === 3);
 await still(400);
-const order3 = await panesOrder().then((o) => o ?? []);
+// What's on screen, not grid.order: a new window goes after the selected one (lib/placement.ts),
+// which an earlier scenario may have moved (navigator), and the core hears of its place 250 ms later.
 const vt = await visualTiles();
+const shown = await Promise.all(vt.map((t) => t.getAttribute("data-pane")));
 const src = await vt[0].locator(".tile-title").boundingBox();
 const dst = await vt[2].boundingBox();
 await win.mouse.move(src.x + 40, src.y + 10);
@@ -664,11 +666,10 @@ await win.mouse.move(dst.x + dst.width / 2, dst.y + dst.height / 2, { steps: 12 
 check((await until(() => countOf(".tile.lifted"), (n) => n === 1, 5000)) === 1, "the dragged tile is lifted and follows the pointer");
 await shot(win, "3b-grid-drag.png");
 await win.mouse.up();
-const ids3 = await win.evaluate(() => window.cmd.call("pane.list", {}).then((p) => p.sort((a, b) => a.createdAt - b.createdAt).map((x) => x.id)));
-const before3 = [...order3, ...ids3.filter((id) => !order3.includes(id))];
-const expected = [before3[1], before3[2], before3[0]];
+const expected = [shown[1], shown[2], shown[0]];
 const order4 = await until(panesOrder, (o) => JSON.stringify(o) === JSON.stringify(expected));
-check(JSON.stringify(order4) === JSON.stringify(expected), "dropping the first tile on the third inserts it there and shifts the others");
+const short = (o) => JSON.stringify(o?.map((x) => x.slice(0, 4)));
+check(JSON.stringify(order4) === JSON.stringify(expected), `dropping the first tile on the third inserts it there and shifts the others (${short(shown)} → ${short(order4)}, expected ${short(expected)})`);
 await menu("file.close"); // back to two terminals for the checks below
 await until(panes, (n) => n === 2);
 await still();
