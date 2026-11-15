@@ -39,7 +39,7 @@ usage: cmd magic <request…> [options]
   --no-explore      don't let the agent look around this Mac
   --no-fast         always use the agent (skip the JSON / command fast paths)
   --max-steps N     tool calls in the first turn (default 40)
-  --out DIR         the window folder (default $CMD_HOME/magic/runs/<time>-<request>/window)
+  --out DIR         the window folder (default $CMD_HOME/magic/runs/<time>-<request>/widget)
   --open            open the preview screenshot
   --json            print events as NDJSON instead of the trace
   --unsandboxed     run commands without sandbox-exec (only the policy and Deno's permissions guard them)
@@ -184,7 +184,7 @@ export async function magicCommand(argv: string[]): Promise<number> {
     process.stderr.write(red(`  ✗ ${(e as Error).message}\n`));
     return 1;
   }
-  const dir = path.resolve(o.out ?? path.join(cmdHome(), "magic", "runs", `${stamp()}-${slug(prompt)}`, "window"));
+  const dir = path.resolve(o.out ?? path.join(cmdHome(), "magic", "runs", `${stamp()}-${slug(prompt)}`, "widget"));
   const ctx = await widgetContext(dir, { unsandboxed });
   if (!ctx.deno) process.stderr.write(red("  ✗ Deno isn't installed: windows' data.ts can't run (brew install deno)\n"));
   if (!ctx.previewer) process.stderr.write(dim("  note: Playwright isn't available, so windows aren't rendered\n"));

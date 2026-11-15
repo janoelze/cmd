@@ -299,14 +299,7 @@ async function run({ client, closed }: Connection): Promise<number> {
     case "open": {
       if (opt.types) {
         const types = await client.call("window.types", {});
-        if (opt.json) return out(types);
-        for (const t of types) {
-          const o = t.opens;
-          const what = [o.folders && "folders", o.schemes?.join("/"), o.extensions?.length && `${o.extensions.length} extensions`, o.text && "text"]
-            .filter(Boolean)
-            .join(", ");
-          console.log(`${t.kind.padEnd(16)} ${t.title.padEnd(14)} ${what}`);
-        }
+        printTypes(types, !!opt.json);
         return 0;
       }
       const target = pos[0];

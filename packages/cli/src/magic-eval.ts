@@ -143,7 +143,7 @@ export async function evalCommand(argv: string[]): Promise<number> {
     const events: BuildEvent[] = [];
     let r: BuildResult;
     try {
-      const ctx = await widgetContext(path.join(dir, "window"), { unsandboxed });
+      const ctx = await widgetContext(path.join(dir, "widget"), { unsandboxed });
       r = await buildWidget({ prompt: c.prompt, backend, widget: ctx, sandbox: unsandboxed ? "off" : "required", systemFile: v.file, onEvent: (e) => events.push(e) });
     } catch (e) {
       const msg = (e as Error).message;
@@ -193,11 +193,11 @@ function report(cases: Case[], variants: string[], outcomes: Outcome[], root: st
   const cell = (x: Outcome | undefined) => {
     if (!x) return "<td></td>";
     const rel = path.relative(root, x.dir);
-    const shot = fs.existsSync(path.join(x.dir, "preview.png")) ? `<a href="${esc(rel)}/window/"><img src="${esc(rel)}/preview.png"></a>` : "";
+    const shot = fs.existsSync(path.join(x.dir, "preview.png")) ? `<a href="${esc(rel)}/widget/"><img src="${esc(rel)}/preview.png"></a>` : "";
     return `<td class="${x.pass ? "pass" : "fail"}">
       <div class="head"><b>${x.pass ? "✓" : "✗"} ${esc(x.title ?? x.kind ?? "")}</b> <span>${esc(x.kind ?? "")}</span></div>
       ${shot}
-      <div class="meta">${(x.ms / 1000).toFixed(1)}s · ${x.steps} steps · ${(x.tokens / 1000).toFixed(1)}k tok · <a href="${esc(rel)}/trace.json">trace</a> · <a href="${esc(rel)}/window/">files</a></div>
+      <div class="meta">${(x.ms / 1000).toFixed(1)}s · ${x.steps} steps · ${(x.tokens / 1000).toFixed(1)}k tok · <a href="${esc(rel)}/trace.json">trace</a> · <a href="${esc(rel)}/widget/">files</a></div>
       ${x.problems.map((p) => `<div class="bad">${esc(p)}</div>`).join("")}${x.warnings.map((p) => `<div class="warn">${esc(p)}</div>`).join("")}
     </td>`;
   };

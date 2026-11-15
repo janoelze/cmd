@@ -12,6 +12,7 @@ import { parseArgs } from "node:util";
 import { ENV, type WidgetEntry } from "@cmd/protocol";
 import { connect, defaultSocketPath } from "@cmd/protocol/node";
 import { PREVIEW_THEMES, PROMPT_DIR, RUNTIME_DIR, checkWidget, previewCases, previewPage, previewRender, runWidgetData, verifyWidget, writeDenoConfig } from "@cmd/core/magic";
+import { printTypes } from "./types-print.ts";
 import { bold, dim, openFile, printVerdict, red, sandboxNote, widgetContext } from "./magic.ts";
 
 export const WINDOW_HELP = `cmd window — list, add and delete windows, and build and check a window folder
@@ -139,13 +140,7 @@ export async function windowCommand(argv: string[]): Promise<number> {
     }
     try {
       if (sub === "types") {
-        const types = await conn.client.call("window.types", {});
-        if (o.json) return console.log(JSON.stringify(types, null, 2)), 0;
-        for (const t of types) {
-          const w = t.opens;
-          const what = [w.folders && "folders", w.schemes?.join("/"), w.extensions?.length && `${w.extensions.length} extensions`, w.text && "text"].filter(Boolean).join(", ");
-          console.log(`${t.kind.padEnd(16)} ${t.title.padEnd(14)} ${what}`);
-        }
+        printTypes(await conn.client.call("window.types", {}), !!o.json);
         return 0;
       }
       const entries = await conn.client.call("widget.list", {});
