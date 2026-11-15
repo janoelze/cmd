@@ -290,11 +290,12 @@ await menu("app.settings");
 const settings = await app.waitForEvent("window", { predicate: (p) => p.url().includes("settings") });
 await settings.waitForLoadState();
 await settle();
-// Remote Access above left Settings on its page; go back by role, like a tour would.
-await settings.getByRole("navigation").getByRole("button", { name: "Appearance" }).click();
+// Remote Access above left Settings on its page; go back to Appearance (its pages are a nav List's rows).
+await settings.locator(".ui-list[data-nav] .ui-list-row", { hasText: "Appearance" }).first().click();
 await settings.waitForTimeout(300);
 await audit("settings", settings);
-ok((await settings.getByRole("combobox", { name: "Dark theme" }).count()) === 1, "Settings: the Dark theme menu by name");
+// The theme gallery (docs/63 5.4) is one radio group, named for the appearance it shows.
+ok((await settings.getByRole("radiogroup", { name: /^(Dark|Light) theme$/ }).count()) === 1, "Settings: the theme gallery by name");
 ok((await settings.getByRole("textbox", { name: "Code font", exact: true }).count()) === 1, "Settings: the Code font field by name");
 
 console.log("\n" + ["view".padEnd(22) + "controls  unnamed", ...summary.map((s) => s.view.padEnd(22) + String(s.controls).padStart(8) + String(s.unnamed).padStart(9))].join("\n"));
