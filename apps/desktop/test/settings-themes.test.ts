@@ -42,6 +42,12 @@ const rows = (el: Element) => installed(el).map((r) => r.textContent ?? "");
 const cards = (el: Element) => [...el.querySelectorAll(".themes-card")];
 const titles = (el: Element) => cards(el).map((c) => c.querySelector(".themes-card-title")!.textContent);
 const button = (scope: ParentNode, label: string) => [...scope.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+/** Types into a controlled field as a person would (React reads the native value). */
+const typeInto = (input: HTMLInputElement, text: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 const settle = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
 
 it("lists your themes with a preview, which is in use, and why one can't be used", async () => {
@@ -119,16 +125,14 @@ it("says when it's offline, keeping what the index last listed", async () => {
   expect(cards(el)).toHaveLength(5);
 });
 
-it("filters the community's themes by the search, from outside or its own field", async () => {
-  const el = await mount({ client: fakeThemesApi({ installed: [userThemes.harbor], registry: themeRegistry() }), query: "light" });
+it("filters the community's themes by its search field", async () => {
+  const el = await mount({ client: fakeThemesApi({ installed: [userThemes.harbor], registry: themeRegistry() }) });
+  const field = section(el, 2).querySelector("input")!;
+  expect(field.placeholder).toBe("Search community themes");
+  expect(titles(el)).toHaveLength(5);
+  await typeInto(field, "light");
   expect(titles(el)).toEqual(["Paper", "Sunrise Over the Harbour at Low Tide"]);
   expect(rows(el)).toHaveLength(1); // yours aren't filtered
-  expect(el.querySelector("input")).toBeNull(); // the outside search, no field of its own
-  act(() => root!.unmount());
-  root = null;
-  const el2 = await mount({ client: fakeThemesApi({ registry: themeRegistry() }) });
-  expect(section(el2, 2).querySelector("input")?.placeholder).toBe("Search community themes");
-  expect(titles(el2)).toHaveLength(5);
 });
 
 it("marks every card for a cmd://theme link, makes its Install the primary button, and says when nobody shared that theme", async () => {

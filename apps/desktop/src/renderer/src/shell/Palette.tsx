@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SearchStatus } from "@cmd/protocol";
-import { Highlight, ICON, Icon, iconNode, reducedMotion, timing, type IconName } from "@cmd/ui";
+import { Highlight, ICON, Icon, IconButton, iconNode, Menu, reducedMotion, timing, type IconName, type MenuItemProps } from "@cmd/ui";
 import { IndexRing } from "../components/IndexRing.tsx";
 
 export interface PaletteItem {
@@ -18,6 +18,11 @@ export interface PaletteItem {
   run: () => void;
   /** ⌘↵ (Workspace picker: open in a new app window). */
   runAlt?: () => void;
+  /**
+   * What else the row can do (New…'s made windows: Rename…, Delete…), in a menu that a ⋯
+   * on the row, a right-click or ⌃↵ opens. Choosing one leaves the palette open.
+   */
+  actions?: readonly (MenuItemProps | null)[];
 }
 
 const PREFIX: Record<string, string> = { ">": "Commands", "@": "Sessions" };
@@ -121,6 +126,9 @@ export function Palette({
   const [found, setFound] = useState<PaletteItem[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  // The row whose actions are open, and its ⋯ (the menu's anchor).
+  const [acting, setActing] = useState<PaletteItem | null>(null);
+  const more = useRef<HTMLElement | null>(null);
   // Prefixes only where they mean something: ? with a search, > and @ with their groups.
   const searching = !!search && query.startsWith(SEARCH_PREFIX);
   const searchText = searching ? query.slice(1).trim() : "";
@@ -197,7 +205,8 @@ export function Palette({
   useEffect(() => {
     if (!moved.current) return;
     const i = results.findIndex((it) => it.id === moved.current);
-    if (i >= 0) setActive(i);
+    // Gone (a row deleted from its actions): the row now in its place, or the last.
+    setActive((a) => (i >= 0 ? i : Math.min(a, Math.max(0, results.length - 1))));
   }, [results]);
   // Keep the active row in view as ↑↓ move past the list's edge (not on hover: the list would move under the mouse).
   const byKey = useRef(false);
@@ -245,6 +254,24 @@ export function Palette({
     el.animate([{ width: `${was.w}px`, height: `${was.h}px` }, { width: `${now.w}px`, height: `${now.h}px` }], timing("change", { id: "resize" }));
   });
   const optionId = (i: number) => `${id}-${i}`;
+  // A row's actions: the menu under its ⋯ (shown on the highlighted row, so it's picked first).
+  const openActions = (i: number) => {
+    const it = results[i];
+    if (!it?.actions) return;
+    pick(i);
+    more.current = document.getElementById(optionId(i))?.querySelector<HTMLElement>(".palette-more") ?? null;
+    setActing(it);
+  };
+  // Typing goes on in the field afterwards: focus is back there before a chosen action opens a
+  // dialog (which gives it back on closing), and again after Escape gave it to the ⋯.
+  const closeActions = () => {
+    setActing(null);
+    input.current?.focus();
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body || box.current?.contains(at)) input.current?.focus();
+    });
+  };
   return (
     <div className="palette-backdrop" onMouseDown={onClose} inert={closing || undefined}>
       <div ref={box} className={`palette ${searching ? "searching" : ""}`} data-motion="pop" data-closing={closing || undefined} role="dialog" aria-label={label ?? placeholder} onMouseDown={(e) => e.stopPropagation()}>
@@ -263,6 +290,8 @@ export function Palette({
             if (e.key === "Escape") onClose();
             else if (e.key === "ArrowDown") (e.preventDefault(), (byKey.current = true), pick(Math.min(active + 1, results.length - 1)));
             else if (e.key === "ArrowUp") (e.preventDefault(), (byKey.current = true), pick(Math.max(active - 1, 0)));
+            // ⌃↵: the row's actions, as a Control-click would.
+            else if (e.key === "Enter" && e.ctrlKey) (e.preventDefault(), openActions(active));
             // Its default would type a newline into whatever the item focuses (Go to Line's editor).
             else if (e.key === "Enter") (e.preventDefault(), run(results[active], e.metaKey));
           }}
@@ -290,6 +319,7 @@ export function Palette({
               className={`${i === active ? "on" : ""} ${it.meta ? "rich" : ""}`}
               onMouseEnter={() => ((byKey.current = false), pick(i))}
               onClick={(e) => run(it, e.metaKey)}
+              onContextMenu={it.actions && ((e) => (e.preventDefault(), openActions(i)))}
             >
               {it.meta ? (
                 <>
@@ -312,6 +342,7 @@ export function Palette({
                   {it.icon && <span className="palette-icon">{iconNode(it.icon, ICON.row)}</span>}
                   <span className="palette-label">{it.label}</span>
                   {it.hint && <kbd>{it.hint}</kbd>}
+                  {it.actions && <IconButton className="palette-more" icon="dots-three" size="sm" label="More" tabIndex={-1} onClick={(e) => (e.stopPropagation(), openActions(i))} />}
                 </>
               )}
             </li>
@@ -323,6 +354,7 @@ export function Palette({
             </li>
           )}
         </ul>
+        <Menu anchor={more} open={!!acting} onClose={closeActions} items={acting?.actions ?? []} width="content" align="end" label={acting ? `${acting.label} actions` : undefined} />
         <footer className="palette-foot">
           {footer ?? (
             <>

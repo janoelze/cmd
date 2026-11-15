@@ -24,7 +24,7 @@ afterEach(() => {
 function Area({ client, ask, ...p }: { client: PluginsApi; ask?: FocusAsk } & Partial<PluginsAreaProps>) {
   const state = usePlugins(client);
   useFocusEntry(ask);
-  return h(PluginsArea, { state, query: "", api: "1.0.0", confirm: async () => true, menu: () => {}, ...p });
+  return h(PluginsArea, { state, api: "1.0.0", confirm: async () => true, menu: () => {}, ...p });
 }
 
 async function mount(props: { client: PluginsApi; ask?: FocusAsk } & Partial<PluginsAreaProps>) {
@@ -42,6 +42,12 @@ const row = (el: Element, i = 0) => el.querySelectorAll("[data-entry]")[i]!;
 const section = (el: Element, title: string) => [...el.querySelectorAll(".ui-form-section")].find((s) => s.querySelector(".ui-form-section-title")?.textContent === title)!;
 /** A button by its label (an icon's glyph, a private-use character, left out). */
 const button = (scope: ParentNode, label: string) => [...scope.querySelectorAll("button")].find((b) => b.textContent?.replace(/[\uE000-\uF8FF]/g, "").trim() === label)!;
+/** Types into a controlled field as a person would (React reads the native value). */
+const typeInto = (input: HTMLInputElement, text: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 const settle = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
 
 it("lists included plugins with a switch only, and installed ones with why they don't run", async () => {
@@ -169,7 +175,8 @@ it("checks the community for updates", async () => {
 });
 
 it("filters by the search", async () => {
-  const el = await mount({ client: fakeApi({ registry: registry() }), query: "standup" });
+  const el = await mount({ client: fakeApi({ registry: registry() }) });
+  await typeInto(section(el, "Browse Community").querySelector("input")!, "standup");
   expect(rows(el).map((r) => r.split(/[A-Z][a-z]+ ·/)[0])).toHaveLength(1);
   expect(el.textContent).toContain("Standup Notes");
 });

@@ -171,7 +171,7 @@ export const Settings = () => {
 /** A group box with your own heading, and an info button on its own (a rich tooltip on hover or focus). */
 export const Groups = () => (
   <div style={{ width: 420, display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-    <SectionHeading aside={<InfoButton>Widgets you made with Magic, and the built-in ones. Right-click one to rename or delete it.</InfoButton>}>Library</SectionHeading>
+    <SectionHeading aside={<InfoButton>Windows you made with Magic. Right-click one to rename or delete it.</InfoButton>}>Made by You</SectionHeading>
     <Group>
       <FormRow title="Weather" compact>
         <Badge size="sm">Magic</Badge>

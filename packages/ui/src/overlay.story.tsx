@@ -168,13 +168,13 @@ export const Toasting = () => (
 /**
  * The sheets the app opens, each from its button: one shape (centred, the kit's title row or a
  * SheetHeader when it greets, the body's controls 12px apart, a footer with the aside across
- * from the actions). Send Feedback has fields and a Select, the Widget Library a field that
+ * from the actions). Send Feedback has fields and a Select, the search sheet a field that
  * takes focus itself and a body that scrolls under it, What's New a divided one, the Task
  * Manager works while it shows. Modal: Tab stays inside, the page behind is inert, Escape
  * closes from anywhere inside and focus goes back to the button (packages/ui/test/dialog.test.ts).
  */
 export const Sheets = () => {
-  const [open, setOpen] = useState<null | "feedback" | "delete" | "news" | "welcome" | "library">(null);
+  const [open, setOpen] = useState<null | "feedback" | "delete" | "news" | "welcome" | "search">(null);
   const [polling, setPolling] = useState(false);
   const [msg, setMsg] = useState("");
   const [area, setArea] = useState("terminals");
@@ -187,7 +187,7 @@ export const Sheets = () => {
       </Button>
       <Button onClick={() => setOpen("news")}>What's New</Button>
       <Button onClick={() => setOpen("welcome")}>Welcome</Button>
-      <Button onClick={() => setOpen("library")}>Widget Library</Button>
+      <Button onClick={() => setOpen("search")}>Search Sheet</Button>
       <Button onClick={() => setPolling(true)}>Task Manager…</Button>
       <Dialog
         open={open === "feedback"}
@@ -273,18 +273,18 @@ export const Sheets = () => {
         />
       </Dialog>
       <Dialog
-        open={open === "library"}
+        open={open === "search"}
         onClose={close}
-        title="Widget Library"
+        title="Search"
         width={560}
         height={420}
         position="center"
         divided
-        toolbar={<SearchField fill size="lg" value="" placeholder="Search widgets" onChange={() => {}} autoFocus />}
-        aside="Right-click a widget to rename, duplicate or delete it"
+        toolbar={<SearchField fill size="lg" value="" placeholder="Search windows" onChange={() => {}} autoFocus />}
+        aside="Right-click a window to rename, duplicate or delete it"
         actions={
           <Button variant="primary" icon="sparkle" onClick={close}>
-            New Widget
+            Make with Magic
           </Button>
         }
       >

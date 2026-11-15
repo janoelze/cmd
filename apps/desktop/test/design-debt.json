@@ -2,10 +2,6 @@
   "apps/desktop/src/renderer/src/pdf/pdf.css": {
     "color": 1
   },
-  "apps/desktop/src/renderer/src/shell/library.css": {
-    "color": 2,
-    "fontSize": 1
-  },
   "apps/desktop/src/renderer/src/styles.css": {
     "fontSize": 1,
     "radius": 2

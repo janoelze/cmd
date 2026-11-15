@@ -20,8 +20,6 @@ const LOOK = { dark: "Dark", light: "Light" } as const;
 
 export interface ThemesAreaProps {
   state: ThemesState;
-  /** The community search, from outside (the Library's field); absent, the section has its own. */
-  query?: string;
   /** The theme.dark and theme.light settings now. */
   chosen: { dark: string; light: string };
   /** Make a theme the one for its appearance (theme.dark or theme.light). */
@@ -29,8 +27,6 @@ export interface ThemesAreaProps {
   confirm: (o: { message: string; detail?: string; confirm: string }) => Promise<boolean>;
   menu: (items: ({ label: string; run: () => void; enabled?: boolean } | "-")[]) => void;
   reveal?: (path: string) => void;
-  /** The Library's (it lists no built-in themes); unused here. */
-  openAppearance?: () => void;
   onInstalled?: (title: string) => void;
   /** A theme a cmd://theme/<id> link asked for: its Install is the primary button, and a missing one is said. */
   focus?: string;
@@ -40,9 +36,8 @@ export interface ThemesAreaProps {
 
 const previewOf = (t: ThemeData): ThemePreviewColors => ({ ...themePreview(t), chrome: t.colors.bg });
 
-export function ThemesArea({ state, query: outside, chosen, onUse, confirm, menu, reveal, onInstalled, focus, initialInstall }: ThemesAreaProps) {
-  const [own, setOwn] = useState("");
-  const query = outside ?? own;
+export function ThemesArea({ state, chosen, onUse, confirm, menu, reveal, onInstalled, focus, initialInstall }: ThemesAreaProps) {
+  const [query, setQuery] = useState("");
   const { themes, registry } = state;
   const builtin = useThemes().filter((t) => BUILTIN_THEME_IDS.includes(t.id)) as ThemeData[];
   const have = new Map((themes ?? []).map((t) => [t.id, t]));
@@ -137,7 +132,7 @@ export function ThemesArea({ state, query: outside, chosen, onUse, confirm, menu
 
       <FormSection title="Browse Community" aside={registry?.fetchedAt ? `Updated ${ago(registry.fetchedAt)}` : undefined} plain>
         <div className="themes-community">
-          {outside === undefined && <SearchField value={own} onChange={setOwn} placeholder="Search community themes" fill />}
+          <SearchField value={query} onChange={setQuery} placeholder="Search community themes" fill />
           {registry?.error && (
             <Callout
               tone={registry.entries.length ? "warning" : "danger"}

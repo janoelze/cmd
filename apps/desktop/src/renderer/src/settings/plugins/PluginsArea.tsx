@@ -18,8 +18,6 @@ import "./plugins.css";
 
 export interface PluginsAreaProps {
   state: PluginsState;
-  /** A search from around the page (the Library's field); without one, Browse community has its own. */
-  query?: string;
   /** The API version this cmd speaks: entries outside it are shown as needing another cmd. */
   api: string;
   /** Ask before something that can't be undone; resolves true to go ahead. */
@@ -35,10 +33,9 @@ export interface PluginsAreaProps {
   focus?: string;
 }
 
-export function PluginsArea({ state, query: outer, api, confirm, menu, openUrl, reveal, onInstalled, initialInstall, focus }: PluginsAreaProps) {
+export function PluginsArea({ state, api, confirm, menu, openUrl, reveal, onInstalled, initialInstall, focus }: PluginsAreaProps) {
   const [asking, setAsking] = useState<RegistryEntry | null>(null);
-  const [own, setOwn] = useState("");
-  const query = outer ?? own;
+  const [query, setQuery] = useState("");
   const { plugins, registry } = state;
   const pressed = useRef(false);
   const missing = !!focus && !!registry && !registry.error && !registry.entries.some((e) => e.id === focus) && !(plugins ?? []).some((p) => p.id === focus);
@@ -99,7 +96,7 @@ export function PluginsArea({ state, query: outer, api, confirm, menu, openUrl, 
             ? installed.map((p) => <PluginRow key={p.id} p={p} api={api} state={state} onMore={() => more(p)} onUninstall={() => void uninstall(p)} onUpdate={() => void update(p)} />)
             : <FormRow title="No plugins installed" description="Browse the community below." />}
       </FormSection>
-      <FormSection title="Browse Community" aside={outer === undefined && !!registry?.entries.length && <SearchField size="sm" value={own} onChange={setOwn} placeholder="Search community plugins" />}>
+      <FormSection title="Browse Community" aside={!!registry?.entries.length && <SearchField size="sm" value={query} onChange={setQuery} placeholder="Search community plugins" />}>
         {missing && <FormRow lead={<Icon name="warning" size={18} />} title={`The community has no plugin “${focus}”.`} />}
         {registry?.error && (
           <FormRow

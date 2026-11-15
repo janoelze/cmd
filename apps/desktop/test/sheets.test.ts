@@ -22,9 +22,9 @@ describe("sheets", () => {
   it("toggle the one open, replace another", () => {
     toggleSheet({ kind: "palette", query: "" });
     expect(currentSheet()).toEqual({ kind: "palette", query: "" });
-    toggleSheet({ kind: "library" });
-    expect(currentSheet()?.kind).toBe("library");
-    toggleSheet({ kind: "library" });
+    toggleSheet({ kind: "taskManager" });
+    expect(currentSheet()?.kind).toBe("taskManager");
+    toggleSheet({ kind: "taskManager" });
     expect(currentSheet()).toBeNull();
     queueSheet({ kind: "feedback" });
     expect(currentSheet()?.kind).toBe("feedback");

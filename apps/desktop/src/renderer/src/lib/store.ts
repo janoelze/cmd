@@ -48,7 +48,7 @@ export interface State {
   pairRequests: RemotePairRequest[];
   /** Terminals a remote device just typed into: pane → device name (cleared after a moment). */
   remoteInput: Map<PaneId, string>;
-  /** The Widget Library (docs/16-widgets.md): built-in widgets, then yours by last use. */
+  /** What New… lists (core `widget.list`, docs/63): the window types, then the ones made with Magic by last use. */
   library: WidgetEntry[];
   /** Closed windows to reopen, newest first (window.closed). */
   closed: ClosedWindow[];
@@ -188,16 +188,14 @@ export function getState(): State {
 
 const uiOutbox = new UiOutbox((key, value) => cmd.call("ui.set", { key, value: value ?? null }));
 
-/** Update UI state now; write it to the core shortly after (debounced per key; uiOutbox.ts). */
-/** The Widget Library as the core just listed it. */
 function loadClosed(): void {
   if (cmd.has("window.closed")) void cmd.call("window.closed", {}).then((closed) => set({ closed }), () => {});
 }
 
-export const setLibrary = (library: WidgetEntry[]): void => set({ library });
 /** Window types came or went (a plugin's): every window is drawn again, its title and icon from the new types. */
 export const windowTypesChanged = (): void => set({ windows: new Map(state.windows) });
 
+/** Update UI state now; write it to the core shortly after (debounced per key; uiOutbox.ts). */
 export function setUi(key: string, value: unknown): void {
   if (JSON.stringify(state.ui[key]) === JSON.stringify(value)) return;
   set({ ui: { ...state.ui, [key]: value } });

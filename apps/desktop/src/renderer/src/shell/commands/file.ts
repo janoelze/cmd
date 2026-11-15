@@ -15,7 +15,7 @@ registerCommands({
   "file.newFiles": { run: () => void newFiles() },
   "file.newText": { run: () => void newText() },
   // A window made with Magic (docs/12-magic-widgets.md).
-  "file.newMagic": { run: () => (currentSheet()?.kind === "library" && closeSheet(), void newMagic()) },
+  "file.newMagic": { run: () => void newMagic() },
   "file.openWorkspace": { run: () => openSheet({ kind: "picker", picker: { kind: "workspace" } }) },
   "file.newWindow": { run: () => openSheet({ kind: "picker", picker: { kind: "workspace", newWindow: true } }) },
   "file.save": { when: (c) => !!c.actions?.save, run: (c) => void c.actions?.save?.() },

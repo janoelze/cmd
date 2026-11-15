@@ -431,7 +431,7 @@ export function Dialog({
   width?: number;
   /** Fixed, for steps that shouldn't make the sheet jump; else it fits the content. */
   height?: number;
-  /** A row under the title that stays while the body scrolls: a search field (the Widget Library's). */
+  /** A row under the title that stays while the body scrolls: a search field. */
   toolbar?: ReactNode;
   /** False while something runs that shouldn't be abandoned. */
   dismissable?: boolean;
@@ -455,8 +455,8 @@ export function Dialog({
   escape.current = dismissable ? onClose : null;
   // Closed, the sheet and its scrim fade out (motion.ts).
   const { present, closing } = usePresence(open);
-  // Where focus was as it opened, read while rendering: content with autoFocus (the
-  // Widget Library's search field) takes focus as it mounts, before any effect here runs.
+  // Where focus was as it opened, read while rendering: content with autoFocus (a
+  // search field) takes focus as it mounts, before any effect here runs.
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
   if (open && !wasOpen.current) opener.current = document.activeElement as HTMLElement | null;

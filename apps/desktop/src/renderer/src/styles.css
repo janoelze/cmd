@@ -444,6 +444,9 @@ kbd {
 /* A fixed slot: symbols load after the row draws, and some are wider than tall (person.2). */
 .palette-icon { flex: none; width: 16px; display: inline-flex; justify-content: center; color: var(--text-dim); }
 .palette-list li.on .palette-icon { color: var(--on-accent); }
+/* A row's ⋯ (its actions, Palette): only on the highlighted row, in its colours. */
+.palette-more { flex: none; visibility: hidden; }
+.palette-list li.on .palette-more { visibility: visible; color: var(--on-accent); }
 .palette-empty { color: var(--text-dim); }
 .palette-foot {
   display: flex;

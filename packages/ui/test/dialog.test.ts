@@ -80,11 +80,11 @@ describe.skipIf(noChromium)("Dialog and Popover focus (stage, Chromium)", () => 
 
   it("gives focus back to the opener when its content took focus first (autoFocus)", async () => {
     await open();
-    const opener = page.getByRole("button", { name: "Widget Library" });
+    const opener = page.getByRole("button", { name: "Search Sheet" });
     await opener.focus();
     await page.keyboard.press("Enter");
     await page.waitForSelector(".ui-dialog");
-    expect(await page.getByPlaceholder("Search widgets").evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await page.getByPlaceholder("Search windows").evaluate((el) => el === document.activeElement)).toBe(true);
     await page.keyboard.press("Escape");
     await closed();
     expect(await opener.evaluate((el) => el === document.activeElement)).toBe(true);

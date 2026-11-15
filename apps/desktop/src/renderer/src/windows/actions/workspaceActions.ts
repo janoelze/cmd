@@ -4,7 +4,7 @@
 
 import type { ActionsList, AppWindow, GitPlace, WorkspaceId, WindowId, WorkspaceAction } from "@cmd/protocol";
 import { cmd } from "../../lib/bridge.ts";
-import { addWidget, selectPane } from "../../lib/actions.ts";
+import { addWindow, selectPane } from "../../lib/actions.ts";
 import { getWorkspaceView, getState } from "../../lib/store.ts";
 import { goTo } from "../../lib/windows.ts";
 
@@ -81,7 +81,7 @@ export async function showActions(): Promise<void> {
   const st = getState();
   const w = [...st.windows.values()].find((x) => x.kind === "actions" && x.workspaceId === st.workspaceId);
   if (w) selectPane(w.id);
-  else await addWidget("type:actions");
+  else await addWindow("type:actions");
 }
 
 /** The current workspace's actions, for the palette (read when it opens). */

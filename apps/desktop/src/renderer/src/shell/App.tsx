@@ -45,7 +45,6 @@ import { StatusBar } from "./StatusBar.tsx";
 import { TaskManager } from "./TaskManager.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
-import { WidgetLibrary } from "./WidgetLibrary.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import { WorkspaceIconPicker } from "./WorkspaceIcon.tsx";
 import { showWorkspace, usePickers } from "./workspaces.tsx";
@@ -207,7 +206,6 @@ export function App() {
       {/* Sheets stay mounted while they fade out, and not at all once closed (Presence). */}
       <Presence when={picker?.kind === "new"}>{(_, open) => <NewPicker run={run} onClose={closeSheet} closing={!open} />}</Presence>
       <Presence when={picker?.kind === "icon" && picker.workspace}>{(w, open) => <WorkspaceIconPicker open={open} workspace={all.workspaces.get(w.id) ?? w} onClose={closeSheet} />}</Presence>
-      <Presence when={sheet?.kind === "library" ? sheet : null}>{(s, open) => <WidgetLibrary open={open} area={s.area} focus={s.focus} onClose={closeSheet} />}</Presence>
       <Toaster />
       <Presence when={sheet?.kind === "feedback"}>{(_, open) => <Feedback open={open} onClose={closeSheet} />}</Presence>
       <Presence when={sheet?.kind === "quick" && sheet.pending}>{(p, open) => <QuickSheet key={p.command.id} open={open} pending={p} onClose={closeSheet} run={(values) => finishQuick(p.command, p.context, values)} />}</Presence>

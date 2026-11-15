@@ -133,7 +133,7 @@ function removedFromDesk(win: AppWindow): void {
   toast(`Closed “${win.title}”. It's in New… under Made by you.`, {
     icon: "sparkle",
     duration: 8000,
-    action: { label: "Undo", run: () => void addWidget(`magic:${widgetId}`, win.workspaceId).catch(() => {}) },
+    action: { label: "Undo", run: () => void addWindow(`magic:${widgetId}`, win.workspaceId).catch(() => {}) },
   });
 }
 
@@ -234,8 +234,6 @@ export async function addWindow(ref: string, workspaceId: string = here()): Prom
   const w = await cmd.call("widget.add", { ref, workspaceId, cwd: contextCwd() });
   select(w.id);
 }
-/** The old name, for the Library sheet until it goes (docs/63, T5). */
-export const addWidget = addWindow;
 
 /** A new window made with Magic (docs/12-magic-widgets.md); with a request, it starts making it right away. */
 export async function newMagic(prompt?: string): Promise<void> {
