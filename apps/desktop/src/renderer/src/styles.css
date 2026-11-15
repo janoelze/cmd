@@ -453,6 +453,8 @@ kbd {
   color: var(--text-dim);
   border-top: 1px solid var(--separator);
 }
+.palette-keys { display: inline-flex; align-items: center; gap: var(--space-0-5); }
+.palette-keys .ui-icon { line-height: 1; }
 
 /* ── windows (all view modes, see WindowsView / layouts.ts) ── */
 

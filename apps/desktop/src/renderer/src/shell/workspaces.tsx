@@ -9,7 +9,7 @@ import { agentName } from "@cmd/protocol";
 import { cmd } from "../lib/bridge.ts";
 import { byActivity, byProject, shortPath, workspaceDetail } from "../lib/model.ts";
 import { getState, onState, useStoreValue } from "../lib/store.ts";
-import type { Palette, PaletteItem } from "./Palette.tsx";
+import { Keys, type Palette, type PaletteItem } from "./Palette.tsx";
 
 /** workspace: ⌘O; with newWindow (New Window…), ↵ opens the workspace in a window of its own. */
 export type Picker = { kind: "new" } | { kind: "workspace"; newWindow?: boolean } | { kind: "move"; windowId: string } | { kind: "rename"; workspace: Workspace } | { kind: "renameAgent"; agent: Agent } | { kind: "icon"; workspace: Workspace };
@@ -141,7 +141,7 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
       initialQuery: sp.name,
       placeholder: `Name for ${shortPath(sp.root)}`,
       emptyText: "Type a new name",
-      footer: <span><kbd>↵</kbd> rename</span>,
+      footer: <span><Keys k="↵" /> rename</span>,
       dynamic: (q) => {
         const name = q.trim();
         if (!name || name === sp.name) return [];
@@ -159,7 +159,7 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
       initialQuery: a.name ?? "",
       placeholder: `Name for ${agentName(a)}`,
       emptyText: mine ? "Type a new name" : "Type a name",
-      footer: <span><kbd>↵</kbd> rename</span>,
+      footer: <span><Keys k="↵" /> rename</span>,
       dynamic: (q) => {
         const name = q.trim().replace(/\s+/g, " ");
         if (!name) return mine ? [{ id: "auto", group: "Agents", label: "Let cmd name it", run: () => void cmd.call("agent.rename", { agentId: a.id, name: null }) }] : [];
@@ -184,7 +184,7 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
       onClose: close,
       placeholder: "Move the window to a workspace, or type a folder",
       emptyText: "No other workspace. Type a folder to open one.",
-      footer: <span><kbd>↵</kbd> move</span>,
+      footer: <span><Keys k="↵" /> move</span>,
       dynamic: (q) => typed(q, (p) => `Move to a workspace at ${p}`, (p) => void moveToFolder(p)),
     };
   }
@@ -229,13 +229,13 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
     emptyText: "Nothing matches. Type a path to open a folder.",
     footer: apart ? (
       <>
-        <span><kbd>↵</kbd> open in a new window</span>
+        <span><Keys k="↵" /> open in a new window</span>
         <span>type a path to open a folder</span>
       </>
     ) : (
       <>
-        <span><kbd>↵</kbd> show</span>
-        <span><kbd>⌘↵</kbd> in a new window</span>
+        <span><Keys k="↵" /> show</span>
+        <span><Keys k="⌘↵" /> in a new window</span>
         <span>type a path to open a folder</span>
       </>
     ),

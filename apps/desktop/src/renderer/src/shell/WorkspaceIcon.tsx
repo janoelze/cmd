@@ -6,6 +6,7 @@ import { Dialog, EmptyState, Icon, ICON, ICONS, iconOr, LinkButton, type IconNam
 import { useEffect, useMemo, useRef, useState } from "react";
 import { workspaceIcon, type Workspace } from "@cmd/protocol";
 import { cmd } from "../lib/bridge.ts";
+import { Keys } from "./Palette.tsx";
 
 export function WorkspaceIcon(p: { workspace: Workspace; attention?: "needs" | "unseen"; size?: number }) {
   return (
@@ -115,7 +116,7 @@ export function WorkspaceIconPicker(p: { open?: boolean; workspace: Workspace; o
       <footer className="palette-foot">
         <span className="icon-picker-name">{shown[active] ?? ""}</span>
         <span>
-          <kbd>↵</kbd> set
+          <Keys k="↵" /> set
         </span>
         {p.workspace.icon !== null && (
           <LinkButton onClick={() => set(null)}>Use the default</LinkButton>

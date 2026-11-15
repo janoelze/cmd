@@ -7,7 +7,7 @@ import { addWidget, newMagic } from "../lib/actions.ts";
 import { useKeybindings } from "../lib/keybindings.ts";
 import { magicItem, NEW_GROUPS, newItems, openItems } from "./newItems.ts";
 import { useStoreValue } from "../lib/store.ts";
-import { Palette } from "./Palette.tsx";
+import { Keys, Palette } from "./Palette.tsx";
 
 export function NewPicker({ run, onClose, closing }: { run: (id: CommandId) => void; onClose: () => void; closing?: boolean }) {
   const library = useStoreValue((s) => s.library);
@@ -26,10 +26,10 @@ export function NewPicker({ run, onClose, closing }: { run: (id: CommandId) => v
       footer={
         <>
           <span>
-            <kbd>↑↓</kbd> move
+            <Keys k="↑↓" /> move
           </span>
           <span>
-            <kbd>↵</kbd> open
+            <Keys k="↵" /> open
           </span>
         </>
       }

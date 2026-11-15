@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SearchStatus } from "@cmd/protocol";
-import { Highlight, ICON, iconNode, reducedMotion, timing, type IconName } from "@cmd/ui";
+import { Highlight, ICON, Icon, iconNode, reducedMotion, timing, type IconName } from "@cmd/ui";
 import { IndexRing } from "../components/IndexRing.tsx";
 
 export interface PaletteItem {
@@ -47,6 +47,18 @@ function score(label: string, q: string): number {
 
 /** A group's place in `groups`; unknown groups go last. */
 const rank = (groups: string[], g: string) => (groups.indexOf(g) + 1 || groups.length + 1);
+
+// Arrow keys drawn as Phosphor glyphs: the text arrows (↑↓↵) sit low and thin in the UI font.
+const KEY_GLYPHS: Record<string, IconName> = { "↑": "arrow-up", "↓": "arrow-down", "←": "arrow-left", "→": "arrow-right", "↵": "arrow-elbow-down-left" };
+
+/** A key in a palette footer, e.g. <Keys k="⌘↵" />: arrows drawn as icons, other characters as text. */
+export function Keys({ k }: { k: string }) {
+  return (
+    <kbd className="palette-keys">
+      {[...k].map((c, i) => (KEY_GLYPHS[c] ? <Icon key={i} name={KEY_GLYPHS[c]} size={ICON.control} weight="bold" /> : <span key={i}>{c}</span>))}
+    </kbd>
+  );
+}
 
 export function Palette({
   items,
@@ -296,10 +308,10 @@ export function Palette({
           {footer ?? (
             <>
               <span>
-                <kbd>↑↓</kbd> move
+                <Keys k="↑↓" /> move
               </span>
               <span>
-                <kbd>↵</kbd> {searching ? "open" : "run"}
+                <Keys k="↵" /> {searching ? "open" : "run"}
               </span>
               {searching ? (
                 <span className="palette-status">
