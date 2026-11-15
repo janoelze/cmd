@@ -69,7 +69,7 @@ it("shows yours, then the built-in themes, of one appearance: which is in use, a
   expect(pick(dark[1]!)).toBeNull(); // neither can be chosen
   expect(pick(dark[2]!)).toBeNull();
   expect(dark[1]!.querySelector(".ui-theme-preview")).toBeNull(); // the broken one has no preview
-  expect(el.textContent).toContain("No community themes yet. Share yours");
+  expect(el.textContent).not.toContain("No community themes yet");
   await showLight(el);
   expect(ids(gallery(el)).slice(0, 2)).toEqual(["ola.paper", "my-theme"]);
   expect(card(el, "light").hasAttribute("data-selected")).toBe(true);

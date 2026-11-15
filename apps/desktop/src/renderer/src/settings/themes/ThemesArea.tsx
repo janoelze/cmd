@@ -208,11 +208,7 @@ export function ThemesArea({ state, chosen, appearance, onUse, confirm, menu, re
             </Inline>
           ) : registry.entries.length || registry.error ? (
             `Community themes only change colours.${registry.fetchedAt ? ` Updated ${ago(registry.fetchedAt)}.` : ""}`
-          ) : (
-            <>
-              No community themes yet. Share yours: check it with <code>cmd theme validate</code>.
-            </>
-          )
+          ) : undefined
         }
       >
         <Button icon="arrow-clockwise" busy={state.reading} onClick={state.refresh}>
