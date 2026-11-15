@@ -1,4 +1,4 @@
-// ThemePreview: themes drawn small, as the Library's Themes area shows them.
+// ThemePreview: themes drawn small, as Settings → Appearance shows them.
 import { ThemePreview, type ThemePreviewColors } from "./theme-preview.tsx";
 import { allThemes } from "./themes/registry.ts";
 import type { Theme } from "./themes/types.ts";
@@ -15,6 +15,15 @@ export const Rows = () => (
   <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", width: 760 }}>
     {allThemes().map((t) => (
       <ThemePreview key={t.id} colors={colorsOf(t)} swatchNames={NAMES} label={`${t.title}, a ${t.appearance} theme`} />
+    ))}
+  </div>
+);
+
+/** A compact row's size: the window alone, for a long list (the built-in themes in Settings → Appearance). */
+export const Small = () => (
+  <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", width: 560 }}>
+    {allThemes().map((t) => (
+      <ThemePreview key={t.id} size="sm" colors={colorsOf(t)} label={`${t.title}, a ${t.appearance} theme`} />
     ))}
   </div>
 );

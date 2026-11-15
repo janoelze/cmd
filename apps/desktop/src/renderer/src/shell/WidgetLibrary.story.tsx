@@ -4,7 +4,8 @@
 // failed, updates, offline, plugins turned off; and themes, yours and the community's, over
 // stand-ins for themes.* (installing, in use, broken, blocked, offline, a link's theme in view).
 import { WidgetLibrary } from "./WidgetLibrary.tsx";
-import { blocked, entries, fakeApi, fakeThemesApi, offline, plugins, registry, themeRegistry, themesOffline, userThemes, widgets } from "./library/fixtures.ts";
+import { blocked, entries, fakeApi, offline, plugins, registry, widgets } from "./library/fixtures.ts";
+import { fakeThemesApi, themeRegistry, themesOffline, userThemes } from "../settings/themes/fixtures.ts";
 
 const noop = () => {};
 

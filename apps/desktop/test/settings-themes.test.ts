@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
-// The Library's Themes area over stand-ins for the core (shell/library/fixtures.ts): your themes
-// (in use, to use, broken, blocked), the community's as cards, Install with no confirmation,
-// Use for Dark or Light, Uninstall, offline and empty indexes, and a cmd://theme link's entry in view.
+// Settings → Appearance's themes over stand-ins for the core (settings/themes/fixtures.ts): the
+// built-in ones, yours (in use, to use, broken, blocked), the community's as cards, Install with no
+// confirmation, Use for Dark or Light, Uninstall, offline and empty indexes, the community search,
+// and every row marked for a cmd://theme link (entryProps).
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { ThemesArea, type ThemesAreaProps } from "../src/renderer/src/shell/library/ThemesArea.tsx";
-import { useThemeStore, type ThemesApi } from "../src/renderer/src/shell/library/themes.ts";
-import { fakeThemesApi, themeRegistry, themesOffline, userThemes } from "../src/renderer/src/shell/library/fixtures.ts";
+import { BUILTIN_THEME_IDS } from "@cmd/protocol";
+import { ThemesArea, type ThemesAreaProps } from "../src/renderer/src/settings/themes/ThemesArea.tsx";
+import { useThemeStore, type ThemesApi } from "../src/renderer/src/settings/themes/themes.ts";
+import { fakeThemesApi, themeRegistry, themesOffline, userThemes } from "../src/renderer/src/settings/themes/fixtures.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.scrollIntoView ??= () => {};
@@ -21,7 +23,7 @@ afterEach(() => {
 
 function Area({ client, ...p }: { client: ThemesApi } & Partial<ThemesAreaProps>) {
   const state = useThemeStore(client);
-  return h(ThemesArea, { state, query: "", chosen: { dark: "dark", light: "light" }, onUse: () => {}, confirm: async () => true, menu: () => {}, ...p });
+  return h(ThemesArea, { state, chosen: { dark: "dark", light: "light" }, onUse: () => {}, confirm: async () => true, menu: () => {}, ...p });
 }
 
 async function mount(props: { client: ThemesApi } & Partial<ThemesAreaProps>) {
@@ -33,8 +35,12 @@ async function mount(props: { client: ThemesApi } & Partial<ThemesAreaProps>) {
   return el;
 }
 
-const rows = (el: Element) => [...el.querySelectorAll(".lib-row")].map((r) => r.textContent ?? "");
-const cards = (el: Element) => [...el.querySelectorAll(".lib-theme-card")];
+/** The sections in order: Built In, Installed, Browse Community. */
+const section = (el: Element, i: number) => el.querySelectorAll("section.ui-form-section")[i]!;
+const installed = (el: Element) => [...section(el, 1).querySelectorAll(".ui-row")];
+const rows = (el: Element) => installed(el).map((r) => r.textContent ?? "");
+const cards = (el: Element) => [...el.querySelectorAll(".themes-card")];
+const titles = (el: Element) => cards(el).map((c) => c.querySelector(".themes-card-title")!.textContent);
 const button = (scope: ParentNode, label: string) => [...scope.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
 const settle = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
 
@@ -45,17 +51,27 @@ it("lists your themes with a preview, which is in use, and why one can't be used
   expect(r[1]).toMatch(/Paper.*Light.*Use for Light/);
   expect(r[2]).toMatch(/my-theme.*Can't Use.*colors\.bg: must be a colour/);
   expect(r[3]).toMatch(/Flash.*Blocked.*It flashes/);
-  expect(button(el.querySelectorAll(".lib-row")[3]!, "Use for Dark")).toBeUndefined();
-  expect(el.querySelectorAll(".lib-row .ui-theme-preview")).toHaveLength(3); // the broken one has none
-  expect(el.querySelector(".lib-row .ui-theme-preview-swatches")!.children).toHaveLength(8);
-  expect(el.textContent).toContain("The themes that come with cmd are in Settings → Appearance.");
+  expect(button(installed(el)[3]!, "Use for Dark")).toBeUndefined();
+  expect(section(el, 1).querySelectorAll(".ui-theme-preview")).toHaveLength(3); // the broken one has none
+  expect(installed(el)[0]!.getAttribute("data-entry")).toBe("mira.harbor");
   expect(el.textContent).toContain("No community themes yet");
+});
+
+it("lists every built-in theme with Use for its appearance, or In Use", async () => {
+  const onUse = vi.fn();
+  const el = await mount({ client: fakeThemesApi(), chosen: { dark: "nord", light: "light" }, onUse });
+  const r = [...section(el, 0).querySelectorAll(".ui-row")];
+  expect(r.map((x) => x.getAttribute("data-entry"))).toEqual([...BUILTIN_THEME_IDS]);
+  const nord = r.find((x) => x.getAttribute("data-entry") === "nord")!;
+  expect(nord.textContent).toMatch(/Nord.*Dark.*In Use/);
+  await act(async () => button(r.find((x) => x.getAttribute("data-entry") === "github-light")!, "Use for Light")!.click());
+  expect(onUse).toHaveBeenCalledWith("light", "github-light");
 });
 
 it("uses a theme for its appearance", async () => {
   const onUse = vi.fn();
   const el = await mount({ client: fakeThemesApi({ installed: [userThemes.paper] }), onUse });
-  await act(async () => button(el, "Use for Light")!.click());
+  await act(async () => button(section(el, 1), "Use for Light")!.click());
   expect(onUse).toHaveBeenCalledWith("light", "ola.paper");
 });
 
@@ -65,7 +81,7 @@ it("shows the community's themes as cards: install with one press, then use it; 
   const onInstalled = vi.fn();
   const el = await mount({ client: api, onInstalled });
   const c = cards(el);
-  expect(c.map((x) => x.querySelector(".lib-theme-card-title")!.textContent)).toEqual(["Harbor", "Paper", "Ember", "Sunrise Over the Harbour at Low Tide", "Flash"]);
+  expect(titles(el)).toEqual(["Harbor", "Paper", "Ember", "Sunrise Over the Harbour at Low Tide", "Flash"]);
   expect(c[0]!.textContent).toMatch(/Mira · 1\.0\.0.*Use for Dark/);
   expect(c[4]!.textContent).toMatch(/Unavailable: It flashes.*Unavailable$/);
   expect(button(c[4]!, "Install")).toBeUndefined();
@@ -99,24 +115,32 @@ it("uninstalls after asking, and says when it is the theme in use", async () => 
 
 it("says when it's offline, keeping what the index last listed", async () => {
   const el = await mount({ client: fakeThemesApi({ registry: themesOffline() }) });
-  expect(el.textContent).toContain("Couldn't reach the community index, so this is what it listed 3 days ago.");
+  expect(el.textContent).toContain("Couldn't check for new themes, so these are the ones listed 3 days ago.");
   expect(cards(el)).toHaveLength(5);
 });
 
-it("filters by the search", async () => {
+it("filters the community's themes by the search, from outside or its own field", async () => {
   const el = await mount({ client: fakeThemesApi({ installed: [userThemes.harbor], registry: themeRegistry() }), query: "light" });
-  expect(cards(el).map((c) => c.querySelector(".lib-theme-card-title")!.textContent)).toEqual(["Paper", "Sunrise Over the Harbour at Low Tide"]);
-  expect(rows(el)).toEqual([]);
+  expect(titles(el)).toEqual(["Paper", "Sunrise Over the Harbour at Low Tide"]);
+  expect(rows(el)).toHaveLength(1); // yours aren't filtered
+  expect(el.querySelector("input")).toBeNull(); // the outside search, no field of its own
+  act(() => root!.unmount());
+  root = null;
+  const el2 = await mount({ client: fakeThemesApi({ registry: themeRegistry() }) });
+  expect(section(el2, 2).querySelector("input")?.placeholder).toBe("Search community themes");
+  expect(titles(el2)).toHaveLength(5);
 });
 
-it("brings a link's theme into view with Install focused, and says when the index has no such theme", async () => {
+it("marks every card for a cmd://theme link, makes its Install the primary button, and says when nobody shared that theme", async () => {
   const el = await mount({ client: fakeThemesApi({ registry: themeRegistry() }), focus: "jan.low-tide" });
-  const card = el.querySelector(".lib-theme-card[data-focus]")!;
-  expect(card.querySelector(".lib-theme-card-title")!.textContent).toBe("Sunrise Over the Harbour at Low Tide");
-  expect(document.activeElement?.textContent).toBe("Install");
-  expect(el.querySelectorAll(".lib-theme-card[data-focus]")).toHaveLength(1);
+  expect(cards(el).map((c) => c.getAttribute("data-entry"))).toEqual(["mira.harbor", "ola.paper", "kai.ember", "jan.low-tide", "evil.flash"]);
+  expect(button(cards(el)[3]!, "Install")!.getAttribute("data-variant")).toBe("primary");
   act(() => root!.unmount());
   root = null;
   const el2 = await mount({ client: fakeThemesApi({ registry: themeRegistry() }), focus: "nobody.nothing" });
-  expect(el2.textContent).toContain("The community index has no theme “nobody.nothing”.");
+  expect(el2.textContent).toContain("There's no community theme “nobody.nothing”.");
+  act(() => root!.unmount());
+  root = null;
+  const el3 = await mount({ client: fakeThemesApi({ registry: themeRegistry() }), focus: "nord" });
+  expect(el3.textContent).not.toContain("There's no community theme");
 });

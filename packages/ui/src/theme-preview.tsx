@@ -1,7 +1,7 @@
 // ThemePreview: what a theme looks like before you choose it, in a few of its colours: a small
 // window (a title bar with its three lights, a prompt in the accent, a few lines of text, a
 // cursor) on the theme's terminal background, and its terminal colours as a strip of swatches.
-// The Library's Themes area draws one per theme, installed or in the community index (whose
+// Settings → Appearance draws one per theme, built in, installed or in the community index (whose
 // entries carry only these colours). The colours are the theme's, not tokens: they arrive as
 // custom properties on the element, so no theme leaks into the page around it.
 
@@ -20,8 +20,8 @@ export interface ThemePreviewColors {
 
 export interface ThemePreviewProps {
   colors: ThemePreviewColors;
-  /** md: a row's (96 × 60); lg: a card's, wider (fills its column). */
-  size?: "md" | "lg";
+  /** sm: a compact row's (a window only, 52 × 32); md: a row's (104 wide, with its swatches); lg: a card's, wider (fills its column). */
+  size?: "sm" | "md" | "lg";
   /** Each swatch's name, for its tooltip (protocol's PREVIEW_COLOR_NAMES). */
   swatchNames?: readonly string[];
   /** What the preview shows, for assistive tech ("Sunrise, a light theme"); absent: decorative. */

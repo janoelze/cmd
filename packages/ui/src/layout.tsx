@@ -59,6 +59,8 @@ export function FormRow({
   stacked,
   titleAside,
   info,
+  lead,
+  ...data
 }: {
   title: ReactNode;
   /** One short line: what the setting does. The rest goes in `info`. */
@@ -79,6 +81,10 @@ export function FormRow({
   stacked?: boolean;
   /** At the end of the title's line: a link that helps fill the row in ("Get a key"). */
   titleAside?: ReactNode;
+  /** Before the text, naming the row at a glance: a theme's preview, a plugin's tile. */
+  lead?: ReactNode;
+  /** `data-*` attributes for the row's element (a page finding its row: `data-entry`). */
+  [data: `data-${string}`]: string | undefined;
 }) {
   // The controls in the row are named by its title and described by its description (labels.ts).
   const id = useId();
@@ -88,7 +94,8 @@ export function FormRow({
     </div>
   );
   return (
-    <div className="ui-row" data-compact={compact || undefined} data-stacked={stacked || undefined}>
+    <div {...data} className="ui-row" data-compact={compact || undefined} data-stacked={stacked || undefined}>
+      {lead != null && <div className="ui-row-lead">{lead}</div>}
       <div className="ui-row-text">
         <div className="ui-row-title">
           {/* The tip on the name only: an accessory or a title aside has its own. */}

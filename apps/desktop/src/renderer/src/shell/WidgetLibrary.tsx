@@ -18,8 +18,8 @@ import { setLibrary, useStoreValue } from "../lib/store.ts";
 import { projectHue } from "../lib/model.ts";
 import { PluginsArea } from "./library/PluginsArea.tsx";
 import { livePluginsApi, matchesQuery, usePlugins, type PluginsApi } from "./library/plugins.ts";
-import { ThemesArea } from "./library/ThemesArea.tsx";
-import { liveThemesApi, useThemeStore, type ThemesApi } from "./library/themes.ts";
+import { ThemesArea } from "../settings/themes/ThemesArea.tsx";
+import { liveThemesApi, useThemeStore, type ThemesApi } from "../settings/themes/themes.ts";
 import "./library.css";
 
 /** "Weather · Lisbon" → "W": the first letter or digit. */

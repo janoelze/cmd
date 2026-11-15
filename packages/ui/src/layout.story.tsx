@@ -183,6 +183,20 @@ export const Groups = () => (
   </div>
 );
 
+/** Rows led by what they name (`lead`): a preview, a tile. Compact, for a long list. */
+export const Leads = () => (
+  <FormSection title="Themes">
+    <FormRow title="Dark" lead={<span style={{ display: "block", width: 52, height: 32, borderRadius: "var(--radius-sm)", background: "var(--well)" }} />} accessory={<Badge size="sm">Dark</Badge>} compact>
+      <Badge size="sm" tone="success">
+        In Use
+      </Badge>
+    </FormRow>
+    <FormRow title="Light" lead={<span style={{ display: "block", width: 52, height: 32, borderRadius: "var(--radius-sm)", background: "var(--recess)" }} />} accessory={<Badge size="sm">Light</Badge>} compact>
+      <Button size="sm">Use for Light</Button>
+    </FormRow>
+  </FormSection>
+);
+
 /** Above content: something failed, needs doing or is worth knowing; and full width along a view's edge (banner). */
 export const Callouts = () => {
   const [shown, setShown] = useState(true);

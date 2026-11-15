@@ -750,6 +750,8 @@ button.ui-secret-part:hover:not(:disabled) { color: var(--text); background: var
 .ui-row[data-stacked] .ui-row-control { max-width: none; justify-content: flex-start; }
 .ui-row[data-stacked] > .ui-row-note { margin-top: -2px; }
 .ui-row-text { flex: 1 1 auto; min-width: 0; }
+/* FormRow's lead: a preview or tile before the text, a little closer to it than the control. */
+.ui-row-lead { flex: none; display: flex; margin-right: calc(var(--space-1) * -1); }
 .ui-row-title { display: flex; align-items: center; gap: var(--space-1-5); line-height: 18px; color: var(--text); }
 .ui-row-name { min-width: 0; }
 .ui-row-title-aside { margin-left: auto; font-size: var(--text-sm); }
@@ -1745,3 +1747,11 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 .ui-theme-preview-swatches { display: flex; overflow: hidden; height: 6px; border-radius: var(--radius-pill); box-shadow: 0 0 0 1px var(--separator); }
 .ui-theme-preview[data-size="lg"] .ui-theme-preview-swatches { height: 8px; }
 .ui-theme-preview-swatches i { flex: 1; }
+/* sm: a compact row's, the window alone (the swatches would be slivers). */
+.ui-theme-preview[data-size="sm"] { width: 52px; }
+.ui-theme-preview[data-size="sm"] .ui-theme-preview-window { height: 32px; }
+.ui-theme-preview[data-size="sm"] .ui-theme-preview-bar { height: 7px; }
+.ui-theme-preview[data-size="sm"] .ui-theme-preview-bar i { width: 3px; height: 3px; }
+.ui-theme-preview[data-size="sm"] .ui-theme-preview-body { gap: var(--space-0-5); padding-inline: var(--space-1); }
+.ui-theme-preview[data-size="sm"] .ui-theme-preview-line { height: 2px; }
+.ui-theme-preview[data-size="sm"] .ui-theme-preview-swatches { display: none; }

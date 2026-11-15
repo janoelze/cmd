@@ -5,8 +5,7 @@
 
 import { useFocusEntry, type FocusAsk } from "./useFocusEntry.ts";
 import { PluginSettings } from "./PluginSettings.tsx";
-import { MoreThemesRow } from "./MoreThemes.tsx";
-import { FormSection } from "@cmd/ui";
+import { ThemesSection } from "./themes/ThemesPage.tsx";
 import type { RowContext } from "./SettingsWindow.tsx";
 
 export interface SlotProps {
@@ -22,11 +21,8 @@ export function PluginsPage({ ctx, focus }: SlotProps) {
 }
 
 /** Settings → Appearance, after the Theme section. */
-export function ThemesPage({ focus }: SlotProps) {
+export function ThemesPage({ ctx, focus }: SlotProps) {
   useFocusEntry(focus);
-  return (
-    <FormSection title="Themes">
-      <MoreThemesRow />
-    </FormSection>
-  );
+  const chosen = { dark: String(ctx.snap.settings["theme.dark"]), light: String(ctx.snap.settings["theme.light"]) };
+  return <ThemesSection chosen={chosen} onUse={(appearance, id) => ctx.save(`theme.${appearance}`, id)} focus={focus?.id} />;
 }

@@ -1,7 +1,7 @@
-// The Library's themes: yours (themes.list), what the community index offers (themes.registry),
-// and what is being done to them (install, uninstall). Behind a small ThemesApi so stories and
-// tests drive the Themes area with stand-ins; liveThemesApi is the core's themes.* methods, each
-// asked for with `has` first (an older core answers as if it had none).
+// The themes in Settings → Appearance: yours (themes.list), what the community index offers
+// (themes.registry), and what is being done to them (install, uninstall). Behind a small ThemesApi
+// so stories and tests drive the Themes section with stand-ins; liveThemesApi is the core's
+// themes.* methods, each asked for with `has` first (an older core answers as if it had none).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CoreEvent, ThemeRegistryList, UserTheme } from "@cmd/protocol";
@@ -9,7 +9,7 @@ import { cmd } from "../../lib/bridge.ts";
 
 export type ThemeInstallSpec = { id: string } | { path: string } | { url: string; sha256: string };
 
-/** What the Themes area needs from the core. */
+/** What the Themes section needs from the core. */
 export interface ThemesApi {
   list(): Promise<{ home: string | null; themes: UserTheme[] }>;
   registry(refresh?: boolean): Promise<ThemeRegistryList>;
@@ -48,7 +48,7 @@ export interface ThemesState {
   dismiss(id: string): void;
 }
 
-/** The Themes area's state over a ThemesApi: loaded on mount, kept current by themes.changed and after each action. */
+/** The Themes section's state over a ThemesApi: loaded on mount, kept current by themes.changed and after each action. */
 export function useThemeStore(api: ThemesApi = liveThemesApi): ThemesState {
   const [themes, setThemes] = useState<UserTheme[] | null>(null);
   const [home, setHome] = useState<string | null>(null);
@@ -120,4 +120,20 @@ export function useThemeStore(api: ThemesApi = liveThemesApi): ThemesState {
     uninstall: (id) => act(id, "uninstalling", () => api.uninstall(id)),
     dismiss: (id) => setErrors(({ [id]: _, ...rest }) => rest),
   };
+}
+
+/** Every word of the query in one of the words (any case). */
+export function matchesQuery(words: (string | undefined)[], query: string): boolean {
+  const hay = words.filter(Boolean).join(" ").toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t));
+}
+
+/** "2 h ago": when the index was read, short. */
+export function ago(t: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  const d = Math.round(s / 86400);
+  return d === 1 ? "yesterday" : `${d} days ago`;
 }
