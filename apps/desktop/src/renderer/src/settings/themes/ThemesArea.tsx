@@ -12,7 +12,8 @@ import { useThemes } from "@cmd/ui/themes";
 import { blockedBy, BUILTIN_THEME_IDS, PREVIEW_COLOR_NAMES, themePreview, type ThemeData, type ThemeEntry, type UserTheme } from "@cmd/protocol";
 import { useEffect, useRef, useState } from "react";
 import { entryProps } from "../useFocusEntry.ts";
-import { ago, matchesQuery, type ThemesState } from "./themes.ts";
+import { ago, matchesQuery } from "../catalog.ts";
+import type { ThemesState } from "./themes.ts";
 import "./themes.css";
 
 const LOOK = { dark: "Dark", light: "Light" } as const;

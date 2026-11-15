@@ -1,0 +1,12 @@
+/* Settings → Plugins (PluginsArea.tsx): the rows are the kit's FormRows with a PluginTile; this is
+   the install confirmation (InstallDialog.tsx): the plugin, what it says it does, the warning. */
+.plugin-install .ui-dialog-body { display: flex; flex-direction: column; gap: var(--space-3); }
+.plugin-install-head { display: flex; align-items: center; gap: var(--space-3); }
+.plugin-install-name { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+.plugin-install-text { margin: 0; font: var(--text-md) / 1.45 var(--font-ui); color: var(--text); text-wrap: pretty; }
+.plugin-install-text[data-dim] { color: var(--text-dim); }
+.plugin-install-perms { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.plugin-install-label { font: 600 var(--text-xs) var(--font-ui); color: var(--text-dim); }
+.plugin-install-perms ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
+.plugin-install-perms li { display: flex; align-items: center; gap: var(--space-2); font: var(--text-md) var(--font-ui); color: var(--text); }
+.plugin-install-perms li svg, .plugin-install-perms li .ui-icon { color: var(--text-dim); flex: none; }

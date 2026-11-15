@@ -4,7 +4,7 @@
 // slot gets the rows' context and the entry a link asked for (useFocusEntry). docs/63-product-vocabulary.md.
 
 import { useFocusEntry, type FocusAsk } from "./useFocusEntry.ts";
-import { PluginSettings } from "./PluginSettings.tsx";
+import { PluginsPage as Plugins, PluginsTrust } from "./plugins/PluginsPage.tsx";
 import { ThemesSection } from "./themes/ThemesPage.tsx";
 import type { RowContext } from "./SettingsWindow.tsx";
 
@@ -14,11 +14,12 @@ export interface SlotProps {
   focus?: FocusAsk | null;
 }
 
-/** Settings → Plugins, after the plugins.enabled section. */
+/** Settings → Plugins, after the plugins.enabled section; PluginsTrust goes above it. */
 export function PluginsPage({ ctx, focus }: SlotProps) {
   useFocusEntry(focus);
-  return <PluginSettings ctx={ctx} />;
+  return <Plugins ctx={ctx} focus={focus?.id} />;
 }
+export { PluginsTrust };
 
 /** Settings → Appearance, after the Theme section. */
 export function ThemesPage({ ctx, focus }: SlotProps) {

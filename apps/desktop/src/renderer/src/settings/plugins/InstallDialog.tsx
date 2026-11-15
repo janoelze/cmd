@@ -1,11 +1,12 @@
 // Installing a plugin from the community index: what it is, what it says it does (its
 // permissions, in the words protocol's PLUGIN_PERMISSIONS gives each), and in plain words that
 // plugins run with cmd's full access to this Mac. Install stays here while it runs (busy, not
-// dismissable) and shows a failure in place; the Library closes it when the install worked.
+// dismissable) and shows a failure in place; Settings → Plugins closes it when the install worked.
 
-import { Button, Callout, Dialog, iconNode, LinkButton, type IconName } from "@cmd/ui";
+import { Button, Callout, Dialog, iconNode, LinkButton, Text, type IconName } from "@cmd/ui";
 import { PLUGIN_PERMISSIONS, type PluginPermission, type RegistryEntry } from "@cmd/protocol";
 import { PluginIcon } from "./PluginIcon.tsx";
+import "./plugins.css";
 
 const PERMISSION_ICON: Record<PluginPermission, IconName> = {
   network: "globe",
@@ -42,7 +43,7 @@ export function InstallDialog({
       width={440}
       position="center"
       dismissable={!busy}
-      className="lib-install"
+      className="plugin-install"
       aside={onOpenSource && <LinkButton tone="dim" onClick={() => onOpenSource(entry.repo)}>View Source</LinkButton>}
       actions={
         <>
@@ -55,19 +56,25 @@ export function InstallDialog({
         </>
       }
     >
-      <div className="lib-install-head">
+      <div className="plugin-install-head">
         <PluginIcon id={entry.id} icon={entry.icon} size="lg" />
-        <div className="lib-install-name">
-          <span className="lib-row-title">{entry.title}</span>
-          <span className="lib-row-meta">
+        <div className="plugin-install-name">
+          <Text strong truncate>
+            {entry.title}
+          </Text>
+          <Text tone="dim" size="sm">
             {entry.author} · {entry.version}
-          </span>
+          </Text>
         </div>
       </div>
-      <p className="lib-install-text">{entry.description}</p>
-      {adds.length > 0 && <p className="lib-install-text lib-dim">Adds {list(adds)}.</p>}
-      <div className="lib-install-perms">
-        <span className="lib-install-label">It says it</span>
+      <p className="plugin-install-text">{entry.description}</p>
+      {adds.length > 0 && (
+        <p className="plugin-install-text" data-dim>
+          Adds {list(adds)}.
+        </p>
+      )}
+      <div className="plugin-install-perms">
+        <span className="plugin-install-label">It says it</span>
         {entry.permissions.length ? (
           <ul>
             {entry.permissions.map((p) => (
@@ -78,7 +85,9 @@ export function InstallDialog({
             ))}
           </ul>
         ) : (
-          <span className="lib-install-text lib-dim">Only shows its own windows and settings.</span>
+          <span className="plugin-install-text" data-dim>
+            Only shows its own windows and settings.
+          </span>
         )}
       </div>
       <Callout tone="warning" title="Plugins have cmd's full access to this Mac">

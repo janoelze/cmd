@@ -44,7 +44,7 @@ import { SITE_PERMISSION_WORDS, SitePermissions } from "./SitePermissions.tsx";
 import { AgentPermissions } from "./AgentPermissions.tsx";
 import { QuickCommands } from "./QuickCommands.tsx";
 import { useThemes } from "@cmd/ui/themes";
-import { PluginsPage, ThemesPage } from "./pages.tsx";
+import { PluginsPage, PluginsTrust, ThemesPage } from "./pages.tsx";
 import { focusAsk, type FocusAsk } from "./useFocusEntry.ts";
 import { itemKey, itemShown, settingsPages, type Item, type ItemKey, type Page as SettingsPage } from "./layout.ts";
 
@@ -219,9 +219,9 @@ export function SettingsWindow() {
           if (s.items.some((it) => itemKey(it) === "notifications.needsInput")) return [<NotifyPermission key="macos" />, section];
           // The themes, right after the popups that choose one.
           if (s.items.some((it) => itemKey(it) === "theme.light")) return [section, <ThemesPage key="themes" ctx={ctx} focus={focus} />];
+          if (s.items.some((it) => itemKey(it) === "plugins.enabled")) return [<PluginsTrust key="trust" />, section, <PluginsPage key="plugins" ctx={ctx} focus={focus} />]; // the warning, the switch, the plugins
           return section;
         })}
-        {p.id === "plugins" && <PluginsPage ctx={ctx} focus={focus} />}
         <FormActions>
           <Button disabled={!changed.length} onClick={() => changed.forEach(ctx.reset)}>
             Restore Defaults

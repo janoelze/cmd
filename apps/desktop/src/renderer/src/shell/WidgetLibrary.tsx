@@ -4,7 +4,7 @@
 // workspace; each card's menu adds, and for yours renames, duplicates, shows the folder and
 // deletes. Each card has an avatar: an icon (a plugin's own image when it has one), else the
 // widget's initial, in a colour of its own from its name (as projects' chips in the sidebar).
-// Plugins: what is installed and what the community index offers (library/PluginsArea.tsx).
+// Plugins: what is installed and what the community index offers (settings/plugins/PluginsArea.tsx).
 // Themes: yours and the community's (library/ThemesArea.tsx). A cmd:// link opens it on Plugins
 // or Themes with the linked entry in view (`focus`); installing is still the person's press.
 
@@ -16,8 +16,9 @@ import { addWidget, newMagic } from "../lib/actions.ts";
 import { showContextMenu } from "../lib/context.ts";
 import { setLibrary, useStoreValue } from "../lib/store.ts";
 import { projectHue } from "../lib/model.ts";
-import { PluginsArea } from "./library/PluginsArea.tsx";
-import { livePluginsApi, matchesQuery, usePlugins, type PluginsApi } from "./library/plugins.ts";
+import { PluginsArea } from "../settings/plugins/PluginsArea.tsx";
+import { livePluginsApi, usePlugins, type PluginsApi } from "../settings/plugins/plugins.ts";
+import { matchesQuery } from "../settings/catalog.ts";
 import { ThemesArea } from "../settings/themes/ThemesArea.tsx";
 import { liveThemesApi, useThemeStore, type ThemesApi } from "../settings/themes/themes.ts";
 import "./library.css";
@@ -259,7 +260,6 @@ export function WidgetLibrary({ open = true, onClose, area: startArea = "widgets
           menu={(items) => void showContextMenu(items)}
           openUrl={(url) => cmd.openPath(url, { from: "user" })}
           reveal={(p) => cmd.revealPath(p)}
-          openSettings={() => cmd.openSettings("plugins")}
           onInstalled={(title) => toast(`${title} installed`, { tone: "success" })}
           initialInstall={initialInstall}
           focus={focus}

@@ -60,6 +60,7 @@ export function FormRow({
   titleAside,
   info,
   lead,
+  dim,
   ...data
 }: {
   title: ReactNode;
@@ -83,6 +84,8 @@ export function FormRow({
   titleAside?: ReactNode;
   /** Before the text, naming the row at a glance: a theme's preview, a plugin's tile. */
   lead?: ReactNode;
+  /** The thing is off: its lead and title fade, its control stays as it is. */
+  dim?: boolean;
   /** `data-*` attributes for the row's element (a page finding its row: `data-entry`). */
   [data: `data-${string}`]: string | undefined;
 }) {
@@ -94,7 +97,7 @@ export function FormRow({
     </div>
   );
   return (
-    <div {...data} className="ui-row" data-compact={compact || undefined} data-stacked={stacked || undefined}>
+    <div {...data} className="ui-row" data-compact={compact || undefined} data-stacked={stacked || undefined} data-dim={dim || undefined}>
       {lead != null && <div className="ui-row-lead">{lead}</div>}
       <div className="ui-row-text">
         <div className="ui-row-title">

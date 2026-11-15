@@ -752,6 +752,11 @@ button.ui-secret-part:hover:not(:disabled) { color: var(--text); background: var
 .ui-row-text { flex: 1 1 auto; min-width: 0; }
 /* FormRow's lead: a preview or tile before the text, a little closer to it than the control. */
 .ui-row-lead { flex: none; display: flex; margin-right: calc(var(--space-1) * -1); }
+/* A plugin's row (Settings → Plugins): its text and control line up at the tile's top, which
+   descriptions and notes grow below. Dim: the thing is off. */
+.ui-row:has(> .ui-row-lead > .ui-plugin-tile) { align-items: flex-start; }
+.ui-row:has(> .ui-row-lead > .ui-plugin-tile) .ui-row-control { min-height: calc(var(--control-h-lg) + var(--space-1)); }
+.ui-row[data-dim] > .ui-row-lead, .ui-row[data-dim] .ui-row-name { opacity: var(--disabled-opacity); }
 .ui-row-title { display: flex; align-items: center; gap: var(--space-1-5); line-height: 18px; color: var(--text); }
 .ui-row-name { min-width: 0; }
 .ui-row-title-aside { margin-left: auto; font-size: var(--text-sm); }
@@ -1755,3 +1760,23 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 .ui-theme-preview[data-size="sm"] .ui-theme-preview-body { gap: var(--space-0-5); padding-inline: var(--space-1); }
 .ui-theme-preview[data-size="sm"] .ui-theme-preview-line { height: 2px; }
 .ui-theme-preview[data-size="sm"] .ui-theme-preview-swatches { display: none; }
+
+/* PluginTile (plugin-tile.tsx): a plugin's icon on a square in its hue (--pt-tile, set from its id),
+   or its own image, with the package badge bottom-right. The glyph is near-white or near-black,
+   whichever the tile's lightness calls for. */
+.ui-plugin-tile {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: calc(var(--control-h-lg) + var(--space-1)); height: calc(var(--control-h-lg) + var(--space-1));
+  border-radius: var(--radius-lg); background: var(--pt-tile);
+  color: oklch(from var(--pt-tile) clamp(0.22, (0.72 - l) * 1000, 0.99) 0 0);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shadow) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--on-accent) 18%, transparent);
+}
+.ui-plugin-tile[data-size="lg"] { width: calc(var(--control-h-lg) * 1.75); height: calc(var(--control-h-lg) * 1.75); border-radius: var(--radius-xl); }
+.ui-plugin-tile[data-image] { background: none; box-shadow: none; }
+.ui-plugin-tile img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.ui-plugin-tile-badge {
+  position: absolute; right: calc(var(--space-1) * -1); bottom: calc(var(--space-1) * -1);
+  display: grid; place-items: center; width: 42%; height: 42%; min-width: 14px; min-height: 14px;
+  border-radius: var(--radius-pill); background: var(--bg); color: var(--text);
+  box-shadow: 0 0 0 1.5px var(--bg), inset 0 0 0 1px var(--separator);
+}

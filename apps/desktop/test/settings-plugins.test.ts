@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
-// The Library's Plugins area over stand-ins for the core (shell/library/fixtures.ts): installed
-// plugins in every state, the community index with what can't be installed and why, the install
-// confirmation and its outcome, updates, uninstall, offline and empty indexes.
+// Settings → Plugins' plugins over stand-ins for the core (settings/plugins/fixtures.ts): included
+// and installed plugins in every state, the community index with what can't be installed and why,
+// the install confirmation and its outcome, updates, uninstall, offline and empty indexes, and a
+// link's plugin brought into view.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { PluginsArea, type PluginsAreaProps } from "../src/renderer/src/shell/library/PluginsArea.tsx";
-import { addsLine, ago, usePlugins, type PluginsApi } from "../src/renderer/src/shell/library/plugins.ts";
-import { fakeApi, offline, plugins, registry } from "../src/renderer/src/shell/library/fixtures.ts";
+import { PluginsArea, type PluginsAreaProps } from "../src/renderer/src/settings/plugins/PluginsArea.tsx";
+import { addsLine, usePlugins, type PluginsApi } from "../src/renderer/src/settings/plugins/plugins.ts";
+import { ago } from "../src/renderer/src/settings/catalog.ts";
+import { fakeApi, offline, plugins, registry } from "../src/renderer/src/settings/plugins/fixtures.ts";
+import { focusAsk, useFocusEntry, type FocusAsk } from "../src/renderer/src/settings/useFocusEntry.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,12 +21,13 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function Area({ client, ...p }: { client: PluginsApi } & Partial<PluginsAreaProps>) {
+function Area({ client, ask, ...p }: { client: PluginsApi; ask?: FocusAsk } & Partial<PluginsAreaProps>) {
   const state = usePlugins(client);
+  useFocusEntry(ask);
   return h(PluginsArea, { state, query: "", api: "1.0.0", confirm: async () => true, menu: () => {}, ...p });
 }
 
-async function mount(props: { client: PluginsApi } & Partial<PluginsAreaProps>) {
+async function mount(props: { client: PluginsApi; ask?: FocusAsk } & Partial<PluginsAreaProps>) {
   const el = document.createElement("div");
   document.body.append(el);
   root = createRoot(el);
@@ -32,23 +36,35 @@ async function mount(props: { client: PluginsApi } & Partial<PluginsAreaProps>) 
   return el;
 }
 
-const rows = (el: Element) => [...el.querySelectorAll(".lib-row")].map((r) => r.textContent ?? "");
-const button = (scope: ParentNode, label: string) => [...scope.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
+/** The plugins' rows (each carries its id for links), in page order: included, installed, community. */
+const rows = (el: Element) => [...el.querySelectorAll("[data-entry]")].map((r) => (r.textContent ?? "").replace(/[\uE000-\uF8FF]/g, ""));
+const row = (el: Element, i = 0) => el.querySelectorAll("[data-entry]")[i]!;
+const section = (el: Element, title: string) => [...el.querySelectorAll(".ui-form-section")].find((s) => s.querySelector(".ui-form-section-title")?.textContent === title)!;
+/** A button by its label (an icon's glyph, a private-use character, left out). */
+const button = (scope: ParentNode, label: string) => [...scope.querySelectorAll("button")].find((b) => b.textContent?.replace(/[\uE000-\uF8FF]/g, "").trim() === label)!;
 const settle = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)));
 
-it("lists installed plugins with where they come from and why they don't run", async () => {
-  const el = await mount({ client: fakeApi({ installed: [plugins.notes, plugins.broken, plugins.old, plugins.blocked, plugins.off], registry: registry({ entries: [], blocked: [] }) }) });
+it("lists included plugins with a switch only, and installed ones with why they don't run", async () => {
+  const el = await mount({ client: fakeApi({ installed: [plugins.timer, plugins.broken, plugins.old, plugins.blocked, plugins.off], registry: registry({ entries: [], blocked: [] }) }) });
   const r = rows(el);
-  expect(r[0]).toContain("Scratch Notes");
-  expect(r[0]).toContain("Built-in");
+  expect(section(el, "Included").querySelectorAll("[data-entry]")).toHaveLength(1);
+  expect(r[0]).toBe("Timer1 window");
+  // Included: a switch, no menu, no Uninstall.
+  expect(row(el).querySelector("[role=switch]")!.getAttribute("aria-label")).toBe("Turn off Timer");
+  expect(row(el).querySelectorAll("button:not([role=switch])")).toHaveLength(0);
   expect(r[1]).toMatch(/Weather.*Linked.*Failed.*activate\(\) threw/);
   expect(r[2]).toMatch(/Git Log.*Made for an older cmd.*\^0\.9\.0/);
   expect(r[3]).toMatch(/Helper.*Blocked/);
-  expect(el.querySelectorAll(".lib-row[data-dim]")).toHaveLength(1); // the one turned off
+  expect(el.querySelectorAll("[data-entry][data-dim]")).toHaveLength(1); // the one turned off
   // A blocked plugin can't be turned on: it has no switch, the rest have one.
-  expect(el.querySelectorAll(".lib-row")[3]!.querySelector("[role=switch]")).toBeNull();
+  expect(row(el, 3).querySelector("[role=switch]")).toBeNull();
   expect(el.querySelectorAll("[role=switch]")).toHaveLength(4);
   expect(el.textContent).toContain("No community plugins yet");
+});
+
+it("says what goes under Installed when nothing is", async () => {
+  const el = await mount({ client: fakeApi({ installed: [plugins.timer, plugins.nowplaying] }) });
+  expect(section(el, "Installed").textContent).toBe("InstalledNo plugins installedBrowse the community below.");
 });
 
 it("turns a plugin off and on", async () => {
@@ -77,9 +93,9 @@ it("asks before installing, says what plugins can do, and installs", async () =>
   const api = fakeApi({ registry: registry(), installMs: 0 });
   const install = vi.spyOn(api, "install");
   const el = await mount({ client: api, onInstalled });
-  const linear = [...el.querySelectorAll(".lib-row")].find((r) => r.textContent?.includes("Linear Issues"))!;
+  const linear = el.querySelector("[data-entry='mira.linear']")!;
   await act(async () => button(linear, "Install").click());
-  const dialog = document.querySelector(".lib-install")!;
+  const dialog = document.querySelector(".plugin-install")!;
   expect(dialog.textContent).toContain("Install Linear Issues?");
   expect(dialog.textContent).toContain("Connects to the internet.");
   expect(dialog.textContent).toContain("Keeps keys and tokens you give it.");
@@ -95,7 +111,7 @@ it("asks before installing, says what plugins can do, and installs", async () =>
 it("keeps the confirmation open with the store's words when the install fails", async () => {
   const el = await mount({ client: fakeApi({ registry: registry(), installMs: 0, installError: "The download of Pomodoro doesn't match the community index, so it wasn't installed." }), initialInstall: { id: "jan.pomodoro", press: true } });
   await settle(10);
-  const dialog = document.querySelector(".lib-install")!;
+  const dialog = document.querySelector(".plugin-install")!;
   expect(dialog.textContent).toContain("doesn't match the community index");
   expect(button(dialog, "Try Again")).toBeTruthy();
   expect(rows(el)).toHaveLength(5); // nothing installed: the index's five
@@ -105,7 +121,7 @@ it("asks again before an update that asks for more, and doesn't update when told
   const confirm = vi.fn(async () => false);
   const api = fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0", permissions: ["network", "shell"] } }], registry: registry() });
   const el = await mount({ client: api, confirm });
-  await act(async () => button(el.querySelector(".lib-row")!, "Update to 1.2.0").click());
+  await act(async () => button(row(el), "Update to 1.2.0").click());
   await settle(450);
   expect(confirm).toHaveBeenCalledWith({ message: "Pomodoro 1.2.0 asks for more", detail: "It says it connects to the internet, runs programs and commands on your Mac.", confirm: "Update" });
   expect(rows(el)[0]).toContain("Update to 1.2.0");
@@ -115,7 +131,7 @@ it("updates and uninstalls (after asking)", async () => {
   const confirm = vi.fn(async () => true);
   const api = fakeApi({ installed: [{ ...plugins.pomodoro, update: { version: "1.2.0", permissions: [] } }], registry: registry() });
   const el = await mount({ client: api, confirm });
-  await act(async () => button(el.querySelector(".lib-row")!, "Update to 1.2.0").click());
+  await act(async () => button(row(el), "Update to 1.2.0").click());
   await settle(450);
   // Nothing more asked for: no confirmation.
   expect(confirm).not.toHaveBeenCalled();
@@ -124,18 +140,32 @@ it("updates and uninstalls (after asking)", async () => {
   // Uninstall from a blocked plugin's own button.
   root!.unmount();
   const el2 = await mount({ client: fakeApi({ installed: [plugins.blocked] }), confirm });
-  await act(async () => button(el2.querySelector(".lib-row")!, "Uninstall").click());
+  await act(async () => button(row(el2), "Uninstall").click());
   await settle(250);
   expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: "Uninstall Helper?" }));
-  expect(el2.textContent).toContain("Plugins you install show here");
+  expect(el2.textContent).toContain("No plugins installed");
 });
 
 it("says when it's offline, keeping what the index last listed, and when plugins are off", async () => {
-  const el = await mount({ client: fakeApi({ enabled: false, registry: offline() }) });
-  expect(el.textContent).toContain("Plugins are off");
-  expect(el.textContent).toContain("Couldn't reach the community index, so this is what it listed 3 days ago.");
-  expect(rows(el)).toHaveLength(5);
+  const el = await mount({ client: fakeApi({ enabled: false, installed: [{ ...plugins.pomodoro, state: "disabled" }], registry: offline() }) });
+  expect(section(el, "Installed").textContent).toContain("Off while Use plugins is off");
+  expect(el.textContent).toContain("Couldn't reach the community plugins.This is the list from 3 days ago.");
+  expect(rows(el)).toHaveLength(6); // Pomodoro, then the index's five
   expect(button(el, "Try Again")).toBeTruthy();
+  act(() => root!.unmount());
+  const el2 = await mount({ client: fakeApi({ registry: { url: "", entries: [], blocked: [], fetchedAt: null, error: "offline" } }) });
+  expect(el2.textContent).toContain("Couldn't reach the community plugins.Check your connection and try again.");
+  expect(el2.querySelector("input[type=search], .ui-search input")).toBeNull(); // nothing to search
+});
+
+it("checks the community for updates", async () => {
+  const api = fakeApi({ registry: registry() });
+  const read = vi.spyOn(api, "registry");
+  const el = await mount({ client: api });
+  expect(el.textContent).toContain("Updated 2 h ago");
+  await act(async () => button(el, "Check for Updates").click());
+  await settle();
+  expect(read).toHaveBeenLastCalledWith(true);
 });
 
 it("filters by the search", async () => {
@@ -152,13 +182,17 @@ it("words what plugins add and how long ago", () => {
 
 it("brings a link's plugin into view with Install focused, one press from its confirmation", async () => {
   Element.prototype.scrollIntoView ??= () => {};
-  const el = await mount({ client: fakeApi({ registry: registry() }), focus: "mira.linear" });
-  const row = el.querySelector(".lib-row[data-focus]")!;
-  expect(row.textContent).toContain("Linear Issues");
+  Element.prototype.animate ??= (() => ({})) as unknown as Element["animate"];
+  globalThis.matchMedia ??= (() => ({ matches: false })) as unknown as typeof matchMedia;
+  const el = await mount({ client: fakeApi({ installed: [plugins.timer], registry: registry() }), focus: "mira.linear", ask: focusAsk("mira.linear") });
+  await settle();
   expect(document.activeElement?.textContent).toBe("Install");
-  expect(el.querySelector(".lib-install")).toBeNull(); // nothing asked or installed yet
+  expect(document.activeElement?.closest("[data-entry]")?.getAttribute("data-entry")).toBe("mira.linear");
+  expect(document.querySelector(".plugin-install")).toBeNull(); // nothing asked or installed yet
+  // Every plugin's row can be landed on: included, installed and the community's.
+  expect([...el.querySelectorAll("[data-entry]")].map((r) => r.getAttribute("data-entry"))).toEqual(["cmd.timer", "jan.pomodoro", "mira.linear", "ola.standup", "kai.deploy", "evil.helper"]);
   act(() => root!.unmount());
   root = null;
   const el2 = await mount({ client: fakeApi({ registry: registry() }), focus: "nobody.nothing" });
-  expect(el2.textContent).toContain("The community index has no plugin “nobody.nothing”.");
+  expect(el2.textContent).toContain("The community has no plugin “nobody.nothing”.");
 });

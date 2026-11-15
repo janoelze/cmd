@@ -1,6 +1,6 @@
-// The Library's plugins: what is installed (plugins.list), what the community index offers
-// (plugins.registry, the method), and what is being done to them (install, update, uninstall, turn on or off,
-// reload). Behind a small PluginsApi so stories and tests drive the Plugins area with stand-ins;
+// Settings → Plugins' plugins: what is included and installed (plugins.list), what the community
+// index offers (plugins.registry, the method), and what is being done to them (install, update,
+// uninstall, turn on or off, reload). Behind a small PluginsApi so stories and tests drive the page with stand-ins;
 // livePluginsApi is the core's plugins.* methods, each asked for with `has` first (a core
 // without the store answers as if it had nothing yet).
 
@@ -10,7 +10,7 @@ import { cmd } from "../../lib/bridge.ts";
 
 export type InstallSpec = { id: string } | { path: string } | { url: string; sha256?: string };
 
-/** What the Plugins area needs from the core. */
+/** What Settings → Plugins needs from the core. */
 export interface PluginsApi {
   list(): Promise<{ api: string; enabled: boolean; plugins: PluginInfo[] }>;
   registry(refresh?: boolean): Promise<RegistryList>;
@@ -43,7 +43,9 @@ export type Busy = "installing" | "updating" | "uninstalling" | "switching" | "r
 export interface PluginsState {
   /** Null until plugins.list answered. */
   plugins: PluginInfo[] | null;
-  /** False: safe mode (Settings → Plugins → Load plugins off, or CMD_NO_PLUGINS). */
+  /** The plugin API version this cmd speaks ("" until plugins.list answered). */
+  version: string;
+  /** False: safe mode (Settings → Plugins → Use plugins off, or CMD_NO_PLUGINS). */
   enabled: boolean;
   registry: RegistryList | null;
   /** The index is being read. */
@@ -60,10 +62,11 @@ export interface PluginsState {
   dismiss(id: string): void;
 }
 
-/** The Plugins area's state over a PluginsApi: loaded on mount, kept current by plugins.changed and after each action. */
+/** The page's state over a PluginsApi: loaded on mount, kept current by plugins.changed and after each action. */
 export function usePlugins(api: PluginsApi = livePluginsApi): PluginsState {
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null);
   const [enabled, setEnabled] = useState(true);
+  const [version, setVersion] = useState("");
   const [registry, setRegistry] = useState<RegistryList | null>(null);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState<Record<string, Busy>>({});
@@ -72,7 +75,7 @@ export function usePlugins(api: PluginsApi = livePluginsApi): PluginsState {
 
   const load = useCallback(() => {
     void api.list().then(
-      (l) => live.current && (setPlugins(l.plugins), setEnabled(l.enabled)),
+      (l) => live.current && (setPlugins(l.plugins), setEnabled(l.enabled), setVersion(l.api)),
       () => live.current && setPlugins([]),
     );
   }, [api]);
@@ -93,7 +96,8 @@ export function usePlugins(api: PluginsApi = livePluginsApi): PluginsState {
     live.current = true;
     load();
     read();
-    const off = api.onChanged((p) => live.current && setPlugins(p));
+    // Plugins changed (also when Use plugins was switched): the list now, then whether they run.
+    const off = api.onChanged((p) => live.current && (setPlugins(p), load()));
     return () => {
       live.current = false;
       off();
@@ -123,6 +127,7 @@ export function usePlugins(api: PluginsApi = livePluginsApi): PluginsState {
 
   return {
     plugins,
+    version,
     enabled,
     registry,
     reading,
@@ -138,25 +143,8 @@ export function usePlugins(api: PluginsApi = livePluginsApi): PluginsState {
   };
 }
 
-/** "Pomodoro widget, 2 commands, 1 setting": what a plugin adds, from its titles. */
-export function addsLine(c: { windows: { role: "widget" | "window" }[]; commands: unknown[]; settings: unknown[] }): string {
+/** "1 window, 2 commands, 1 setting": what a plugin adds (a small window is a window too). */
+export function addsLine(c: { windows: unknown[]; commands: unknown[]; settings: unknown[] }): string {
   const n = (k: number, one: string, many = `${one}s`) => (k ? `${k} ${k === 1 ? one : many}` : null);
-  const widgets = c.windows.filter((w) => w.role === "widget").length;
-  return [n(widgets, "widget"), n(c.windows.length - widgets, "window"), n(c.commands.length, "command"), n(c.settings.length, "setting")].filter(Boolean).join(", ");
-}
-
-/** Whether an entry or plugin matches a search: every word somewhere in its words. */
-export function matchesQuery(words: (string | undefined)[], query: string): boolean {
-  const hay = words.filter(Boolean).join(" ").toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t));
-}
-
-/** "2 h ago": when the index was read, short. */
-export function ago(t: number, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  const d = Math.round(s / 86400);
-  return d === 1 ? "yesterday" : `${d} days ago`;
+  return [n(c.windows.length, "window"), n(c.commands.length, "command"), n(c.settings.length, "setting")].filter(Boolean).join(", ");
 }
