@@ -57,10 +57,12 @@ ${STATS_HELP}
   actions run NAME [PATH] [--restart] [--yes] run one in a terminal of the folder's workspace (--yes: a risky one)\n${QUICK_HELP}
   search <query…> [--json] [--limit N]  search past agent sessions
   resume <session-id> [--agent claude|codex|…] [--fork]
-  magic <request…> [--help]          build a widget (or a terminal command) from a request
+  magic <request…> [--help]          make a window (or a terminal command) from a request
                                       (runs here, no core needed; see cmd magic --help)
-  widget list | add <widget>          the Widget Library; put a widget in a workspace
-  widget new|check|run|preview [dir]  make and check Magic widget folders (cmd widget --help)
+  window list | add <window>          what New… lists; put a window in a workspace
+  window delete <window> [--yes]      delete a window you made
+  window types                        the window types and what they open
+  window new|check|run|preview [dir]  build and check a window folder (cmd window --help)
 ${PLUGINS_HELP}
 ${THEMES_HELP}
   settings [get KEY | set KEY VALUE | reset KEY | path] [--json]
@@ -72,7 +74,7 @@ ${REMOTE_HELP}
 env: ${ENV.socket} (default ${defaultSocketPath()})
 exit: 0 done, 1 failed, 2 bad usage (or a core of another version), 3 not found, 4 turned off, 5 not allowed, 6 the core doesn't have it`;
 
-const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "help"]);
+const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "window", "widget", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "help"]);
 
 /**
  * `cmd .`, `cmd ~/src/x`, `cmd ../y`: a folder to open as a workspace. A command name
@@ -158,9 +160,10 @@ async function main(): Promise<number> {
   if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") return (console.log(HELP), 0);
   if (cmd === "hook") return hook(pos[0] ?? "claude", pos[1]);
   if (cmd === "mcp" || cmd === "tools" || cmd === "tool") return toolsCommand(cmd, argv.slice(1));
-  // Magic and widgets build with the core's code: loaded for them only, so every other `cmd` (a hook's included) starts small.
+  // Magic and windows build with the core's code: loaded for them only, so every other `cmd` (a hook's included) starts small.
   if (cmd === "magic") return (await import("./magic.ts")).magicCommand(argv.slice(1));
-  if (cmd === "widget") return (await import("./widget.ts")).widgetCommand(argv.slice(1));
+  if (cmd === "window") return (await import("./window.ts")).windowCommand(argv.slice(1));
+  if (cmd === "widget") return (await import("./widget.ts")).widgetCommand(argv.slice(1)); // the old name, hidden (docs/63)
   if (cmd === "plugin" && ["validate", "pack", "new"].includes(pos[0] ?? "")) return pluginLocal(pos, opt)!; // a plugin's folder, no core
   if (cmd === "theme" && pos[0] === "validate") return themeLocal(pos)!; // a theme file, no core
 

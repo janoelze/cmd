@@ -1,6 +1,6 @@
 # {{title}}
 
-A plugin for [cmd](https://github.com/janoelze/cmd): a widget that says hello, the Say Hello command and a Greeting setting.
+A plugin for [cmd](https://github.com/janoelze/cmd): a window that says hello, the Say Hello command and a Greeting setting.
 
 ## Develop
 
@@ -10,7 +10,7 @@ npm run watch          # builds dist/ and keeps it current
 cmd plugin link .      # cmd loads it from this folder and reloads it as dist/ changes
 ```
 
-Open the Library (⇧⌘L) to add its widget; Say Hello is in the command palette; Greeting is in Settings → Plugins.
+Press ⌘N and pick its window; Say Hello is in the command palette; Greeting is in Settings → Plugins.
 
 - `package.json`'s `cmd` block says what the plugin adds (windows, commands, settings; a theme is its own .json, not a plugin: `cmd theme validate`) and what it does (`permissions`, shown before anyone installs it). `cmd plugin validate` checks it.
 - `src/main.ts` runs in cmd's background process; `src/view.tsx` draws in the app. Both get the plugin API as `cmd`. `build.mjs` is the bundle format: one ES module per half, with cmd's own modules left out.

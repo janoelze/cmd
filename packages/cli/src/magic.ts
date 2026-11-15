@@ -1,6 +1,6 @@
-// `cmd magic`: the Magic widget prompt lab (docs/14-magic-v2.md). Builds a
-// widget from a request in this process (no core needed), printing the agent's
-// steps, into a widget folder you can open, check and change with `cmd widget`.
+// `cmd magic`: the Magic window prompt lab (docs/14-magic-v2.md). Builds a
+// window from a request in this process (no core needed), printing the agent's
+// steps, into a window folder you can open, check and change with `cmd window`.
 // The system prompt is read from packages/core/src/magic/prompt/ on every run,
 // so edits apply immediately.
 
@@ -26,11 +26,11 @@ import {
   type VerifyContext,
 } from "@cmd/core/magic";
 
-export const MAGIC_HELP = `cmd magic — build a live widget (or a terminal command) from a request
+export const MAGIC_HELP = `cmd magic — make a window (or a terminal command) from a request
 
 usage: cmd magic <request…> [options]
        cmd magic eval [case…]        run the eval cases against prompt variants (see --help)
-       cmd widget …                  check, run and preview a widget folder (cmd widget --help)
+       cmd window …                  check, run and preview a window folder (cmd window --help)
 
   --provider P      anthropic | openai (default: ai.provider in your settings)
   --model M         default: that provider's model (ai.<provider>.model; auto picks the newest)
@@ -39,7 +39,7 @@ usage: cmd magic <request…> [options]
   --no-explore      don't let the agent look around this Mac
   --no-fast         always use the agent (skip the JSON / command fast paths)
   --max-steps N     tool calls in the first turn (default 40)
-  --out DIR         the widget folder (default $CMD_HOME/magic/runs/<time>-<request>/widget)
+  --out DIR         the window folder (default $CMD_HOME/magic/runs/<time>-<request>/window)
   --open            open the preview screenshot
   --json            print events as NDJSON instead of the trace
   --unsandboxed     run commands without sandbox-exec (only the policy and Deno's permissions guard them)
@@ -72,7 +72,7 @@ export function pickBackend(o: { provider?: string; model?: string; effort?: str
   return ai.backend({ tier: "smart", purpose: "magic.lab", provider: o.provider as never, model: o.model, effort });
 }
 
-/** A widget folder (anywhere) as a store entry, with Deno and a previewer, the way the core checks widgets. */
+/** A window folder (anywhere) as a store entry, with Deno and a previewer, the way the core checks windows. */
 export async function widgetContext(dir: string, o: { unsandboxed?: boolean; config?: Record<string, unknown>; cwd?: string; preview?: boolean } = {}): Promise<VerifyContext> {
   const abs = path.resolve(dir);
   const unsandboxed = o.unsandboxed || process.env.CMD_MAGIC_UNSANDBOXED === "1";
@@ -130,7 +130,7 @@ function printer(): (e: BuildEvent) => void {
         process.stderr.write(`  ${bold("▸")} ${e.title}\n`);
         break;
       case "verify":
-        process.stderr.write(dim("  cmd checks the widget…\n"));
+        process.stderr.write(dim("  cmd checks the window…\n"));
         break;
       case "repair":
         process.stderr.write(`  ${red("↻")} ${dim(e.reason.split("\n")[0]!.slice(0, 110))}\n`);
@@ -184,10 +184,10 @@ export async function magicCommand(argv: string[]): Promise<number> {
     process.stderr.write(red(`  ✗ ${(e as Error).message}\n`));
     return 1;
   }
-  const dir = path.resolve(o.out ?? path.join(cmdHome(), "magic", "runs", `${stamp()}-${slug(prompt)}`, "widget"));
+  const dir = path.resolve(o.out ?? path.join(cmdHome(), "magic", "runs", `${stamp()}-${slug(prompt)}`, "window"));
   const ctx = await widgetContext(dir, { unsandboxed });
-  if (!ctx.deno) process.stderr.write(red("  ✗ Deno isn't installed: widgets' data.ts can't run (brew install deno)\n"));
-  if (!ctx.previewer) process.stderr.write(dim("  note: Playwright isn't available, so widgets aren't rendered\n"));
+  if (!ctx.deno) process.stderr.write(red("  ✗ Deno isn't installed: windows' data.ts can't run (brew install deno)\n"));
+  if (!ctx.previewer) process.stderr.write(dim("  note: Playwright isn't available, so windows aren't rendered\n"));
 
   const events: BuildEvent[] = [];
   const print = o.json ? (e: BuildEvent) => console.log(JSON.stringify(e)) : printer();
@@ -234,7 +234,7 @@ export async function magicCommand(argv: string[]): Promise<number> {
   return r.ok ? 0 : 1;
 }
 
-/** Next to the widget folder: what was asked, the events, the trace, metrics and the preview screenshot. */
+/** Next to the window folder: what was asked, the events, the trace, metrics and the preview screenshot. */
 export function writeRun(dir: string, r: BuildResult, request: unknown, events: BuildEvent[]): void {
   fs.mkdirSync(dir, { recursive: true });
   const w = (f: string, s: string) => fs.writeFileSync(path.join(dir, f), s);

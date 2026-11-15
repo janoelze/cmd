@@ -1,4 +1,4 @@
-// {{title}}'s view half: draws its widget in the app with React and cmd's own controls.
+// {{title}}'s view half: draws its window in the app with React and cmd's own controls.
 // React and @cmd/api/* come from cmd at run time (build.mjs leaves them out of the bundle).
 import { defineView } from "@cmd/api/view";
 import { reactView, useRpc, useRpcEvent, useSetting } from "@cmd/api/react";

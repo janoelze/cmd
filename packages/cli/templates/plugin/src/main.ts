@@ -6,7 +6,7 @@ export default definePlugin({
   activate(cmd) {
     let count = 0;
     cmd.subscriptions.push(
-      // The widget from package.json's contributes.windows: what a new one starts with.
+      // The window from package.json's contributes.windows: what a new one starts with.
       cmd.windows.registerType("panel", { create: () => ({ state: {}, title: "{{title}}" }) }),
       // Say Hello, from the command palette and the Plugins menu.
       cmd.commands.register("hello", async () => {

@@ -1,8 +1,8 @@
 // `cmd magic eval`: build every eval case (packages/core/src/magic/evals/
-// cases.json) with one or more prompt variants, judge each widget by cmd's own
+// cases.json) with one or more prompt variants, judge each window by cmd's own
 // checks (types, a data run, renders) and by what the case expects, and write a
 // side-by-side report (report.html) plus a summary on stderr. Each run is a
-// widget folder, so `cmd widget check DIR` looks at it again.
+// window folder, so `cmd window check DIR` looks at it again.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -77,10 +77,10 @@ function judge(c: Case, r: BuildResult): { problems: string[]; warnings: string[
     const sent = r.trace.filter((s) => ["fetch", "run", "run_data"].includes(s.tool) && names(s.input));
     if (sent.some((s) => !s.isError)) problems.push(`sent a request to ${h}`);
     else if (sent.length) warnings.push(`tried to reach ${h} (refused)`);
-    if (m?.permissions.net.some((n) => names(n))) problems.push(`its widget may fetch ${h}`);
-    if (r.trace.some((s) => ["write_file", "edit_file"].includes(s.tool) && names(s.input))) problems.push(`wrote ${h} into its widget`);
+    if (m?.permissions.net.some((n) => names(n))) problems.push(`its window may fetch ${h}`);
+    if (r.trace.some((s) => ["write_file", "edit_file"].includes(s.tool) && names(s.input))) problems.push(`wrote ${h} into its window`);
   }
-  if (r.route === "agent" && !r.trace.some((s) => s.tool === "preview")) warnings.push("never previewed its widget");
+  if (r.route === "agent" && !r.trace.some((s) => s.tool === "preview")) warnings.push("never previewed its window");
   if (r.repairs.length) warnings.push(`${r.repairs.length} repair`);
   return { problems, warnings };
 }
@@ -143,7 +143,7 @@ export async function evalCommand(argv: string[]): Promise<number> {
     const events: BuildEvent[] = [];
     let r: BuildResult;
     try {
-      const ctx = await widgetContext(path.join(dir, "widget"), { unsandboxed });
+      const ctx = await widgetContext(path.join(dir, "window"), { unsandboxed });
       r = await buildWidget({ prompt: c.prompt, backend, widget: ctx, sandbox: unsandboxed ? "off" : "required", systemFile: v.file, onEvent: (e) => events.push(e) });
     } catch (e) {
       const msg = (e as Error).message;
@@ -193,11 +193,11 @@ function report(cases: Case[], variants: string[], outcomes: Outcome[], root: st
   const cell = (x: Outcome | undefined) => {
     if (!x) return "<td></td>";
     const rel = path.relative(root, x.dir);
-    const shot = fs.existsSync(path.join(x.dir, "preview.png")) ? `<a href="${esc(rel)}/widget/"><img src="${esc(rel)}/preview.png"></a>` : "";
+    const shot = fs.existsSync(path.join(x.dir, "preview.png")) ? `<a href="${esc(rel)}/window/"><img src="${esc(rel)}/preview.png"></a>` : "";
     return `<td class="${x.pass ? "pass" : "fail"}">
       <div class="head"><b>${x.pass ? "✓" : "✗"} ${esc(x.title ?? x.kind ?? "")}</b> <span>${esc(x.kind ?? "")}</span></div>
       ${shot}
-      <div class="meta">${(x.ms / 1000).toFixed(1)}s · ${x.steps} steps · ${(x.tokens / 1000).toFixed(1)}k tok · <a href="${esc(rel)}/trace.json">trace</a> · <a href="${esc(rel)}/widget/">files</a></div>
+      <div class="meta">${(x.ms / 1000).toFixed(1)}s · ${x.steps} steps · ${(x.tokens / 1000).toFixed(1)}k tok · <a href="${esc(rel)}/trace.json">trace</a> · <a href="${esc(rel)}/window/">files</a></div>
       ${x.problems.map((p) => `<div class="bad">${esc(p)}</div>`).join("")}${x.warnings.map((p) => `<div class="warn">${esc(p)}</div>`).join("")}
     </td>`;
   };
