@@ -74,7 +74,7 @@ export function parseManifest(v: unknown): { ok: true; manifest: WidgetManifest 
   const refreshRaw = typeof m.refresh === "number" && Number.isFinite(m.refresh) && m.refresh >= 0 ? m.refresh : 0;
   const refresh = refreshRaw === 0 ? 0 : Math.max(MIN_REFRESH, Math.round(refreshRaw));
   const command = typeof m.command === "string" ? m.command.trim() : undefined;
-  if (kind === "terminal" && !command) errors.push("a terminal window needs command");
+  if (kind === "terminal" && !command) errors.push("a terminal widget needs command");
   const p = (m.permissions && typeof m.permissions === "object" ? m.permissions : {}) as Record<string, unknown>;
   const net = strs(p.net).map((h) => h.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
   for (const h of net) if (h !== "*" && !/^[a-z0-9.-]+(:\d+)?$/i.test(h)) errors.push(`permissions.net: "${h}" is not a host`);

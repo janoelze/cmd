@@ -196,7 +196,7 @@ export interface DataResult {
 export interface RunDataOptions extends DenoEnv {
   /** Where run() starts by default (the window's workspace). */
   cwd: string;
-  /** The core's windows socket and this run's token, for `events()` in data.ts (docs/28 §4). */
+  /** The core's widgets socket and this run's token, for `events()` in data.ts (docs/28 §4). */
   socket?: { path: string; token: string } | null;
   config: Record<string, unknown>;
   timeoutMs?: number;
@@ -210,7 +210,7 @@ export function denoRunArgs(dir: string, m: WidgetManifest, env: DenoEnv, socket
   const home = os.homedir();
   const read = [dir, RUNTIME_DIR, ...p.read.map((r) => path.resolve(expandPath(r, home))), ...(socket ? [socket] : [])];
   const args = [env.deno, "run", "--quiet", "--no-prompt", "--no-remote", "--no-npm", "--config", path.join(dir, "deno.json"), `--allow-read=${read.join(",")}`];
-  // The windows socket: Deno asks net permission for a Unix socket ("unix:<path>"), older ones read and write on its path.
+  // The widgets socket: Deno asks net permission for a Unix socket ("unix:<path>"), older ones read and write on its path.
   if (socket) args.push(`--allow-write=${socket}`);
   const net = [...p.net, ...(socket ? [`unix:${socket}`] : [])];
   if (net.includes("*")) args.push("--allow-net");
@@ -242,7 +242,7 @@ export function denoNet(m: WidgetManifest, cliNet = false): string[] {
 
 /** Run data.ts once: its data validated against its schema, or what went wrong. */
 export async function runData(dir: string, m: WidgetManifest, o: RunDataOptions): Promise<DataResult> {
-  if (!fs.existsSync(path.join(dir, "data.ts"))) return { ok: false, error: "this window has no data.ts", stderr: "", ms: 0 };
+  if (!fs.existsSync(path.join(dir, "data.ts"))) return { ok: false, error: "this widget has no data.ts", stderr: "", ms: 0 };
   writeDenoConfig(dir);
   const base = denoExecOptions(o);
   const keep = credentialsForPrograms(m.permissions.run);

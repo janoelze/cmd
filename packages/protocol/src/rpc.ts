@@ -198,7 +198,7 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
    * recorded or updated that answers it, until unsubscribed or the connection closes.
    */
   "data.subscribe": { params: { query: DataQuery }; result: { id: string; events: DataEvent[] } };
-  /** On the windows socket: which window this connection is (a token issued for its data.ts run); then data.query is allowed. */
+  /** On the widgets socket: which window this connection is (a token issued for its data.ts run); then data.query is allowed. */
   "widget.hello": { params: { token: string }; result: { widgetId: string; workspaceId: string | null } };
   "data.unsubscribe": { params: { id: string }; result: null };
   /** A view's rows now (turns or sessions), newest first for sessions. */
@@ -348,7 +348,7 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
   /** The previewer's answer to a magic.previewRequest. */
   "magic.previewResult": { params: { reqId: string; shots?: MagicPreviewShot[]; error?: string }; result: null };
 
-  /** The New… (docs/16-widgets.md): built-in windows, then yours by last use. */
+  /** The list in New… (docs/16-widgets.md): built-in windows, then yours by last use. */
   "widget.list": { params: {}; result: WidgetEntry[] };
   /** Put a window from New… in a workspace (another window showing it, if one already does). */
   /** `cwd`: the folder a built-in window is about (Live Diff's repository), e.g. the selected terminal's. */
@@ -493,7 +493,7 @@ export type CoreEvent =
   | { type: "magic.data"; id: WindowId; data: unknown; at: number; error?: string }
   /** To the previewer connection only: render these pages offscreen and answer with magic.previewResult. */
   | { type: "magic.previewRequest"; reqId: string; requests: MagicPreviewRequest[] }
-  /** The New… changed (a window made, changed, renamed, deleted, put in or taken out of a workspace). */
+  /** New… changed (a window made, changed, renamed, deleted, put in or taken out of a workspace). */
   | { type: "widget.library"; entries: WidgetEntry[] }
   | ActionsEvent
   | QuickEvent

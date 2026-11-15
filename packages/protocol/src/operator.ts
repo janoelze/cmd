@@ -5,7 +5,7 @@
 
 import type { WindowId, WorkspaceId } from "./model.ts";
 
-/** What the window, New… and the palette call it; one place to rename. */
+/** What the Operator window, New… and the palette call it; one place to rename. */
 export const OPERATOR_TITLE = "Operator";
 
 /** A tool call's state, as the card shows it: waiting is for your approval. */

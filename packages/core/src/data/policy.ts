@@ -65,7 +65,7 @@ export class PolicyError extends Error {}
 const denied = (r: Reader, t: string, c: DataClass, why = "") =>
   new PolicyError(
     POLICY[r.kind][c] === "deny"
-      ? `events: "${t}" is ${c} data, which windows can't read`
+      ? `events: "${t}" is ${c} data, which made windows can't read`
       : `events: "${t}" ${why || `is ${c} data`}; to read it, add "${c}" to permissions.events in manifest.json`,
   );
 

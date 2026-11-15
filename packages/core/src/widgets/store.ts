@@ -66,7 +66,7 @@ export class WidgetStore {
   }
 
   dir(id: string): string {
-    if (!/^[\w-]+$/.test(id)) throw new Error(`bad window id: ${id}`);
+    if (!/^[\w-]+$/.test(id)) throw new Error(`bad widget id: ${id}`);
     return path.join(this.root, id);
   }
 
@@ -85,7 +85,7 @@ export class WidgetStore {
     const dir = this.dir(id);
     const inside = path.isAbsolute(rel) && (rel === dir || rel.startsWith(dir + path.sep)) ? path.relative(dir, rel) : rel;
     const clean = path.posix.normalize(inside.replace(/^\.?\//, ""));
-    if (!isWidgetFile(clean)) throw new Error(`${rel}: a window has only ${WIDGET_FILES.join(", ")} and fixtures/<name>.json`);
+    if (!isWidgetFile(clean)) throw new Error(`${rel}: a widget has only ${WIDGET_FILES.join(", ")} and fixtures/<name>.json`);
     return path.join(this.dir(id), clean);
   }
 
@@ -169,7 +169,7 @@ export class WidgetStore {
       if (typeof r === "string") js = r;
       else errors.push(...r.errors);
     }
-    if (m.ok && m.manifest.kind === "widget" && !html.trim() && !js.trim()) errors.push("the window has no view: write view.html (and view.ts)");
+    if (m.ok && m.manifest.kind === "widget" && !html.trim() && !js.trim()) errors.push("the widget has no view: write view.html (and view.ts)");
     const body = js ? `${html}\n<script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>` : html;
     return { ok: !errors.length, manifest: m.ok ? m.manifest : undefined, html: body, errors };
   }

@@ -2,7 +2,7 @@
 // window is a folder ($CMD_HOME/widgets/<window id>) with an id of its own:
 // the agent builds it there (buildWidget), every build and hand edit is kept
 // as a revision, and it stays in New… when its windows close. Windows
-// are copies of a window: each has its own config, cmd.state and data runs,
+// are copies of a made window: each has its own config, cmd.state and data runs,
 // and its state holds what it needs to draw (the composed view, the last
 // data, health); a change to the window reaches every copy. The core then runs the window's data.ts on its interval,
 // validated against its schema, and streams the data to the UI (magic.data);
@@ -67,7 +67,7 @@ export interface WidgetNotification {
 }
 
 export interface MagicServiceOptions {
-  /** The core's windows socket and the tokens of data.ts runs, so windows that declare `events` can read the event log (docs/28 §4). */
+  /** The core's widgets socket (for made windows) and the tokens of data.ts runs, so windows that declare `events` can read the event log (docs/28 §4). */
   widgetSocket?: { path: string; tokens: Pick<WidgetTokens, "issue" | "revoke"> } | null;
   windows: MagicWindows;
   settings: () => Settings;
@@ -122,7 +122,7 @@ export class MagicService {
   /** Per window id: its folder's watcher, and the hand edit waiting to settle. */
   #watchers = new Map<string, fs.FSWatcher>();
   #editTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** The window each Magic window shows (kept here: a closed window's state is gone by "removed"). */
+  /** The made window (widget id) each Magic window shows (kept here: a closed window's state is gone by "removed"). */
   #widgetOf = new Map<WindowId, string>();
   /** Windows being made or changed, and the window doing it. */
   #building = new Map<string, WindowId>();
@@ -237,10 +237,10 @@ export class MagicService {
     const hasWidget = !!this.store.latest(widgetId);
     const legacy = !prev.widgetId && !!(prev.html || prev.command);
     const refining = !!prev.prompt && (prev.phase === "ready" || prev.phase === "error") && (hasWidget || legacy);
-    // A new request never overwrites a window in New…: it makes another.
+    // A new request never overwrites a made window in New…: it makes another.
     if (!refining && hasWidget) widgetId = randomUUID();
     const busy = this.#building.get(widgetId);
-    if (busy && busy !== id) throw new Error("This window is being changed in another window.");
+    if (busy && busy !== id) throw new Error("This is being changed in another window.");
     this.#runs.get(id)?.abort();
     this.stop(id);
     const ac = new AbortController();
@@ -377,7 +377,7 @@ export class MagicService {
         this.#watch(widgetId);
         const st = stateOf(this.#window(id));
         if (st.hasData && st.refresh) this.#schedule(id, st.refresh * 1000);
-        // The other windows showing this window get the change too.
+        // The other windows showing the same made window get the change too.
         for (const c of this.#copies(widgetId)) if (c.id !== id) this.#reload(c.id, shared);
       })
       .catch((e: Error) => {
@@ -390,7 +390,7 @@ export class MagicService {
       });
   }
 
-  /** The window's state from a window's manifest and composed view. */
+  /** The window's state from its manifest and composed view. */
   #apply(id: WindowId, m: WidgetManifest, html: string, extra: Partial<MagicState> = {}): void {
     const s = stateOf(this.#window(id));
     const widgetId = s.widgetId ?? id;
@@ -435,7 +435,7 @@ export class MagicService {
   fix(id: WindowId): void {
     const s = stateOf(this.#window(id));
     const what = [s.health && !s.health.ok && s.health.error ? `Its data fails: ${s.health.error}` : "", s.problems?.length ? `The checks found:\n- ${s.problems.join("\n- ")}` : "", s.error ? `Last error: ${s.error}` : ""].filter(Boolean);
-    this.run(id, what.length ? `Fix the window. ${what.join("\n")}` : "Check that the window still works and fix anything that doesn't.");
+    this.run(id, what.length ? `Fix the widget. ${what.join("\n")}` : "Check that the widget still works and fix anything that doesn't.");
   }
 
   // ── the edit view ──────────────────────────────────────
@@ -458,7 +458,7 @@ export class MagicService {
   /** Bring back revision n (kept as a new revision). */
   restore(id: WindowId, n: number): void {
     const s = stateOf(this.#window(id));
-    if (!s.widgetId) throw new Error("this window has no Magic folder yet");
+    if (!s.widgetId) throw new Error("nothing has been made in this window yet");
     if (this.#building.has(s.widgetId)) throw new Error("the window is being made");
     const meta = this.store.revisions(s.widgetId).find((r) => r.n === n);
     if (!meta) throw new Error(`no revision ${n}`);
@@ -496,7 +496,7 @@ export class MagicService {
   /** A secret config value; kept per window, so every copy (and a later one) has it. */
   setSecret(id: WindowId, key: string, value: string | null): void {
     const s = stateOf(this.#window(id));
-    if (!s.widgetId) throw new Error("this window has no Magic folder yet");
+    if (!s.widgetId) throw new Error("nothing has been made in this window yet");
     if (!/^[A-Za-z_]\w*$/.test(key)) throw new Error(`bad key: ${key}`);
     this.widgetSecrets.set(s.widgetId, key, value);
     for (const c of this.#copies(s.widgetId)) this.#schedule(c.id, 0);
@@ -867,7 +867,7 @@ export class MagicService {
 
   // ── closing ────────────────────────────────────────────
 
-  /** A window closed: its window stays in New…, unless it never got built (a draft). */
+  /** A window closed: what it showed stays in New…, unless it never got built (a draft). */
   #removed(id: WindowId): void {
     this.cancel(id);
     this.stop(id);

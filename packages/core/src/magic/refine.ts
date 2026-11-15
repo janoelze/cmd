@@ -16,7 +16,7 @@ export function refineRequest(prev: MagicState, change: string): string {
     ? prev.kind === "terminal" && prev.command
       ? `It currently offers the terminal command: ${prev.command}`
       : prev.html
-        ? `It was made before windows had files of their own: rebuild it as a window (manifest.json, data.ts, view.html, view.ts).${prev.source ? `\nIts data came from ${prev.source.type === "fetch" ? `GET ${prev.source.url}` : `the command: ${prev.source.command}`}` : ""}\nIts old view:\n${prev.html}`
+        ? `It was made before widgets had files of their own: rebuild it as a widget (manifest.json, data.ts, view.html, view.ts).${prev.source ? `\nIts data came from ${prev.source.type === "fetch" ? `GET ${prev.source.url}` : `the command: ${prev.source.command}`}` : ""}\nIts old view:\n${prev.html}`
         : ""
     : "";
   return [earlier, `Change it as asked, keeping what still fits and everything those requests asked for that the change doesn't override: ${change}`, legacy].filter(Boolean).join("\n\n");

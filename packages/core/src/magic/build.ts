@@ -187,7 +187,7 @@ export async function buildWidget(o: BuildOptions): Promise<BuildResult> {
   let verdict = await verifyWidget(w);
   const repairs: string[] = [];
   for (let i = 0; !verdict.ok && i < (o.maxRepairs ?? 2) && !o.signal?.aborted; i++) {
-    const reason = `cmd checked the window and found problems. Fix them in the files, run the checks again, then finish with one short sentence.\n\n${verdictText(verdict)}`;
+    const reason = `cmd checked the widget and found problems. Fix them in the files, run the checks again, then finish with one short sentence.\n\n${verdictText(verdict)}`;
     repairs.push(reason);
     emit({ type: "repair", reason: verdict.problems[0] ?? "problems", at: at() });
     messages.push({ role: "assistant", content: summary || "(done)" }, { role: "user", content: reason });

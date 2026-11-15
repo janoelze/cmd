@@ -21,7 +21,7 @@ export interface WidgetIdentity {
 export const WIDGET_QUERY_LIMIT = 1000;
 
 /**
- * The windows socket for one run of a window's data.ts: none for a manifest that
+ * The widgets socket for one run of a window's data.ts: none for a manifest that
  * declares no `events` (it has nothing to read), else a token, which `done()` revokes.
  */
 export function runSocket(tokens: Pick<WidgetTokens, "issue" | "revoke">, path: string | null, id: WidgetIdentity): { socket: { path: string; token: string } | null; done: () => void } {

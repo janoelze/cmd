@@ -36,7 +36,7 @@ export interface WindowType<S extends Record<string, unknown> = Record<string, u
   iconUrl?: string;
   /** The plugin that adds it. */
   plugin?: string;
-  /** Its plugin comes with cmd: New… and New… list it with cmd's own. */
+  /** Its plugin comes with cmd: Settings → Plugins and New… list it with cmd's own. */
   builtin?: boolean;
   /**
    * "window" (default): where you work; File menu, `open`, routing.

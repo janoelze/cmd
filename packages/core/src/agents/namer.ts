@@ -75,13 +75,13 @@ the data model, then how agent sessions get names → Session names
 marketing videos recorded with scripted tours → Tours
 asking for notification permission in the app → Notify permission
 the Navigator's recent sessions not filtered by workspace → Recent by Workspace
-magic windows using the agents' status indicator → Window status lights
+magic widgets using the agents' status indicator → Widget status lights
 the latest update doesn't start → Broken update
 icons too small, retina → Icon sizes
 the release CI takes 20 minutes → Slow release CI
 the "hack the planet" SVG in an empty workspace → Hack the planet
 remove the gopher link from the navigation → Gopher link
-New… ⌘W e2e test is flaky → Flaky ⌘W test
+the Widget Library ⌘W e2e test is flaky → Flaky ⌘W test
 a notification showed JSON → JSON in notification
 /release, then a changelog whose news is JSON windows → Release
 "hi", "test", "/clear", "just read a few files" → null`;

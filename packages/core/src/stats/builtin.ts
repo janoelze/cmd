@@ -414,7 +414,7 @@ export const BUILTIN_STATS: StatDef[] = [
     id: "app.windows",
     version: 1,
     title: "Windows opened",
-    description: "Windows and windows opened, by kind.",
+    description: "Windows opened, by kind.",
     kind: "count",
     unit: "count",
     dims: [{ id: "kind", title: "Kind" }, workspace],

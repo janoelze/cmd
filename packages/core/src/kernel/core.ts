@@ -353,7 +353,7 @@ export class Core {
     return o.path ? this.workspaces.match(o.path) : this.workspaces.home();
   }
 
-  /** Count a window someone opened (not restored ones) for usage stats; a window changes New…. */
+  /** Count a window someone opened (not restored ones) for usage stats; a made window changes what New… lists. */
   #opened<W extends AppWindow | null>(w: W): W {
     if (w) this.usage.window(w.kind);
     if (w && this.windowTypes.get(w.kind)?.role === "widget") this.library.changed();

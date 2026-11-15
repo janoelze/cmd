@@ -88,7 +88,7 @@ export function defaultNet(credentials?: Credentials): string[] {
  * SBPL profile: everything allowed except writes outside `tmp`, the private
  * paths (also .env files and worktree instances' private files), a few
  * binaries, and the network: only Unix sockets (DNS through mDNSResponder, the
- * windows socket) and TCP to `net` (sandbox-exec can't match host names, so
+ * widgets socket) and TCP to `net` (sandbox-exec can't match host names, so
  * Deno's --allow-net filters hosts). With credentials, the CLIs' own config
  * folders stay readable and writable (their caches live there) and, with
  * keychain, the login keychain and /usr/bin/security (how gh and glab fetch

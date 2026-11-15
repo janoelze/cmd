@@ -169,7 +169,7 @@ export class WindowOps {
     return windows.list().find((x) => x.id === w.id) ?? w;
   }
 
-  /** A Magic window's window is still in New…. */
+  /** A Magic window's folder is still kept. */
   #widgetKept(w: AppWindow): boolean {
     const id = w.state.widgetId;
     return typeof id === "string" && this.#core.magic.library().some((e) => e.id === id);

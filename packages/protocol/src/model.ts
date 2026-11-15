@@ -334,7 +334,10 @@ export interface WindowTypeInfo {
   tags?: string[];
 }
 
-/** A window in New… (docs/16-widgets.md): a built-in window type, one a plugin adds, or one made with Magic. */
+/**
+ * A row in New… (docs/16-widgets.md): a built-in window type, one a plugin adds, or one made with Magic.
+ * WidgetEntry is its wire name (widget.list, the widget.library event); it only names the type.
+ */
 export interface WidgetEntry {
   /** "magic:<window id>" for windows made with Magic, "type:<kind>" for built-in windows and plugins' windows. */
   ref: string;

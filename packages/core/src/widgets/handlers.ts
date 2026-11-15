@@ -20,8 +20,8 @@ export const widgetHandlers = (core: CoreContext) =>
       return core.library.entries().find((e) => e.ref === `magic:${id}`)!;
     },
     "widget.delete": (p) => (core.magic.deleteWidget(magicRef(p.ref)), null),
-    // A window's data.ts says it on the windows socket (kernel/server.ts), not here.
+    // A window's data.ts says it on the widgets socket (kernel/server.ts), not here.
     "widget.hello": () => {
-      throw new Error("widget.hello is for the windows socket");
+      throw new Error("widget.hello is for the widgets socket");
     },
   });
