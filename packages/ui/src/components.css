@@ -1761,39 +1761,60 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 .ui-theme-preview[data-size="sm"] .ui-theme-preview-line { height: 2px; }
 .ui-theme-preview[data-size="sm"] .ui-theme-preview-swatches { display: none; }
 
-/* ThemeCard and ThemeGrid (theme-preview.tsx): a theme to choose, as Settings → Appearance's
-   gallery shows them. The card is a group's surface around a large preview; its pick button
-   covers it whole, and its actions sit above that. In use: the accent ring and a check. */
-.ui-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--control-h-lg) * 4.5), 1fr)); gap: var(--space-2); }
-.ui-theme-card {
+/* ThemeCard and ThemeGrid (theme-preview.tsx): a theme to choose, as a swatch with its name under
+   it. The swatch is the one surface, in the theme's colours (--tp-*) with a single edge; the card
+   has no frame. Its pick button covers it whole, and its menu and button sit above that. In use:
+   a ring in the accent outside the swatch (a gap of nothing between), a check on its corner in the
+   accent, the name in bold, so it reads even where the accent is muted. */
+.ui-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--control-h-lg) * 4), 1fr)); gap: var(--space-4) var(--space-3); }
+.ui-theme-card { position: relative; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
+.ui-theme-card-pick { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; background: none; outline: none; cursor: default; }
+.ui-theme-swatch {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1-5);
-  min-width: 0;
-  padding: var(--space-1-5);
-  border-radius: calc(var(--radius) + var(--space-1-5));
-  background: var(--group-bg);
-  box-shadow: inset 0 0 0 1px var(--group-edge);
-  transition: box-shadow var(--dur-fast) var(--ease);
+  justify-content: center;
+  gap: var(--space-1);
+  aspect-ratio: 16 / 10;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--tp-bg);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color var(--dur-fast) var(--ease);
 }
-.ui-theme-card[data-pick]:hover { box-shadow: inset 0 0 0 1px var(--control-edge); }
-.ui-theme-card[data-selected], .ui-theme-card[data-selected]:hover { box-shadow: inset 0 0 0 2px var(--accent); }
-.ui-theme-card:has(> .ui-theme-card-pick:focus-visible) { box-shadow: var(--input-ring); }
-.ui-theme-card-pick { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: inherit; background: none; outline: none; cursor: default; }
-/* A card's preview is shorter than a lone lg one, so a long gallery stays a few screens. */
-.ui-theme-card > .ui-theme-preview .ui-theme-preview-window { height: 64px; }
-.ui-theme-card-blank { display: block; height: calc(64px + var(--space-1) + 8px); border-radius: var(--radius); background: var(--recess); box-shadow: inset 0 0 0 1px var(--recess-edge); }
-.ui-theme-card[data-dim] > .ui-theme-preview, .ui-theme-card[data-dim] .ui-theme-card-name { opacity: var(--disabled-opacity); }
+.ui-theme-swatch[data-blank] { background: var(--recess); }
+.ui-theme-swatch-lights { position: absolute; top: var(--space-2); left: var(--space-3); display: flex; gap: var(--space-1); }
+.ui-theme-swatch-lights i { width: 5px; height: 5px; border-radius: var(--radius-pill); }
+.ui-theme-swatch-line { display: flex; gap: var(--space-1); height: 4px; }
+.ui-theme-swatch-line b { border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tp-fg) 70%, transparent); }
+.ui-theme-card[data-pick]:hover .ui-theme-swatch { outline-color: var(--control-edge); }
+.ui-theme-card[data-selected] .ui-theme-swatch, .ui-theme-card[data-selected]:hover .ui-theme-swatch { outline-color: var(--accent); }
+.ui-theme-card:has(> .ui-theme-card-pick:focus-visible) .ui-theme-swatch { box-shadow: inset 0 0 0 1px var(--separator), var(--input-ring); }
+.ui-theme-swatch-check {
+  position: absolute;
+  top: var(--space-1-5);
+  right: var(--space-1-5);
+  display: grid;
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border-radius: var(--radius-pill);
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--tp-bg);
+}
+.ui-theme-card[data-dim] .ui-theme-swatch, .ui-theme-card[data-dim] .ui-theme-card-name { opacity: var(--disabled-opacity); }
 .ui-theme-card-text { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; padding: 0 var(--space-0-5); }
 .ui-theme-card-title { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--control-h-sm); }
-.ui-theme-card-name { min-width: 0; font: 500 var(--text-base) / 1.25 var(--font-ui); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-theme-card-check { flex: none; display: flex; color: var(--accent); }
+.ui-theme-card-name { min-width: 0; font: 400 var(--text-sm) / 1.25 var(--font-ui); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-theme-card[data-selected] .ui-theme-card-name { font-weight: 600; }
 .ui-theme-card-menu { position: relative; z-index: 2; flex: none; display: flex; margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) calc(var(--space-1) * -1) auto; }
-.ui-theme-card-meta { display: flex; align-items: center; gap: var(--space-1); min-width: 0; font: var(--text-sm) var(--font-ui); color: var(--text-dim); white-space: nowrap; }
+.ui-theme-card-meta { display: flex; align-items: center; gap: var(--space-1); min-width: 0; font: var(--text-xs) var(--font-ui); color: var(--text-dim); white-space: nowrap; }
 .ui-theme-card-meta .ui-badge { flex: none; }
 .ui-theme-card-meta > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ui-theme-card-note { font: var(--text-sm) / 1.35 var(--font-ui); color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ui-theme-card-note { font: var(--text-xs) / 1.35 var(--font-ui); color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ui-theme-card-note[data-tone="danger"] { color: var(--danger); }
 /* The button sits at the card's foot, so a row of cards lines theirs up. */
 .ui-theme-card-action { position: relative; z-index: 2; display: flex; flex-direction: column; margin-top: auto; }

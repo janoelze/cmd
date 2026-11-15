@@ -2,7 +2,7 @@
 // window (a title bar with its three lights, a prompt in the accent, a few lines of text, a
 // cursor) on the theme's terminal background, and its terminal colours as a strip of swatches.
 // Settings → Appearance draws one per theme, built in, installed or in the community index (whose
-// entries carry only these colours), on a ThemeCard in a ThemeGrid. The colours are the theme's, not tokens: they arrive as
+// entries carry only these colours); its gallery draws ThemeCards, a calmer swatch of the same colours. The colours are the theme's, not tokens: they arrive as
 // custom properties on the element, so no theme leaks into the page around it.
 
 import type { CSSProperties, ReactNode } from "react";
@@ -68,21 +68,23 @@ export function ThemePreview({ colors: c, size = "md", swatchNames, label }: The
 }
 
 export interface ThemeCardProps {
-  /** The theme's colours; null: a theme file cmd can't read (a blank where the preview would be). */
+  /** The theme's colours; null: a theme file cmd can't read (an empty swatch). */
   colors: ThemePreviewColors | null;
   title: string;
+  /** More about it, as the swatch's tooltip (a community theme's description). */
+  tip?: string;
   /** Under the title: Installed, Blocked. */
   badge?: ReactNode;
   /** One dim line under the title, after the badge: who made it. */
   meta?: ReactNode;
-  /** Under that, up to two lines: what it is, or what's wrong (`noteTone`). The whole text is its tooltip. */
+  /** Under that, up to two lines: what's wrong (`noteTone`). The whole text is its tooltip. */
   note?: string;
   noteTone?: "dim" | "danger";
-  /** The theme in use: an accent ring and a check. */
+  /** The theme in use: a ring in the accent around the swatch, a check on its corner, the name in bold. */
   selected?: boolean;
   /** Choose it: the whole card is one radio button (in a ThemeGrid with `pick`). Absent, the card only shows. */
   onSelect?: () => void;
-  /** The theme can't be used now (blocked, broken): its preview and title fade. */
+  /** The theme can't be used now (blocked, broken): its swatch and title fade. */
   dim?: boolean;
   /** At the end of the title's line, above the card's own press: a ⋯ menu button. */
   menu?: ReactNode;
@@ -93,21 +95,46 @@ export interface ThemeCardProps {
 }
 
 /**
- * A theme to choose: its preview (lg) with the title, a mark when it's in use, and room for a badge,
- * a line about it, a menu and a button. With `onSelect`, pressing anywhere on the card chooses it;
+ * A theme to choose, as a swatch with its name under it (like macOS's wallpaper picker): one
+ * rounded surface in the theme's background with its window lights and a few lines of code in
+ * its accent and text colours, no frame around it. In use: a ring in the accent, a check on the
+ * swatch's corner and the name in bold. With `onSelect`, pressing anywhere on the card chooses it;
  * its menu and button sit above that press. Settings → Appearance's gallery is a ThemeGrid of these.
  */
-export function ThemeCard({ colors, title, badge, meta, note, noteTone = "dim", selected, onSelect, dim, menu, action, ...data }: ThemeCardProps) {
+export function ThemeCard({ colors: c, title, tip, badge, meta, note, noteTone = "dim", selected, onSelect, dim, menu, action, ...data }: ThemeCardProps) {
+  const at = (i: number) => c?.colors[i] ?? c?.accent;
+  const style = c ? ({ "--tp-bg": c.background, "--tp-fg": c.foreground, "--tp-accent": c.accent } as CSSProperties) : undefined;
   return (
     <div {...data} className="ui-theme-card" data-selected={selected || undefined} data-dim={dim || undefined} data-pick={onSelect ? true : undefined}>
       {onSelect && <button type="button" className="ui-theme-card-pick" role="radio" aria-checked={!!selected} aria-label={title} onClick={onSelect} />}
-      {colors ? <ThemePreview size="lg" colors={colors} /> : <span className="ui-theme-card-blank" />}
+      <span className="ui-theme-swatch" style={style} data-blank={c ? undefined : true} title={tip}>
+        {c && (
+          <>
+            <span className="ui-theme-swatch-lights">
+              <i style={{ background: at(0) }} />
+              <i style={{ background: at(2) }} />
+              <i style={{ background: at(1) }} />
+            </span>
+            <span className="ui-theme-swatch-line">
+              <b style={{ background: "var(--tp-accent)", width: "18%" }} />
+              <b style={{ background: at(1), width: "34%" }} />
+            </span>
+            <span className="ui-theme-swatch-line">
+              <b style={{ width: "62%" }} />
+            </span>
+            <span className="ui-theme-swatch-line">
+              <b style={{ background: at(3), width: "26%" }} />
+              <b style={{ width: "30%" }} />
+            </span>
+          </>
+        )}
+        {selected && <span className="ui-theme-swatch-check">{iconNode("check", 10, "bold")}</span>}
+      </span>
       <span className="ui-theme-card-text">
         <span className="ui-theme-card-title">
           <span className="ui-theme-card-name" title={title}>
             {title}
           </span>
-          {selected && <span className="ui-theme-card-check">{iconNode("check-circle", 14, "fill")}</span>}
           {menu && <span className="ui-theme-card-menu">{menu}</span>}
         </span>
         {(badge || meta) && (
@@ -128,7 +155,7 @@ export function ThemeCard({ colors, title, badge, meta, note, noteTone = "dim", 
 }
 
 /**
- * ThemeCards in as many columns as fit (two in Settings at its narrowest). With `pick` (what is
+ * ThemeCards in as many columns as fit (four in Settings at its default width, three at its narrowest). With `pick` (what is
  * chosen, "Dark theme"), the cards are one radio group.
  */
 export function ThemeGrid({ pick, children }: { pick?: string; children: ReactNode }) {

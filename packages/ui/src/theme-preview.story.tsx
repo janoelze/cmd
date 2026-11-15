@@ -65,7 +65,7 @@ export const Gallery = () => {
           />
         ))}
         <ThemeCard colors={null} title="my-theme" badge={<Badge size="sm" tone="danger">Can't Use</Badge>} note="colors.bg: must be a colour like #1e1e2e." noteTone="danger" dim menu={<IconButton icon="dots-three" size="sm" label="More" />} />
-        <ThemeCard colors={colorsOf(dark[4]!)} title="Sunrise Over the Harbour at Low Tide" meta="Jan" note="Soft greens and sand, for mornings by the water." action={<Button size="sm">Install</Button>} />
+        <ThemeCard colors={colorsOf(dark[4]!)} title="Low Tide" meta="Jan" tip="Soft greens and sand, for mornings by the water." action={<Button size="sm">Install</Button>} />
       </ThemeGrid>
     </div>
   );

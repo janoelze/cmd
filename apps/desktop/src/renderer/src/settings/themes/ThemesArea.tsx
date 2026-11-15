@@ -173,8 +173,9 @@ export function ThemesArea({ state, chosen, appearance, onUse, confirm, menu, re
                     colors={e.preview}
                     title={e.title}
                     meta={e.author}
-                    note={block ?? error ?? e.description}
-                    noteTone={block || error ? "danger" : "dim"}
+                    tip={e.description}
+                    note={block ?? error}
+                    noteTone="danger"
                     dim={!!block}
                     badge={
                       block ? (

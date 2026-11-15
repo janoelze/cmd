@@ -102,7 +102,8 @@ it("ends the gallery with the community's themes of its appearance: install with
   const el = await mount({ client: api, onInstalled, appearance: "dark" });
   expect(titles(community(el))).toEqual(["Ember", "Flash"]); // Harbor is yours already
   expect(ids(gallery(el)).slice(-2)).toEqual(["kai.ember", "evil.flash"]); // after the built-in ones
-  expect(community(el)[0]!.textContent).toMatch(/Ember.*Kai.*Warm browns/);
+  expect(community(el)[0]!.textContent).toMatch(/Ember.*Kai/);
+  expect(community(el)[0]!.querySelector(".ui-theme-swatch")!.getAttribute("title")).toMatch(/^Warm browns/); // the description is its tooltip
   expect(community(el)[1]!.textContent).toMatch(/Flash.*Unavailable.*It flashes/);
   expect(button(community(el)[1]!, "Install")).toBeUndefined();
   await act(async () => button(community(el)[0]!, "Install")!.click());
