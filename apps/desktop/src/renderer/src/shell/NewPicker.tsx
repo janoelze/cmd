@@ -57,14 +57,14 @@ export function NewPicker({ run, onClose, closing }: { run: (id: CommandId) => v
         footer={
           <>
             <span>
-              <kbd>↑↓</kbd> move
+              <Keys k="↑↓" /> move
             </span>
             <span>
-              <kbd>↵</kbd> open
+              <Keys k="↵" /> open
             </span>
             {items.some((it) => it.actions) && (
               <span>
-                <kbd>⌃↵</kbd> actions
+                <Keys k="⌃↵" /> actions
               </span>
             )}
           </>
