@@ -38,7 +38,7 @@ registerWindowView({
     const placeholder = w.title === "Magic Widget" || w.title === "Magic";
     // The icon the build picked (manifest.json), else the type's sparkle.
     const icon = stateStr(w, "icon");
-    return { name: placeholder ? stateStr(w, "prompt") || "New Widget" : w.title, place, kind: null, icon: isIconName(icon) ? icon : undefined };
+    return { name: placeholder ? stateStr(w, "prompt") || "Magic" : w.title, place, kind: null, icon: isIconName(icon) ? icon : undefined };
   },
   // Change, Refresh and Stop have no buttons on the window (nothing covers a
   // widget): they are here, on right-click in the widget or its title bar, and
@@ -49,10 +49,10 @@ registerWindowView({
     const hasData = !!(w.state.source || w.state.hasData);
     const health = w.state.health as { ok?: boolean } | undefined;
     const problems = Array.isArray(w.state.problems) && w.state.problems.length > 0;
-    if (phase === "working") return [{ label: "Stop", run: () => a()?.stop?.() }, { label: "Edit Widget (⌘E)", run: () => setEditing(w.id, true) }];
+    if (phase === "working") return [{ label: "Stop", run: () => a()?.stop?.() }, { label: "Edit Window (⌘E)", run: () => setEditing(w.id, true) }];
     return [
       ...(phase === "ready" || stateStr(w, "html") ? [{ label: "Change…", run: () => a()?.change?.() }] : []),
-      ...(phase !== "empty" ? [{ label: "Edit Widget (⌘E)", run: () => setEditing(w.id, true) }] : []),
+      ...(phase !== "empty" ? [{ label: "Edit Window (⌘E)", run: () => setEditing(w.id, true) }] : []),
       ...(hasData ? [{ label: "Refresh Now", run: () => a()?.refresh?.() }, refreshEvery(w)] : []),
       ...(w.state.widgetId && hasData ? [{ label: "Mute Notifications", checked: !!w.state.muted, run: () => void cmd.call("magic.mute", { id: w.id, muted: !w.state.muted }) }] : []),
       ...((health && health.ok === false) || problems || w.state.error ? [{ label: "Fix It", run: () => void cmd.call("magic.fix", { id: w.id }) }] : []),
@@ -62,7 +62,7 @@ registerWindowView({
     const prompt = stateStr(w, "prompt");
     return [
       ...(prompt ? [{ label: "Copy Request", run: () => copy(prompt) }] : []),
-      ...(stateStr(w, "html") ? [{ label: "Copy Widget HTML", run: () => copy(stateStr(w, "html")!) }] : []),
+      ...(stateStr(w, "html") ? [{ label: "Copy HTML", run: () => copy(stateStr(w, "html")!) }] : []),
     ];
   },
 });

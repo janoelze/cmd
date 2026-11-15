@@ -4,7 +4,7 @@ import { isSummary, summaryText, type Agent, type AppWindow, type PaneId, type S
 import { toast } from "@cmd/ui";
 import { cmd } from "./bridge.ts";
 import { getState, setUi } from "./store.ts";
-import { isWidget, under } from "./model.ts";
+import { isGlanceable, under } from "./model.ts";
 import { windowStatus } from "./windowActions.ts";
 import { select, selected } from "./selection.ts";
 import type { OpenFrom } from "../../../shared/ipc.ts";
@@ -102,7 +102,7 @@ export async function closePane(paneId: PaneId): Promise<void> {
       if (!ok) return;
     }
     await cmd.call("window.close", { id: paneId });
-    if (isWidget(win)) removedFromDesk(win);
+    if (isGlanceable(win)) removedFromDesk(win);
     return;
   }
   const pane = s.panes.get(paneId);
@@ -122,7 +122,7 @@ export async function closePane(paneId: PaneId): Promise<void> {
 }
 
 /**
- * A widget made with Magic left the board but stays in the library
+ * A window made with Magic was closed but is kept for New…
  * (docs/16-widgets.md): say so the first time, with a way back. Drafts that
  * never built are gone with their window, so they say nothing.
  */
@@ -130,7 +130,7 @@ function removedFromDesk(win: AppWindow): void {
   const widgetId = typeof win.state.widgetId === "string" ? win.state.widgetId : null;
   if (!widgetId || !win.state.revision || getState().ui["widgets.removedHint"]) return;
   setUi("widgets.removedHint", true);
-  toast(`Removed “${win.title}” from the board. It's in your Library.`, {
+  toast(`Closed “${win.title}”. It's in New… under Made by you.`, {
     icon: "sparkle",
     duration: 8000,
     action: { label: "Undo", run: () => void addWidget(`magic:${widgetId}`, win.workspaceId).catch(() => {}) },

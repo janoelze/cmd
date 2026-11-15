@@ -6,7 +6,7 @@ import type { ActionsList, AppWindow, GitPlace, WorkspaceId, WindowId, Workspace
 import { cmd } from "../../lib/bridge.ts";
 import { addWidget, selectPane } from "../../lib/actions.ts";
 import { getWorkspaceView, getState } from "../../lib/store.ts";
-import { goTo } from "../../lib/widgets.ts";
+import { goTo } from "../../lib/windows.ts";
 
 /** The last action run, for Run Last Action Again; never a risky one (that asks each time). */
 let last: { root: string; action: WorkspaceAction; workspaceId: WorkspaceId } | null = null;

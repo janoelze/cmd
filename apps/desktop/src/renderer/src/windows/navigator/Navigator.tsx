@@ -40,7 +40,7 @@ export function NavigatorView({ win }: WindowViewProps) {
   return data ? <Navigator {...data} key={win.id} /> : null;
 }
 
-const TITLES: Record<Section, string> = { needs: "Needs you", agents: "Agents", windows: "Windows", widgets: "Widgets" };
+const TITLES: Record<Section, string> = { needs: "Needs you", agents: "Agents", windows: "Windows" };
 
 function Navigator(p: NavigatorData) {
   countRender("Navigator");

@@ -1,4 +1,4 @@
-// Workspace Actions, a built-in widget (docs/39): how to run the project in
+// Workspace Actions, a built-in window (docs/39): how to run the project in
 // this workspace's folder (or the one the widget was given), from its own files,
 // grouped by what they do, the main one first. A click runs one in its own
 // terminal (a server already running: goes to it); risky ones ask first;
@@ -19,7 +19,7 @@ import { showContextMenu } from "../../lib/context.ts";
 import { useAiStatus } from "../../ai/status.ts";
 import { shortPath } from "../../lib/model.ts";
 import { onActionsChanged, useStore } from "../../lib/store.ts";
-import { durationText, goTo, setWidgetState, useWidgetStatus } from "../../lib/widgets.ts";
+import { durationText, goTo, setWidgetState, useWidgetStatus } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 
 const KIND: Record<ActionKind, { title: string; icon: IconName }> = {

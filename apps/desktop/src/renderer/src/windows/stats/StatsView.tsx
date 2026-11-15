@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StatQuery, StatResult, StatsEvent } from "@cmd/protocol";
 import { cmd } from "../../lib/bridge.ts";
-import { scopeOf } from "../../lib/widgets.ts";
+import { scopeOf } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 import { StatDetail, Stats, type StatsData, type StatsRange } from "./Stats.tsx";
 

@@ -1,4 +1,4 @@
-// Live Diff, a built-in widget (docs/16-widgets.md): across worktrees when agents work in
+// Live Diff, a built-in window (docs/16-widgets.md): across worktrees when agents work in
 // several checkouts of the repository (Activity.tsx, docs/53); else the uncommitted changes in
 // a folder's repository (git.status for the files, git.diff for their lines),
 // current as you work: at once when git's index or HEAD changes (stage, commit,
@@ -14,7 +14,7 @@ import { onFsChanged, useStoreValue } from "../../lib/store.ts";
 import { shortPath } from "../../lib/model.ts";
 import { stateStr, type WindowViewProps } from "../registry.ts";
 import { parseDiff, type FileDiff } from "./diff.ts";
-import { useWidgetStatus } from "../../lib/widgets.ts";
+import { useWidgetStatus } from "../../lib/windows.ts";
 import { ActivityView, type Lane } from "./Activity.tsx";
 import { lanesOf, useWorktrees } from "./worktrees.ts";
 

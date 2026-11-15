@@ -8,7 +8,7 @@ import { shortPath } from "../../lib/model.ts";
 import { ActionsView } from "./ActionsView.tsx";
 import { actionsRootOf, lastLists } from "./workspaceActions.ts";
 import { getState } from "../../lib/store.ts";
-import { setWidgetState } from "../../lib/widgets.ts";
+import { setWidgetState } from "../../lib/windows.ts";
 import { registerWindowView } from "../registry.ts";
 
 // Workspace Actions: the title bar names the folder (or worktree) they're for; its

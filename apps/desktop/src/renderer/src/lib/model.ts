@@ -144,6 +144,9 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
     const sa = SECTIONS.indexOf(sectionOf(a));
     const sb = SECTIONS.indexOf(sectionOf(b));
     if (sa !== sb) return sa - sb;
+    const ga = isGlanceable(a.win);
+    const gb = isGlanceable(b.win);
+    if (ga !== gb) return ga ? 1 : -1;
     const ba = RANK[bucketOf(a.urgent)];
     const bb = RANK[bucketOf(b.urgent)];
     if (ba !== bb) return ba - bb;
@@ -153,18 +156,18 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
 }
 
 /** Sidebar sections of the open rows, in display order. */
-export const SECTIONS = ["needs", "agents", "windows", "widgets"] as const;
+export const SECTIONS = ["needs", "agents", "windows"] as const;
 export type Section = (typeof SECTIONS)[number];
 
-/** A widget, not a window (docs/16-widgets.md): its type says so; Magic widgets also before the types load. */
-export function isWidget(w: AppWindow | null | undefined): boolean {
+/** A glanceable window (docs/16-widgets.md): its type says so; Magic windows also before the types load. They sort after the work windows. */
+export function isGlanceable(w: AppWindow | null | undefined): boolean {
   return !!w && (w.kind === "magic" || typeFor(w.kind)?.role === "widget");
 }
 
-/** Needs you: an agent (or one of its workers) waiting for input. Else agents, then windows, then widgets. */
+/** Needs you: an agent (or one of its workers) waiting for input. Else agents, then windows (glanceable ones last). */
 export function sectionOf(r: SidebarRow): Section {
   if (r.urgent && bucketOf(r.urgent) === "needs") return "needs";
-  return r.agent ? "agents" : isWidget(r.win) ? "widgets" : "windows";
+  return r.agent ? "agents" : "windows";
 }
 
 /** Waiting on you: an agent needing input, or a window's urgent attention marker (window outline). */

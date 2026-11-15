@@ -34,7 +34,7 @@ function inspectorMenu(w: AppWindow): MenuEntry {
     label: at ? "Inspector" : "Open Inspector",
     enabled: hasPage(w),
     submenu: [
-      { label: "In New Window", checked: at === "window", run: open("window") },
+      { label: "In Separate Window", checked: at === "window", run: open("window") },
       { label: "In This Window", checked: at === "inside", run: open("inside") },
       ...(at ? ["-" as const, { label: "Close Inspector", run: () => void closeInspector(w).catch(() => {}) }] : []),
     ],

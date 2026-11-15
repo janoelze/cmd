@@ -39,7 +39,7 @@ const welcome: OnboardingStep = {
       items={[
         { icon: "layout", title: "A workspace per project", description: "Terminals, agents, a browser and an editor as windows, in a grid, a strip or on a canvas." },
         { icon: "terminal-window", title: "Agents in your terminals", description: "Claude Code and Codex show up in any terminal. The one that needs you is on top." },
-        { icon: "magic-wand", title: "Magic widgets", description: "Ask for a window, like your open merge requests, and an agent builds it." },
+        { icon: "sparkle", title: "Make windows with Magic", description: "Ask for a window, like your open merge requests, and an agent builds it." },
         { icon: "command", title: "Everything on ⌘K", description: "Windows, sessions and commands, one keystroke away." },
       ]}
     />

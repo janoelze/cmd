@@ -1,4 +1,4 @@
-// The Resources widget, Resources
+// The Resources window, Resources
 // with stand-in samples: a busy workspace, one terminal, every workspace, nothing
 // running, loading, and every size.
 

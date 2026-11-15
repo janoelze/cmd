@@ -3,7 +3,7 @@
 // While the agent builds, its current step shows (every tool call too with
 // magic.showSteps), in the footer with Stop once there is a widget to keep
 // showing; the widget appears only once its frame has painted it.
-// ⌘E (and "Edit Widget" in its menu) turns the window to its edit view
+// ⌘E (and "Edit Window" in its menu) turns the window to its edit view
 // (MagicEditor): changes and versions, settings, files, health. The widget
 // runs in a sandboxed frame (cmd-widget://, see the main process), fed with
 // theme tokens, its data and its saved cmd.state. Data that stops coming shows
@@ -221,7 +221,7 @@ export function Ask(p: { text: string; onText: (t: string) => void; onAsk: (prom
       state={{
         kind: "empty",
         icon: "sparkle",
-        title: "New Widget",
+        title: "Magic",
         text: "Ask for something to keep an eye on: a question, a URL, some JSON, a command.",
         action: (
           <Stack gap={2}>
@@ -234,7 +234,7 @@ export function Ask(p: { text: string; onText: (t: string) => void; onAsk: (prom
               error={p.error}
               placeholder="What do you want to see?"
               autoFocus={p.autoFocus}
-              aria-label="Ask for a widget"
+              aria-label="Ask for a window"
             />
             {p.needsAi && (
               <Callout
@@ -247,7 +247,7 @@ export function Ask(p: { text: string; onText: (t: string) => void; onAsk: (prom
                   </Button>
                 }
               >
-                An AI model builds widgets. Connect Anthropic or OpenAI first.
+                An AI model builds windows. Connect Anthropic or OpenAI first.
               </Callout>
             )}
             <List>
@@ -370,7 +370,7 @@ function StepRow({ step }: { step: MagicStep }) {
 // ── ready: the widget ───────────────────────────────────
 
 /**
- * "Play media from …?": the person allows or declines the widget's origins,
+ * "Play media from …?": the person allows or declines the window's origins,
  * once per window. It covers the widget (still loaded underneath) until answered.
  */
 export function mediaRequest(origins: string[], onAnswer: (allow: boolean) => void): ViewStateSpec {
@@ -380,7 +380,7 @@ export function mediaRequest(origins: string[], onAnswer: (allow: boolean) => vo
     kind: "empty",
     icon: "monitor-play",
     title: `Play media from ${named}?`,
-    text: "This widget streams audio, video or images from the web. They stay blocked until you allow them.",
+    text: "This window streams audio, video or images from the web. They stay blocked until you allow them.",
     action: (
       <>
         <Button onClick={() => onAnswer(false)}>Don't Allow</Button>
@@ -398,7 +398,7 @@ function runtimeRequest(onAnswer: (yes: boolean) => void): ViewStateSpec {
     kind: "empty",
     icon: "arrow-circle-down",
     title: "Download Deno?",
-    text: "Widgets with live data need it. It's 40 MB, downloaded once.",
+    text: "Windows with live data need it. It's 40 MB, downloaded once.",
     action: (
       <>
         <Button onClick={() => onAnswer(false)}>Not Now</Button>

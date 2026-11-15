@@ -2,7 +2,7 @@
 
 import type { AppWindow } from "@cmd/protocol";
 import { StatsView } from "./StatsView.tsx";
-import { scopeMenu, scopeOf, scopeLabel } from "../../lib/widgets.ts";
+import { scopeMenu, scopeOf, scopeLabel } from "../../lib/windows.ts";
 import { registerWindowView } from "../registry.ts";
 
 const statsMenu = (w: AppWindow) => scopeMenu(w.id, scopeOf(w.state.scope));

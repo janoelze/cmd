@@ -11,7 +11,7 @@ import { notificationOf, type AppNotification } from "@cmd/protocol";
 import { copy } from "../../lib/actions.ts";
 import { showContextMenu } from "../../lib/context.ts";
 import { subscribeData, useStore } from "../../lib/store.ts";
-import { goTo, scopeOf } from "../../lib/widgets.ts";
+import { goTo, scopeOf } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 import { shortAgo } from "../../components/SidebarRows.tsx";
 

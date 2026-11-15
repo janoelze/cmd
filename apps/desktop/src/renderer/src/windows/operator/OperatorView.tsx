@@ -14,7 +14,7 @@ import { useAiStatus } from "../../ai/status.ts";
 import { showSetup } from "../../onboarding/Onboarding.tsx";
 import { getState, getWorkspaceView, useStoreValue } from "../../lib/store.ts";
 import { ago, fieldsOf, type SidebarRow } from "../../lib/model.ts";
-import { durationText, goTo } from "../../lib/widgets.ts";
+import { durationText, goTo } from "../../lib/windows.ts";
 import { cmd } from "../../lib/bridge.ts";
 import type { WindowViewProps } from "../registry.ts";
 import { operatorCall, useOperator } from "./operator.ts";

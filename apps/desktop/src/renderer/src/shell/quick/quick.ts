@@ -8,7 +8,7 @@ import { parseQuick, quickInWorkspace, QUICK_TITLE, type QuickCommand, type Quic
 import { toast } from "@cmd/ui";
 import { prettyAccelerator, QUICK_PREFIX, type MenuLists, type MenuState, type QuickMenuId } from "../../../../shared/commands.ts";
 import { cmd } from "../../lib/bridge.ts";
-import { goTo } from "../../lib/widgets.ts";
+import { goTo } from "../../lib/windows.ts";
 import { stateStr } from "../../windows/registry.ts";
 import { terminals } from "../../windows/terminal/terminals.ts";
 import { commandContext, type CommandContext, type Target } from "../commands/registry.ts";

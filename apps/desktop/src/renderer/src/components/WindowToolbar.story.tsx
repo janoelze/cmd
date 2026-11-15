@@ -74,7 +74,7 @@ function Events() {
 function Editor() {
   const [tab, setTab] = useState<"changes" | "settings" | "files" | "health">("changes");
   return (
-    <WindowToolbar label="Widget editor">
+    <WindowToolbar label="Window editor">
       <ToolbarSegmented
         label="Editor"
         value={tab}

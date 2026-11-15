@@ -1,4 +1,4 @@
-// Commands, a built-in widget (docs/16-widgets.md): every command the terminals
+// Commands, a built-in window (docs/16-widgets.md): every command the terminals
 // of this workspace (or all of them) ran, from the shell integration (CommandRun,
 // core/commands.ts). Running ones first, then the rest, newest first; a failed
 // one says its exit status. A click goes to its terminal; Run Again types it there.
@@ -12,7 +12,7 @@ import { copy, newTerminalIn } from "../../lib/actions.ts";
 import { showContextMenu } from "../../lib/context.ts";
 import { whereOf } from "../../lib/model.ts";
 import { useStore, subscribeData } from "../../lib/store.ts";
-import { durationText, goTo, scopeOf, useWidgetStatus } from "../../lib/widgets.ts";
+import { durationText, goTo, scopeOf, useWidgetStatus } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 import { shortAgo } from "../../components/SidebarRows.tsx";
 

@@ -1,4 +1,4 @@
-// Visualizer, a built-in widget: MilkDrop presets (butterchurn) moving to a
+// Visualizer, a built-in window: MilkDrop presets (butterchurn) moving to a
 // source of sound. Its state is the window's (core windows/builtin.ts
 // visualizerType: preset, source, cycle). The presets run in a sandboxed frame
 // (main/visualizer.ts, visualizer/frame.js), since they are code; this view
@@ -10,7 +10,7 @@ import type { AppWindow } from "@cmd/protocol";
 import { audioContext, audioRate, publishedSources, tap } from "../../lib/audio.ts";
 import type { MenuEntry } from "../../lib/context.ts";
 import { handleEmbedMessage } from "../../lib/embed.ts";
-import { setWidgetState } from "../../lib/widgets.ts";
+import { setWidgetState } from "../../lib/windows.ts";
 import { setWindowStatus } from "../../lib/windowActions.ts";
 import type { WindowViewProps } from "../registry.ts";
 import { Stage } from "@cmd/ui";

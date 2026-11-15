@@ -81,7 +81,7 @@ export function MagicEditor({ win, live, onRun, onClose }: { win: AppWindow; liv
       className="magic-edit"
       inset
       toolbar={
-      <WindowToolbar label="Widget editor">
+      <WindowToolbar label="Window editor">
         <ToolbarSegmented label="Editor" value={tab} onChange={setTab} options={TABS.map((t) => (t.value === "health" && healthBad ? { ...t, badge: <StatusDot size="sm" state="danger" /> } : t))} />
         <ToolbarSpacer />
         {working && (
@@ -89,7 +89,7 @@ export function MagicEditor({ win, live, onRun, onClose }: { win: AppWindow; liv
             <Spinner size={11} /> Working…
           </ToolbarText>
         )}
-        <ToolbarButton label="Done" shortcut="⌘E" tip="Back to the widget" onClick={onClose} />
+        <ToolbarButton label="Done" shortcut="⌘E" tip="Back to the window" onClick={onClose} />
       </WindowToolbar>
       }
     >
@@ -138,7 +138,7 @@ function Changes({ win, info, working, onRun }: { win: AppWindow; info: MagicWid
         />
         <Inline gap={2}>
           <Text size="sm" tone="dim">
-            ⏎ to send · the widget stays as it is until the change works
+            ⏎ to send · the window stays as it is until the change works
           </Text>
           <Spacer />
           <Button disabled={working} onClick={() => void cmd.call("magic.fix", { id: win.id })}>
@@ -212,7 +212,7 @@ function Settings({ win, info }: { win: AppWindow; info: MagicWidgetInfo | null 
           <FormRow
             title="Refresh"
             description="How often its data runs."
-            accessory={s.refreshByUser && m && m.refresh !== cur && <ResetButton label={`Use the widget's (${intervalLabel(m.refresh)})`} onClick={() => setRefresh(m.refresh)} />}
+            accessory={s.refreshByUser && m && m.refresh !== cur && <ResetButton label={`Use the window's (${intervalLabel(m.refresh)})`} onClick={() => setRefresh(m.refresh)} />}
           >
             <Select
               value={String(cur)}
@@ -224,7 +224,7 @@ function Settings({ win, info }: { win: AppWindow; info: MagicWidgetInfo | null 
         </FormSection>
       )}
       {m && m.config.length > 0 && (
-        <FormSection title="Widget settings">
+        <FormSection title="Window settings">
           {m.config.map((f) => (f.secret ? <SecretRow key={f.key} win={win} field={f} set={!!info?.secrets[f.key]} /> : <ConfigRow key={f.key} win={win} field={f} value={s.config?.[f.key]} />))}
         </FormSection>
       )}
@@ -245,7 +245,7 @@ function Settings({ win, info }: { win: AppWindow; info: MagicWidgetInfo | null 
       )}
       {!m && (
         <Callout tone={s.widgetId ? "warning" : "neutral"}>
-          {s.widgetId ? "The widget's manifest.json has a problem (see Health)." : "Made before widgets had settings: change it once to rebuild it as a widget."}
+          {s.widgetId ? "The widget's manifest.json has a problem (see Health)." : "Made before widgets had settings: change it once to rebuild it as a window."}
         </Callout>
       )}
     </>
@@ -282,7 +282,7 @@ function ConfigRow({ win, field, value }: { win: AppWindow; field: MagicConfigFi
 
 function SecretRow({ win, field, set }: { win: AppWindow; field: MagicConfigField; set: boolean }) {
   return (
-    <FormRow title={field.title} tip={field.key} description={field.description ?? "Kept by cmd outside the widget; only its data.ts gets it."}>
+    <FormRow title={field.title} tip={field.key} description={field.description ?? "Kept by cmd outside the window; only its data.ts gets it."}>
       <SecretField set={set} onSave={(v) => void cmd.call("magic.secret", { id: win.id, key: field.key, value: v })} />
     </FormRow>
   );
@@ -299,7 +299,7 @@ const FILE_NOTES: Record<string, string> = {
 };
 
 function Files({ info }: { info: MagicWidgetInfo | null }) {
-  if (!info) return <EmptyState compact icon="folder" title="No widget folder yet">Change it once to rebuild it as a widget.</EmptyState>;
+  if (!info) return <EmptyState compact icon="folder" title="No window folder yet">Change it once to rebuild it as a window.</EmptyState>;
   return (
     <>
       <FormSection
@@ -325,7 +325,7 @@ function Files({ info }: { info: MagicWidgetInfo | null }) {
         ))}
       </FormSection>
       <Dim>
-        Edit them in cmd or anywhere else (Claude Code too: <code>cmd widget check {info.dir}</code> runs the same checks). Saved changes show up in the widget and become a new version.
+        Edit them in cmd or anywhere else (Claude Code too: <code>cmd widget check {info.dir}</code> runs the same checks). Saved changes show up in the window and become a new version.
       </Dim>
     </>
   );
@@ -352,7 +352,7 @@ function Health({ win, live }: { win: AppWindow; live: MagicLive }) {
   const now = Date.now();
   const broken = h?.ok === false || !!s.problems?.length || !!s.error;
   const fix = (
-    <Button size="sm" variant="primary" disabled={s.phase === "working"} onClick={() => void cmd.call("magic.fix", { id: win.id })} data-tip="The agent gets the error and the widget's files.">
+    <Button size="sm" variant="primary" disabled={s.phase === "working"} onClick={() => void cmd.call("magic.fix", { id: win.id })} data-tip="The agent gets the error and the window's files.">
       Fix It
     </Button>
   );
@@ -360,7 +360,7 @@ function Health({ win, live }: { win: AppWindow; live: MagicLive }) {
     <>
       <FormSection title="Data" aside={hasData && <LinkButton onClick={() => void cmd.call("magic.refresh", { id: win.id })}>Refresh Now</LinkButton>} plain>
         {!hasData ? (
-          <Callout>This widget has no data to fetch.</Callout>
+          <Callout>This window has no data to fetch.</Callout>
         ) : !h ? (
           <Callout>Not run yet.</Callout>
         ) : h.ok ? (

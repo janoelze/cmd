@@ -1,4 +1,4 @@
-// Event Stream, a developer widget (docs/16-widgets.md, docs/28): every event
+// Event Stream, a developer window (docs/16-widgets.md, docs/28): every event
 // cmd records, newest first, as it's recorded, through one live query over the
 // whole log. It knows no event types or fields: rows are drawn from whatever an
 // event carries, classes come from the core (data.explain), and the filter
@@ -15,7 +15,7 @@ import { copy } from "../../lib/actions.ts";
 import { showContextMenu } from "../../lib/context.ts";
 import { projectHue } from "../../lib/model.ts";
 import { subscribeData } from "../../lib/store.ts";
-import { goTo, useWidgetStatus } from "../../lib/widgets.ts";
+import { goTo, useWidgetStatus } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 
 /** Events kept in the list. */

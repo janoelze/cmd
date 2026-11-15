@@ -1,4 +1,4 @@
-// Resources, a built-in widget (docs/16-widgets.md): what each terminal of this
+// Resources, a built-in window (docs/16-widgets.md): what each terminal of this
 // Workspace (or every workspace) uses, CPU and memory of its whole process tree
 // (Pane.usage, sampled by the core while a UI is connected), busiest first, with
 // the last two minutes as sparklines; then cmd itself. Polled every 2 s, as the
@@ -14,7 +14,7 @@ import type { Pane as TermPane, PaneId, ProcessStat } from "@cmd/protocol";
 import { cmd } from "../../lib/bridge.ts";
 import { fieldsOf, formatBytes } from "../../lib/model.ts";
 import { useStore } from "../../lib/store.ts";
-import { goTo, scopeOf, useWidgetStatus } from "../../lib/widgets.ts";
+import { goTo, scopeOf, useWidgetStatus } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 
 const POLL_MS = 2000;

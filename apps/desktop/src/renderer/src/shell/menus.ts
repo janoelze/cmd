@@ -95,7 +95,7 @@ export function workspaceMenu(sp: Workspace): void {
   const t: Target = { workspaceId: sp.id };
   void showContextMenu([
     { label: "Show", run: () => showWorkspace(sp.id), enabled: sp.id !== here },
-    { label: "Open in New Window", run: () => showWorkspace(sp.id, { newWindow: true }), enabled: sp.id !== here },
+    { label: "Open in New App Window", run: () => showWorkspace(sp.id, { newWindow: true }), enabled: sp.id !== here },
     "-",
     commandItem("workspace.rename", t, { label: "Rename…" }),
     commandItem("workspace.icon", t, { label: "Change Icon…" }),

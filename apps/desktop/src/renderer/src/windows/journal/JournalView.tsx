@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { JournalDay, JournalWeek } from "@cmd/protocol";
 import { cmd } from "../../lib/bridge.ts";
 import { useAiStatus } from "../../ai/status.ts";
-import { scopeOf } from "../../lib/widgets.ts";
+import { scopeOf } from "../../lib/windows.ts";
 import type { WindowViewProps } from "../registry.ts";
 import { Journal } from "./Journal.tsx";
 

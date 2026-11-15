@@ -1,4 +1,4 @@
-// Agent Activity, a built-in widget (docs/16-widgets.md): every agent in this
+// Agent Activity, a built-in window (docs/16-widgets.md): every agent in this
 // Workspace, or all of them, at a glance: who waits for you first, then who is
 // working, then what finished. Rows say what the sidebar says (fieldsOf), so
 // the two never disagree; a click goes to the agent's terminal. The counts are
@@ -13,7 +13,7 @@ import { fieldsOf, whereOf, type SidebarRow } from "../../lib/model.ts";
 import { showWorkspace } from "../../shell/workspaces.tsx";
 import { useStore } from "../../lib/store.ts";
 import type { WindowViewProps } from "../registry.ts";
-import { useWidgetStatus } from "../../lib/widgets.ts";
+import { useWidgetStatus } from "../../lib/windows.ts";
 import { shortAgo } from "../../components/SidebarRows.tsx";
 
 /** Waiting for you, then working, then the rest; most recent first within each. */

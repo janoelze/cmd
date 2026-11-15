@@ -1,4 +1,4 @@
-// The Workspace Actions widget,
+// The Workspace Actions window,
 // Actions with stand-in lists, every state: running and idle, a long list with its
 // filter, describing, AI not set up, a file it can't read, a run in another
 // checkout, nothing to run, no folder, loading, an error, and every size.

@@ -1,4 +1,4 @@
-// The Agent Activity widget with
+// The Agent Activity window with
 // stand-in agents: one waiting, two working with a subagent, some finished; every
 // workspace; none; every size.
 

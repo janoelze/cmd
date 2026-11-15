@@ -2,7 +2,7 @@
 
 import { cmd } from "../../lib/bridge.ts";
 import { NotificationsView } from "./NotificationsView.tsx";
-import { scopeLabel, scoped } from "../../lib/widgets.ts";
+import { scopeLabel, scoped } from "../../lib/windows.ts";
 import { registerWindowView } from "../registry.ts";
 
 const notificationsMenu = scoped(() => [{ label: "Clear Notifications", run: () => void cmd.call("notify.clear", {}).catch(() => {}) }]);
