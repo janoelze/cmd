@@ -1763,20 +1763,30 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 
 /* PluginTile (plugin-tile.tsx): a plugin's icon on a square in its hue (--pt-tile, set from its id),
    or its own image, with the package badge bottom-right. The glyph is near-white or near-black,
-   whichever the tile's lightness calls for. */
+   whichever the tile's lightness calls for. The face (::before, or the image) has a notch cut
+   around the badge, so the one edge between them is whatever surface the tile sits on: a row,
+   a dialog, the page, in any theme. The badge itself has no stroke. */
 .ui-plugin-tile {
+  --pt-badge: 14px;
+  --pt-gap: 1.5px;
+  /* The notch: a circle the badge's size plus the gap, centred on the badge (which overhangs the corner by --space-1). */
+  --pt-notch: radial-gradient(circle calc(var(--pt-badge) / 2 + var(--pt-gap)) at calc(100% - var(--pt-badge) / 2 + var(--space-1)) calc(100% - var(--pt-badge) / 2 + var(--space-1)), transparent calc(100% - 0.5px), black calc(100% + 0.5px));
   position: relative; flex: none; display: grid; place-items: center;
   width: calc(var(--control-h-lg) + var(--space-1)); height: calc(var(--control-h-lg) + var(--space-1));
-  border-radius: var(--radius-lg); background: var(--pt-tile);
+  border-radius: var(--radius-lg);
   color: oklch(from var(--pt-tile) clamp(0.22, (0.72 - l) * 1000, 0.99) 0 0);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shadow) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--on-accent) 18%, transparent);
 }
-.ui-plugin-tile[data-size="lg"] { width: calc(var(--control-h-lg) * 1.75); height: calc(var(--control-h-lg) * 1.75); border-radius: var(--radius-xl); }
-.ui-plugin-tile[data-image] { background: none; box-shadow: none; }
-.ui-plugin-tile img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.ui-plugin-tile::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--pt-tile);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shadow) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--on-accent) 18%, transparent);
+  mask: var(--pt-notch);
+}
+.ui-plugin-tile > .ui-icon { position: relative; }
+.ui-plugin-tile[data-size="lg"] { --pt-badge: 20px; width: calc(var(--control-h-lg) * 1.75); height: calc(var(--control-h-lg) * 1.75); border-radius: var(--radius-xl); }
+.ui-plugin-tile[data-image]::before { content: none; }
+.ui-plugin-tile img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; mask: var(--pt-notch); }
 .ui-plugin-tile-badge {
   position: absolute; right: calc(var(--space-1) * -1); bottom: calc(var(--space-1) * -1);
-  display: grid; place-items: center; width: 42%; height: 42%; min-width: 14px; min-height: 14px;
-  border-radius: var(--radius-pill); background: var(--bg); color: var(--text);
-  box-shadow: 0 0 0 1.5px var(--bg), inset 0 0 0 1px var(--separator);
+  display: grid; place-items: center; width: var(--pt-badge); height: var(--pt-badge);
+  border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 10%, var(--bg)); color: var(--text);
 }
