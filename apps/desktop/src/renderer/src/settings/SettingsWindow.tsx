@@ -53,7 +53,7 @@ type Nav = { id: string; title: string; icon: IconName };
 const NAV: Nav[] = [...PAGES, { id: "browser", title: "Browser", icon: "globe" }, { id: "keyboard", title: "Keyboard Shortcuts", icon: "keyboard" }, { id: "quick", title: "Quick Commands", icon: "lightning" }, { id: "about", title: "Updates & About", icon: "info" }];
 
 const APPLIES_NOTE = { newTerminals: "Applies to new terminals.", firstLaunch: "Applies on first launch." } as const;
-const COMMAND_GROUPS: Record<string, string> = { app: "App", file: "File", edit: "Edit", view: "View", session: "Sessions", workspace: "Workspaces", help: "Help" };
+const COMMAND_GROUPS: Record<string, string> = { app: "App", file: "File", edit: "Edit", view: "View", session: "Sessions", workspace: "Workspaces", help: "Help", "plugins.browse": "App", "themes.browse": "App", "widget.library": "App", "widget.remove": "File" }; // by id prefix, or by id (docs/63)
 
 const PAGE_KEY = "settings.page";
 /** Opened at a page (main's openSettings): "remote", or "remote/pair" to show a pairing code; and an entry on it (a plugin's id). */
@@ -461,7 +461,7 @@ function Shortcuts({ q }: { q?: string }) {
   const groups = new Map<string, (typeof COMMANDS)[number][]>();
   for (const c of COMMANDS) {
     if (q && !shortcutMatches(c, q)) continue;
-    const g = c.id.split(".")[0]!;
+    const g = COMMAND_GROUPS[c.id] ?? COMMAND_GROUPS[c.id.split(".")[0]!] ?? c.id.split(".")[0]!;
     groups.set(g, [...(groups.get(g) ?? []), c]);
   }
   const save = (id: string, list: string[] | null, text?: string) => {

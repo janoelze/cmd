@@ -286,7 +286,7 @@ export function Palette({
               role="option"
               aria-selected={i === active}
               aria-label={it.label}
-              aria-description={it.meta ?? it.group}
+              aria-description={it.meta ?? (it.group || undefined)}
               className={`${i === active ? "on" : ""} ${it.meta ? "rich" : ""}`}
               onMouseEnter={() => ((byKey.current = false), pick(i))}
               onClick={(e) => run(it, e.metaKey)}

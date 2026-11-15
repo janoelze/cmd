@@ -10,7 +10,9 @@ import { openPath } from "../lib/actions.ts";
 import type { State } from "../lib/store.ts";
 import { iconOr, type IconName } from "@cmd/ui";
 
-export const NEW_GROUPS = ["Open", "Windows", "Made by you"];
+/** Magic's row, last, in a group of its own with no label: it makes a window, it isn't one you made. */
+export const MAGIC_GROUP = "";
+export const NEW_GROUPS = ["Open", "Windows", "Made by you", MAGIC_GROUP];
 
 /** The four everyday windows, by their commands; `label` where the type's title isn't the command's minus "New ". */
 const FIXED: { id: CommandId; icon: IconName; label?: string }[] = [
@@ -77,8 +79,8 @@ export function magicItem(query: string, bindings: Keybindings, make: (prompt?: 
   const q = query.trim();
   if (openableTarget(q)) return [];
   return q
-    ? [{ id: "magic-prompt", group: "Made by you", label: `Make “${q}” with Magic`, icon: "sparkle", run: () => make(q) }]
-    : [{ id: "file.newMagic", group: "Made by you", label: "Make a Window with Magic", icon: "sparkle", hint: prettyAccelerator(bindings["file.newMagic"]?.[0]), run: () => make() }];
+    ? [{ id: "magic-prompt", group: MAGIC_GROUP, label: `Make “${q}” with Magic`, icon: "sparkle", run: () => make(q) }]
+    : [{ id: "file.newMagic", group: MAGIC_GROUP, label: "Make a Window with Magic", icon: "sparkle", hint: prettyAccelerator(bindings["file.newMagic"]?.[0]), run: () => make() }];
 }
 
 /** Does typed text look like a URL or a path we can open? */

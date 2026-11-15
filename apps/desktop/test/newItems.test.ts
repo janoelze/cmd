@@ -28,7 +28,7 @@ describe("New… items", () => {
   const items = newItems(library, MAC, () => {}, () => {}, titles);
 
   it("lists the four windows, cmd's others, included plugins', other plugins', then yours by last use", () => {
-    expect(NEW_GROUPS).toEqual(["Open", "Windows", "Made by you"]);
+    expect(NEW_GROUPS).toEqual(["Open", "Windows", "Made by you", ""]);
     expect(items.map((i) => [i.group, i.label])).toEqual([
       ["Windows", "Terminal"], ["Windows", "Browser"], ["Windows", "Files"], ["Windows", "Text Editor"],
       ["Windows", "Live Diff"], ["Windows", "YouTube"],
@@ -65,10 +65,10 @@ describe("New… items", () => {
     expect(openItems("example.com", "Open")[0]).toMatchObject({ label: "Open example.com", hint: "url" });
     expect(openItems("~/src", "Open")[0]).toMatchObject({ hint: "path" });
     expect(openItems("my open MRs", "Open")).toEqual([]);
-    expect(magicItem("", MAC, () => {})[0]).toMatchObject({ group: "Made by you", label: "Make a Window with Magic", hint: "⇧⌘M" });
+    expect(magicItem("", MAC, () => {})[0]).toMatchObject({ group: "", label: "Make a Window with Magic", hint: "⇧⌘M" });
     const make = vi.fn();
     const [m] = magicItem("my open MRs", MAC, make);
-    expect(m!.label).toBe("Make “my open MRs” with Magic");
+    expect(m).toMatchObject({ group: "", label: "Make “my open MRs” with Magic" });
     m!.run();
     expect(make).toHaveBeenCalledWith("my open MRs");
     expect(magicItem("https://example.com", MAC, () => {})).toEqual([]);
