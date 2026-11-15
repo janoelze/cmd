@@ -41,7 +41,7 @@ What cmd takes: a manifest with a host API range, `activate` plus disposables, h
 
 ## Names
 
-A **plugin** is the package you install. **Widgets, windows, commands and settings** are what a plugin contributes. A theme is not a plugin's: it is one JSON file of its own (docs/62). "Widget" is retired as a user-facing word (docs/63): it stays only as the manifest's `role: "widget"`, a small glanceable window. The word "extension" is not used; the codebase already said plugin and reserves `plugins.<id>.*` in the settings.
+A **plugin** is the package you install. **Windows, commands and settings** are what a plugin contributes. A theme is not a plugin's: it is one JSON file of its own (docs/62). "Widget" is retired as a user-facing word (docs/63): it stays only as the manifest's `role: "widget"`, a small glanceable window. The word "extension" is not used; the codebase already said plugin and reserves `plugins.<id>.*` in the settings.
 
 | Thing | Name | Example |
 |---|---|---|
@@ -88,7 +88,7 @@ The full field reference is in `packages/api/README.md`. Three rules matter for 
 - `permissions` is a fixed vocabulary (`network`, `files`, `shell`, `terminals`, `agents`, `secrets`) with one line of copy each, shown before install. It is disclosure; nothing enforces it.
 - `scripts` is never run, install scripts included. Plugins arrive prebuilt.
 
-A window's `legacyKind` (`"timer"`) makes its type's kind that word instead of `plugin:<id>/<name>`, so a feature that moved out of the app into a built-in plugin keeps the windows saved on boards, `cmd open` scripts, tools and tests. Only built-in plugins may set it; anyone else's plugin fails to load with it. Such a type is listed with cmd's own widgets in New… and the Library.
+A window's `legacyKind` (`"timer"`) makes its type's kind that word instead of `plugin:<id>/<name>`, so a feature that moved out of the app into a built-in plugin keeps the windows saved on boards, `cmd open` scripts, tools and tests. Only built-in plugins may set it; anyone else's plugin fails to load with it. Such a type is listed with cmd's own windows in New….
 
 ## The two halves
 
@@ -202,7 +202,7 @@ What keeps that safe enough:
 | **Review by PR** | Every plugin and every update enters the community index through a pull request reviewed against a checklist (the [cmd-community](https://github.com/janoelze/cmd-community) README); a released version's asset can't change |
 | **No scripts** | cmd never runs install scripts or installs dependencies; a strict archive reader refuses links, paths outside the folder and two entries at one path (case and Unicode normalisation folded), with size and file caps |
 | **Blocklist** | The index's `blocked` list stops a plugin (or versions of it) on the next read and shows why |
-| **Switches** | Per plugin in Settings → Plugins; Settings → Plugins → Load plugins off, or `CMD_NO_PLUGINS=1`, starts cmd with none but the built-in ones |
+| **Switches** | Per plugin in Settings → Plugins; Settings → Plugins → Use plugins off, or `CMD_NO_PLUGINS=1`, starts cmd with none but the built-in ones |
 | **Isolation** | A failing plugin stops alone |
 | **Out of reach** | No `plugins.*` method but `plugins.list` is available to agents' tools (`read`), and none to paired phones |
 
@@ -320,8 +320,8 @@ For Jan:
 | API | `packages/api/src/` (`index.ts`, `view.ts`, `react.ts`, `ui.ts`, `tokens.ts`, `version.ts`), `packages/api/api-report.md`, `scripts/api-report.ts`; the npm package: `scripts/api-pack.mjs`, `packages/api/CHANGELOG.md`, `test/api-publish.test.ts` |
 | Contract | `packages/protocol/src/plugins.ts` (types, methods, events, settings), `plugin-check.ts` (parser, range check, generated icons) |
 | Core | `packages/core/src/plugins/`: `feature.ts` (handlers, startup), `host.ts`, `watch.ts` (linked folders), `api.ts` (the core's adapter: the only file that maps `PluginContext` onto services), `discover.ts`, `contributions.ts`, `loader.ts`, `scope.ts`, `state.ts`, `install.ts`, `registry.ts`, `archive.ts` |
-| App | `apps/desktop/src/renderer/src/plugins/` (`api.ts` the view adapter, `loader.ts`, `modules.ts`, `host.ts`, `PluginView.tsx`, `commands.ts`, `list.ts`, `app.ts`; your themes: `lib/user-themes.ts`, docs/62), `main/plugins.ts`, `shell/library/`, `settings/PluginSettings.tsx` |
+| App | `apps/desktop/src/renderer/src/plugins/` (`api.ts` the view adapter, `loader.ts`, `modules.ts`, `host.ts`, `PluginView.tsx`, `commands.ts`, `list.ts`, `app.ts`; your themes: `lib/user-themes.ts`, docs/62), `main/plugins.ts`, `settings/plugins/`, `settings/PluginSettings.tsx` |
 | CLI | `packages/cli/src/plugins.ts`, `packages/cli/templates/plugin/` |
 | Built-in | `plugins/` |
 | Index | `registry/` |
-| Tests | `packages/api/test`, `packages/core/test` plugin host and store tests, `apps/desktop/test` (loader, import map, Settings → Plugins), `packages/cli/test/plugins.test.ts`, `test/registry.test.ts`, e2e `plugins` and `plugin-store` |
+| Tests | `packages/api/test`, `packages/core/test` plugin host and store tests, `apps/desktop/test` (loader, import map; `settings-plugins.test.ts` for Settings → Plugins), `packages/cli/test/plugins.test.ts`, `test/registry.test.ts`, e2e `plugins` and `plugin-store` |

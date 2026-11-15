@@ -105,8 +105,8 @@ Follow the voice in `docs/15-positioning.md`: calm, plain, concrete, first-hand.
   handler."
 - **Short, within the limits below.** Every sentence ends with a period.
 - **Name things as the app names them:** windows, workspaces, the board, agents, sessions, Magic,
-  plugins, themes, the command palette. Never "widget" or "Library" (docs/63). Menu paths as `Settings → Terminal`. Shortcuts as the menu shows
-  them (⌘K, ⇧⌘T). Setting keys in backticks only when someone would type them (`updates.mode`).
+  plugins, themes, the command palette. Never "widget" or "Library" (docs/63). Menu paths as
+  `Settings → Terminal`. Shortcuts as the menu shows them (⌘K, ⇧⌘T). Setting keys in backticks only when someone would type them (`updates.mode`).
 - **No internals:** no file names, function names, RPC methods, process names (core, PTY host),
   OSC numbers, commit hashes, PR numbers or issue numbers. "Terminals keep running while cmd
   updates", not "the PTY host survives core restarts".

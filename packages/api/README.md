@@ -426,7 +426,7 @@ So `"engines": { "cmd": "^1.0.0" }` means "any 1.x cmd ships". Setting `"^1.2.0"
 
 For you as an author: say truthfully in `permissions` what the plugin does; keep network calls to where your README says; send nothing about the person or their work anywhere without saying so; don't download and run code at run time. A maintainer reads your code against these before it enters the index.
 
-For the people using cmd: they install only when they choose to and confirm first; each release is pinned by sha256; every plugin and update is reviewed by pull request; cmd never runs install scripts; a failing plugin turns itself off and nothing else; a blocklist can stop a plugin; Settings → Plugins → Load plugins off (or `CMD_NO_PLUGINS=1`) starts cmd without any.
+For the people using cmd: they install only when they choose to and confirm first; each release is pinned by sha256; every plugin and update is reviewed by pull request; cmd never runs install scripts; a failing plugin turns itself off and nothing else; a blocklist can stop a plugin; Settings → Plugins → Use plugins off (or `CMD_NO_PLUGINS=1`) starts cmd without any.
 
 ## Reference
 

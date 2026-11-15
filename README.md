@@ -49,21 +49,20 @@ Or download the `.dmg` from the [latest release](https://github.com/janoelze/cmd
 - **Your history, kept.** cmd keeps its own copy of every agent session, with the commands you ran and what they printed, commits, pages and files: searchable, a year by default, on this Mac only. Credentials are redacted before anything is stored. Settings → Data says what's kept, for how long, and what never to record; `cmd data forget` deletes a session or a project for good.
 - **Stats.** How you and your agents used cmd: agent time and yours, turns and how they ended, the commands you run most and how often they fail, tokens, commits. The Stats window reads like Screen Time, and every number opens its chart. `cmd stats` shows the same in a terminal.
 - **Session summaries.** Right-click an agent's title bar and choose Summarize Session: a Markdown window fills in with what the session did, ready to edit and paste into a message or ticket. Needs an AI provider (Settings → AI & Agents).
-- **Windows you make.** Agent Activity and a Live Diff of your uncommitted changes come built in; with Magic, describe anything else and an agent builds a live window for it. New… (⌘N) lists them all, and the ones you made stay there. [More below](#magic).
+- **Windows you make.** Describe what you want to see and Magic builds a live window for it; New… (⌘N) keeps the ones you made, beside cmd's own (Agent Activity, a Live Diff of your uncommitted changes). [More below](#magic).
 - **Web browser** next to your terminals, with phone, tablet and desktop sizes, and Chrome's DevTools: ⌥⌘I, the toolbar's Inspector button or right-click › Inspect Element open the inspector in a window beside the page, so the page keeps its size, or inside its window (right-click the title bar › Open Inspector).
 - **Files and editor.** A file browser, a text editor, Markdown windows and JSON windows (a tree you fold, JSON Lines too). ⌘E switches a Markdown or JSON window to the editor and back, at the line you're on. The editor keeps a file's indentation and line endings, and a reload brings you back where you were. `open README.md` in a shell opens it in cmd.
 - **SQLite.** Open a `.sqlite` or `.db` file to browse its tables: rows sorted and filtered, the structure, and a read-only query. It updates as the file changes.
 - **Images.** PNG, JPEG, GIF, WebP, AVIF and SVG open in an image window: fit or zoomed, sharp at actual size, with the folder's other images on ← and →.
 - **Drag and drop.** Drop files on a terminal to type their paths (agents take images as attachments), on the file browser to move them into a folder (⌥ copies), or anywhere else to open them. Drag rows from the file browser, or a window's title icon, out to Finder or any app.
 - **Notifications.** Waiting agents, bells and finished commands mark the terminal until you look, and count on the Dock badge.
-- **Plugins.** Add windows, commands and settings to cmd. Browse and install them in Settings → Plugins, turn any off, or run cmd without them (Settings → Plugins, or `CMD_NO_PLUGINS=1`). [More below](#plugins).
-- **Themes.** 29 built in, and more from the community, all in Settings → Appearance: one press installs one, Use for Dark or Light chooses it. A theme is a JSON file of colours, nothing in it runs; put your own in `~/.cmd/themes` and it applies as you edit it ([docs/62](docs/62-themes.md)).
+- **Plugins.** Add windows, commands and settings to cmd. Browse, install and turn them off in Settings → Plugins, or run cmd without them (`CMD_NO_PLUGINS=1`). [More below](#plugins).
+- **Themes.** 29 built in, light and dark, following the system or not, and more from the community, all in Settings → Appearance: one press installs one, Use for Dark or Light chooses it. A theme is a JSON file of colours, nothing in it runs; put your own in `~/.cmd/themes` and it applies as you edit it ([docs/62](docs/62-themes.md)).
 - **Quick Commands.** Save the commands and prompts you type every day in Settings → Quick Commands, and run them from Session → Quick Commands, the palette, a shortcut of their own or `cmd quick run`. They're typed into the terminal you're in (or sent to the agent in it), run in a new terminal, or opened as a page. `{{file}}`, `{{selection}}`, `{{branch}}` and friends fill in from what you're looking at, and `{{ask:name}}` asks when it runs. Values go into shell commands quoted.
 - **Keyboard first.** ⌘K finds windows, commands and past sessions. Every action is in the menu bar, and every shortcut can be remapped.
 - **CLI.** `cmd` spawns, messages, waits on and stops agents, so an agent can run other agents.
 - **Agent integration (beta).** Agents in cmd's terminals know they run in cmd: their pane and workspace, the agents working beside them, and cmd's tools to open a browser next to them, start other agents and wait for them, read other terminals and arrange the board. Turn it on in Settings → Agents: cmd adds its MCP server to Claude Code, Codex and Gemini CLI, and takes it out when you turn it off. What asks first is up to you, per kind of action (open websites, type into terminals, act on web pages…) in Settings → Agents → Permissions; an approval opens at once and Return allows it, once, for the agent's session or always in that workspace.
 - **A complete terminal.** Find in scrollback, jump between prompts, copy a command's output, inline images, copy from programs over ssh, and a check before risky pastes.
-- **29 themes**, light and dark, following the system or not.
 
 ## Magic
 
@@ -82,7 +81,7 @@ Press ⇧⌘M and type what you want to see: "my open merge requests", "the last
 
 A plugin is a folder that adds windows, commands or settings to cmd, with code that runs in cmd's background process, in the app, or both. They come from Settings → Plugins: the ones that ship with cmd (Included) and the ones you installed, each with a switch (installed ones also Update, Reload and Uninstall), and Browse community with what each adds and what it says it does. A plugin's windows are in New… like any other; its commands are in the command palette and, while a plugin adds any, the Plugins menu; its shortcuts can be remapped like any other.
 
-**Safety.** Plugins run with cmd's full access to your Mac, like an extension in VS Code. cmd says so before it installs one, shows what the plugin says it does, installs only the exact release the community index pins by sha256, never runs install scripts, and lets a maintainer block a plugin that turns out harmful. Turn one off in Settings → Plugins, or start cmd without any (Settings → Plugins → Load plugins, or `CMD_NO_PLUGINS=1`: the plugins that ship with cmd still run). Install only plugins you trust.
+**Safety.** Plugins run with cmd's full access to your Mac, like an extension in VS Code. cmd says so before it installs one, shows what the plugin says it does, installs only the exact release the community index pins by sha256, never runs install scripts, and lets a maintainer block a plugin that turns out harmful. Turn one off in Settings → Plugins, or start cmd without any (Settings → Plugins → Use plugins, or `CMD_NO_PLUGINS=1`: the plugins that ship with cmd still run). Install only plugins you trust.
 
 **Writing one.** `cmd plugin new my-plugin` makes a folder to build and `cmd plugin link .` loads it while you work: [packages/api/README.md](packages/api/README.md). Publishing goes through the community index ([janoelze/cmd-community](https://github.com/janoelze/cmd-community)). The design is [docs/61](docs/61-plugins.md).
 
@@ -95,7 +94,7 @@ Every shortcut is a menu-bar item. Remap them under Settings → Keyboard Shortc
 | ⌘N | New…: any window, or type a URL, a path, or what you want to see |
 | ⌘T | new terminal, in the folder of the selected window |
 | ⇧⌘M | make a window with Magic; in one, ⌘L changes it, ⌘E edits it, ⌘R refreshes it |
-| ⌘O / ⇧⌘N | open a workspace here / in a new window |
+| ⌘O / ⇧⌘N | open a workspace here / in a new app window |
 | ⌘K | command palette: `>` commands, `@` sessions, `?` past sessions, `:` a line in the text editor |
 | ⌥⌘1 / 2 / 3 / 4 | focus / grid / strip / canvas |
 | ⌘↩ | focus on the selected window, and back |

@@ -4,7 +4,7 @@ Plugins and themes for [cmd](https://github.com/janoelze/cmd), the macOS app for
 
 ## Install something
 
-Open the Library (⇧⌘L) and pick a plugin or theme, or use the CLI:
+Pick a plugin in Settings → Plugins (Browse community) or a theme in Settings → Appearance, press the website's Add to cmd, or use the CLI:
 
 ```sh
 cmd plugin install <id>
