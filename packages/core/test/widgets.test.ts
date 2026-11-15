@@ -142,11 +142,11 @@ describe("widget store", () => {
   it("keeps only widget files, composes the view and keeps revisions", () => {
     const store = new WidgetStore(tmp());
     store.ensure("w1");
-    expect(() => store.write("w1", "../escape.ts", "x")).toThrow(/a window has only/);
+    expect(() => store.write("w1", "../escape.ts", "x")).toThrow(/a widget has only/);
     expect(() => store.write("w1", "notes.txt", "x")).toThrow();
     store.write("w1", `${store.dir("w1")}/README.md`, "absolute paths inside the folder work");
     expect(store.read("w1", "README.md")).toBe("absolute paths inside the folder work");
-    expect(() => store.write("w1", "/etc/passwd", "x")).toThrow(/a window has only/);
+    expect(() => store.write("w1", "/etc/passwd", "x")).toThrow(/a widget has only/);
     store.remove("w1", "README.md");
     store.write("w1", "manifest.json", MANIFEST());
     store.write("w1", "view.html", VIEW_HTML);
@@ -399,7 +399,7 @@ describe.skipIf(noDeno)("buildWidget", () => {
     expect(r.trace.map((s) => s.tool)).toEqual(["write_file", "write_file", "write_file", "write_file", "check", "run_data", "preview"]);
     expect(r.trace.find((s) => s.tool === "run_data")!.output).toContain('"n": 3');
     expect(backend.seen[0]!.system).toContain("# Examples");
-    expect(backend.seen[0]!.messages[0]!.content).toMatch(/^Request: count things[\s\S]*Window folder: /);
+    expect(backend.seen[0]!.messages[0]!.content).toMatch(/^Request: count things[\s\S]*Widget folder: /);
     expect(backend.seen[0]!.tools.map((t) => t.name)).toEqual(expect.arrayContaining(["write_file", "edit_file", "check", "run_data", "preview", "fetch"]));
   });
 
