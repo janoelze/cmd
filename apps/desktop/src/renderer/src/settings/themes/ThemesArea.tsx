@@ -1,29 +1,32 @@
-// The themes in Settings → Appearance (docs/62-themes.md, docs/63 5.4), after the Theme section's
-// popups: one list in three groups. Built In (the kit's themes, BUILTIN_THEME_IDS), Installed
-// (your theme files, each with its preview and a menu to show or uninstall it; a broken or blocked
-// one says why) and Browse Community (the index's themes matching the search, as cards with a
-// preview, Install, and once installed Use for Dark or Light). Every row offers Use for Dark or
-// Light, or says In Use: the same theme.dark and theme.light the popups above set, so the two stay
-// in step. A theme is data: Install needs no confirmation, but it is always the person's press.
-// Offline, it lists what the index last held. Rows carry entryProps(id), so cmd://theme/<id> lands on one.
+// The themes in Settings → Appearance (docs/62-themes.md, docs/63 5.4), under Appearance: one
+// gallery of swatch cards for one appearance at a time (Dark or Light, the segment beside the
+// title): yours, the built-in themes, then the community's you don't have yet, each with Install
+// (no confirmation: a theme is data, but it is always the person's press). Pressing a card makes it
+// the theme for its appearance (theme.dark or theme.light), and the one in use is ringed. Yours say
+// Installed and have a menu to show or uninstall them; a broken or blocked one says why. The search
+// looks through both appearances. Offline, it lists what the index last held. Cards carry
+// entryProps(id), so cmd://theme/<id> lands on one (and the gallery turns to that theme's appearance).
 
-import { Badge, Button, Callout, EmptyState, FormActions, FormRow, FormSection, IconButton, SearchField, Spinner, ThemePreview, type ThemePreviewColors } from "@cmd/ui";
+import { Badge, Button, FormActions, FormRow, FormSection, Icon, IconButton, Inline, SearchField, Segmented, Spinner, ThemeCard, ThemeGrid, type ThemePreviewColors } from "@cmd/ui";
 import { useThemes } from "@cmd/ui/themes";
-import { blockedBy, BUILTIN_THEME_IDS, PREVIEW_COLOR_NAMES, themePreview, type ThemeData, type ThemeEntry, type UserTheme } from "@cmd/protocol";
-import { useEffect, useRef, useState } from "react";
+import { blockedBy, BUILTIN_THEME_IDS, themePreview, type ThemeData, type ThemeEntry, type UserTheme } from "@cmd/protocol";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { entryProps } from "../useFocusEntry.ts";
 import { ago, matchesQuery } from "../catalog.ts";
 import type { ThemesState } from "./themes.ts";
 import "./themes.css";
 
+type Look = "dark" | "light";
 const LOOK = { dark: "Dark", light: "Light" } as const;
 
 export interface ThemesAreaProps {
   state: ThemesState;
   /** The theme.dark and theme.light settings now. */
   chosen: { dark: string; light: string };
+  /** theme.appearance: the gallery opens on it (auto: the system's), and turns when it changes. */
+  appearance?: "auto" | Look;
   /** Make a theme the one for its appearance (theme.dark or theme.light). */
-  onUse: (appearance: "dark" | "light", id: string) => void;
+  onUse: (appearance: Look, id: string) => void;
   confirm: (o: { message: string; detail?: string; confirm: string }) => Promise<boolean>;
   menu: (items: ({ label: string; run: () => void; enabled?: boolean } | "-")[]) => void;
   reveal?: (path: string) => void;
@@ -35,14 +38,30 @@ export interface ThemesAreaProps {
 }
 
 const previewOf = (t: ThemeData): ThemePreviewColors => ({ ...themePreview(t), chrome: t.colors.bg });
+const systemLook = (): Look => (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+const lookOf = (a: ThemesAreaProps["appearance"]): Look => (a === "dark" || a === "light" ? a : systemLook());
 
-export function ThemesArea({ state, chosen, onUse, confirm, menu, reveal, onInstalled, focus, initialInstall }: ThemesAreaProps) {
+export function ThemesArea({ state, chosen, appearance, onUse, confirm, menu, reveal, onInstalled, focus, initialInstall }: ThemesAreaProps) {
   const [query, setQuery] = useState("");
   const { themes, registry } = state;
   const builtin = useThemes().filter((t) => BUILTIN_THEME_IDS.includes(t.id)) as ThemeData[];
   const have = new Map((themes ?? []).map((t) => [t.id, t]));
-  const community = (registry?.entries ?? []).filter((e) => matchesQuery([e.title, e.id, e.author, e.description, LOOK[e.appearance]], query));
-  const missing = !!focus && !!registry && !registry.error && !registry.entries.some((e) => e.id === focus) && !have.has(focus) && !BUILTIN_THEME_IDS.includes(focus);
+  const [look, setLook] = useState<Look>(() => lookOf(appearance));
+
+  // The appearance chosen above turns the gallery to it.
+  const seen = useRef(appearance);
+  useEffect(() => {
+    if (seen.current !== appearance) setLook(lookOf(appearance));
+    seen.current = appearance;
+  }, [appearance]);
+  // A linked theme's appearance, once it is known (the index may still be loading).
+  const linked = focus && (builtin.find((t) => t.id === focus)?.appearance ?? have.get(focus)?.theme?.appearance ?? registry?.entries.find((e) => e.id === focus)?.appearance);
+  const turned = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!linked || turned.current === focus) return;
+    turned.current = focus;
+    setLook(linked);
+  }, [linked, focus]);
 
   const pressed = useRef(false);
   useEffect(() => {
@@ -51,6 +70,14 @@ export function ThemesArea({ state, chosen, onUse, confirm, menu, reveal, onInst
     pressed.current = true;
     void state.install(e.id);
   }, [registry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // One gallery: yours, the built-in ones, then the community's you don't have. A search looks
+  // through both appearances (each card then says which); without one, the chosen appearance's.
+  const shows = (a: Look | undefined, words: (string | undefined)[]) => (query ? matchesQuery(words, query) : !a || a === look);
+  const mine = (themes ?? []).filter((t) => shows(t.theme?.appearance, [t.theme?.title, t.id]));
+  const ours = builtin.filter((t) => shows(t.appearance, [t.title, t.id, LOOK[t.appearance]]));
+  const community = (registry?.entries ?? []).filter((e) => !have.has(e.id) && shows(e.appearance, [e.title, e.id, e.author, e.description, LOOK[e.appearance]]));
+  const missing = !!focus && !!registry && !registry.error && !registry.entries.some((e) => e.id === focus) && !have.has(focus) && !BUILTIN_THEME_IDS.includes(focus);
 
   const uninstall = async (t: UserTheme) => {
     const title = t.theme?.title ?? t.id;
@@ -67,144 +94,130 @@ export function ThemesArea({ state, chosen, onUse, confirm, menu, reveal, onInst
   const install = async (e: ThemeEntry) => {
     if (await state.install(e.id)) onInstalled?.(e.title);
   };
-  /** Use for Dark or Light, or In Use: what a usable theme offers. */
-  const use = (t: ThemeData) =>
-    chosen[t.appearance] === t.id ? (
-      <Badge size="sm" tone="success">
-        In Use
-      </Badge>
-    ) : (
-      <Button size="sm" onClick={() => onUse(t.appearance, t.id)}>
-        Use for {LOOK[t.appearance]}
-      </Button>
-    );
-  const look = (t: ThemeData) => <Badge size="sm">{LOOK[t.appearance]}</Badge>;
+  /** A usable theme's card props: ringed when in use, pressed to use it. */
+  const pick = (t: ThemeData) => ({ selected: chosen[t.appearance] === t.id, onSelect: () => onUse(t.appearance, t.id) });
+  const installed = <Badge size="sm">Installed</Badge>;
+  /** In a search, every card says which appearance it is. */
+  const lookBadge = (a: Look | undefined) => (query && a ? <Badge size="sm">{LOOK[a]}</Badge> : undefined);
+  const status = (title: string, icon: "warning" | "wifi-slash" | null, description?: ReactNode, action?: ReactNode) => (
+    <FormRow lead={icon ? <Icon name={icon} size={18} /> : undefined} title={title} description={description}>
+      {action}
+    </FormRow>
+  );
+  const head = (
+    <>
+      <SearchField size="sm" value={query} onChange={setQuery} placeholder="Search themes" />
+      <Segmented size="sm" value={look} options={["dark", "light"]} labels={LOOK} onChange={(v) => (setLook(v), setQuery(""))} label="Show themes for" />
+    </>
+  );
+  const problems = [
+    missing && status(`The community has no theme “${focus}”.`, "warning"),
+    registry?.error &&
+      status(
+        "Couldn't reach the community themes.",
+        "wifi-slash",
+        registry.entries.length && registry.fetchedAt ? `These are the ones listed ${ago(registry.fetchedAt)}.` : "Check your connection and try again.",
+        <Button size="sm" busy={state.reading} onClick={state.refresh}>
+          Try Again
+        </Button>,
+      ),
+  ].filter(Boolean);
+  const empty = query && !mine.length && !ours.length && !community.length;
 
   return (
     <>
-      <FormSection title="Built In">
-        {builtin.map((t) => (
-          <FormRow key={t.id} compact {...entryProps(t.id)} lead={<ThemePreview size="sm" colors={previewOf(t)} />} title={t.title} accessory={look(t)}>
-            {use(t)}
-          </FormRow>
-        ))}
-      </FormSection>
-
-      <FormSection title="Installed">
-        {themes === null ? (
-          <div className="themes-loading">
-            <Spinner label="Loading themes" />
-          </div>
-        ) : themes.length ? (
-          themes.map((t) => {
-            const why = t.blocked ?? t.error;
-            return (
-              <FormRow
-                key={t.id}
-                compact
-                {...entryProps(t.id)}
-                data-dim={why ? "" : undefined}
-                lead={t.theme ? <ThemePreview size="sm" colors={previewOf(t.theme)} /> : <span className="themes-blank" />}
-                title={t.theme?.title ?? t.id}
-                accessory={
-                  <>
-                    {t.theme && look(t.theme)}
-                    {why && (
+      <FormSection title="Themes" aside={<span className="themes-head">{head}</span>} plain>
+        {problems.length > 0 && <FormSection>{problems}</FormSection>}
+        {empty ? (
+          <FormSection>{status(`No theme matches “${query}”`, null)}</FormSection>
+        ) : (
+          <ThemeGrid pick={query ? "Theme" : `${LOOK[look]} theme`}>
+            {mine.map((t) => {
+              const why = t.blocked ?? t.error;
+              const usable = !why && t.theme;
+              return (
+                <ThemeCard
+                  key={t.id}
+                  {...entryProps(t.id)}
+                  colors={t.theme ? previewOf(t.theme) : null}
+                  title={t.theme?.title ?? t.id}
+                  badge={
+                    why ? (
                       <Badge size="sm" tone="danger">
                         {t.blocked ? "Blocked" : "Can't Use"}
                       </Badge>
-                    )}
-                  </>
-                }
-                description={why}
-                note={state.errors[t.id]}
-                noteTone="danger"
-              >
-                {state.busy[t.id] ? <Spinner label="Uninstalling" /> : !why && t.theme && use(t.theme)}
-                <IconButton icon="dots-three" size="sm" label="More" onClick={() => more(t)} />
-              </FormRow>
-            );
-          })
-        ) : (
-          <EmptyState compact>Themes you install show here. Find some under Browse Community.</EmptyState>
-        )}
-      </FormSection>
-
-      <FormSection title="Browse Community" aside={registry?.fetchedAt ? `Updated ${ago(registry.fetchedAt)}` : undefined} plain>
-        <div className="themes-community">
-          <SearchField value={query} onChange={setQuery} placeholder="Search community themes" fill />
-          {registry?.error && (
-            <Callout
-              tone={registry.entries.length ? "warning" : "danger"}
-              actions={
-                <Button size="sm" busy={state.reading} onClick={state.refresh}>
-                  Try Again
-                </Button>
-              }
-            >
-              {registry.entries.length && registry.fetchedAt ? `Couldn't check for new themes, so these are the ones listed ${ago(registry.fetchedAt)}.` : `Couldn't load community themes. ${registry.error}`}
-            </Callout>
-          )}
-          {missing && <Callout tone="warning">There's no community theme “{focus}”.</Callout>}
-          {registry === null ? (
-            <div className="themes-loading">
-              <Spinner label="Loading community themes" />
-            </div>
-          ) : community.length ? (
-            <div className="themes-grid">
-              {community.map((e) => {
-                const mine = have.get(e.id);
+                    ) : (
+                      installed
+                    )
+                  }
+                  meta={!why && lookBadge(t.theme?.appearance)}
+                  note={state.errors[t.id] ?? why}
+                  noteTone="danger"
+                  dim={!!why}
+                  {...(usable ? pick(usable) : {})}
+                  menu={state.busy[t.id] ? <Spinner label="Uninstalling" /> : <IconButton icon="dots-three" size="sm" label="More" onClick={() => more(t)} />}
+                />
+              );
+            })}
+            {ours.map((t) => (
+              <ThemeCard key={t.id} {...entryProps(t.id)} colors={previewOf(t)} title={t.title} badge={lookBadge(t.appearance)} {...pick(t)} />
+            ))}
+            {registry &&
+              community.map((e) => {
                 const block = blockedBy(registry, e.id, e.version, "theme")?.reason;
                 const error = state.errors[e.id];
                 return (
-                  <div key={e.id} className="themes-card" data-dim={block ? true : undefined} {...entryProps(e.id)}>
-                    <ThemePreview size="lg" colors={e.preview} swatchNames={PREVIEW_COLOR_NAMES} label={`${e.title}, a ${e.appearance} theme`} />
-                    <div className="themes-card-head">
-                      <span className="themes-card-title" title={e.title}>
-                        {e.title}
-                      </span>
-                      <Badge size="sm">{LOOK[e.appearance]}</Badge>
-                    </div>
-                    <span className="themes-card-meta">
-                      {e.author} · {e.version}
-                    </span>
-                    <span className="themes-card-desc">{block ? `Unavailable: ${block}` : e.description}</span>
-                    {error && (
-                      <Callout compact tone="danger" onDismiss={() => state.dismiss(e.id)}>
-                        {error}
-                      </Callout>
-                    )}
-                    <div className="themes-card-end">
-                      {block ? (
-                        <Badge size="sm" tone="danger" tip={block}>
+                  <ThemeCard
+                    key={e.id}
+                    {...entryProps(e.id)}
+                    colors={e.preview}
+                    title={e.title}
+                    meta={e.author}
+                    note={block ?? error ?? e.description}
+                    noteTone={block || error ? "danger" : "dim"}
+                    dim={!!block}
+                    badge={
+                      block ? (
+                        <Badge size="sm" tone="danger">
                           Unavailable
                         </Badge>
-                      ) : mine?.theme && !mine.error && !mine.blocked ? (
-                        use(mine.theme)
                       ) : (
+                        lookBadge(e.appearance)
+                      )
+                    }
+                    action={
+                      !block && (
                         <Button size="sm" variant={e.id === focus ? "primary" : undefined} busy={state.busy[e.id] === "installing"} onClick={() => void install(e)}>
                           Install
                         </Button>
-                      )}
-                    </div>
-                  </div>
+                      )
+                    }
+                  />
                 );
               })}
-            </div>
-          ) : query && registry.entries.length ? (
-            <EmptyState compact>No community theme matches “{query}”.</EmptyState>
-          ) : !registry.error ? (
-            <EmptyState compact icon="palette" title="No community themes yet">
-              Themes people share show here. Check yours with <code>cmd theme validate</code> and share it.
-            </EmptyState>
-          ) : null}
-        </div>
-        <FormActions hint="Themes only change colours.">
-          <Button icon="arrow-clockwise" busy={state.reading} onClick={state.refresh}>
-            Check for New Themes
-          </Button>
-        </FormActions>
+          </ThemeGrid>
+        )}
       </FormSection>
+      <FormActions
+        hint={
+          registry === null ? (
+            <Inline gap={1.5}>
+              <Spinner size={11} />
+              Reading the community themes…
+            </Inline>
+          ) : registry.entries.length || registry.error ? (
+            `Community themes only change colours.${registry.fetchedAt ? ` Updated ${ago(registry.fetchedAt)}.` : ""}`
+          ) : (
+            <>
+              No community themes yet. Share yours: check it with <code>cmd theme validate</code>.
+            </>
+          )
+        }
+      >
+        <Button icon="arrow-clockwise" busy={state.reading} onClick={state.refresh}>
+          Check for New Themes
+        </Button>
+      </FormActions>
     </>
   );
 }

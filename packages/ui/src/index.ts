@@ -25,7 +25,7 @@ export { ICON, ICONS, Icon, ImageIcon, glyphPx, iconNode, iconOr, iconOrImage, i
 export { Callout, Card, Checklist, CodeBlock, Diff, EmptyState, FeatureList, FormActions, FormRow, FormSection, Group, InfoButton, KeyValue, PageIntro, Prose, QrCode, ResetButton, SectionHeading, Separator, SheetHeader, Spacer, Toolbar, type Step, type StepState } from "./layout.tsx";
 export { ConfirmDialog, Dialog, DialogLayer, Menu, Popover, Presence, Toast, Toaster, dismissToast, placePopover, toast, type Align, type MenuItemProps, type ToastOptions } from "./overlay.tsx";
 export { PluginTile, type PluginTileProps } from "./plugin-tile.tsx";
-export { ThemePreview, type ThemePreviewColors, type ThemePreviewProps } from "./theme-preview.tsx";
+export { ThemeCard, ThemeGrid, ThemePreview, type ThemeCardProps, type ThemePreviewColors, type ThemePreviewProps } from "./theme-preview.tsx";
 export { Badge, Kbd, LiveBadge, PageDots, Progress, ProgressRing, Spinner, StatusDot, type DotState, type Tone } from "./status.tsx";
 export { installScrollbars, scrollbarScript, scrolled, scrollbarsMoved, watchScrollbars, PAGE_SCROLLBAR_CSS, SCROLLBAR_CSS, SCROLLBAR_HOLD, type ScrollbarsOptions } from "./scrollbars.ts";
 export { displayAddress, ToolbarAddressField, ToolbarButton, ToolbarField, ToolbarSearchField, ToolbarGroup, ToolbarMenu, ToolbarPath, ToolbarSegmented, ToolbarSeparator, ToolbarSpacer, ToolbarText, WindowToolbar, type ToolbarButtonProps, type ToolbarFieldProps } from "./toolbar.tsx";

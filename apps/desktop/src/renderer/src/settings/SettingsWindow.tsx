@@ -217,8 +217,8 @@ export function SettingsWindow() {
           if (s.items.some((it) => itemKey(it) === "agents.permissions.web")) return [section, <AgentPermissions key="permissions" />];
           // Whether macOS shows them at all, before what to notify about.
           if (s.items.some((it) => itemKey(it) === "notifications.needsInput")) return [<NotifyPermission key="macos" />, section];
-          // The themes, right after the popups that choose one.
-          if (s.items.some((it) => itemKey(it) === "theme.light")) return [section, <ThemesPage key="themes" ctx={ctx} focus={focus} />];
+          // Theme: Appearance, the theme gallery (theme.dark, theme.light) and the community's themes.
+          if (s.items.some((it) => itemKey(it) === "theme.light")) return <ThemesPage key="themes" ctx={ctx} focus={focus} row={(k) => <ItemRow key={k} k={k} ctx={ctx} />} />;
           if (s.items.some((it) => itemKey(it) === "plugins.enabled")) return [<PluginsTrust key="trust" />, section, <PluginsPage key="plugins" ctx={ctx} focus={focus} />]; // the warning, the switch, the plugins
           return section;
         })}

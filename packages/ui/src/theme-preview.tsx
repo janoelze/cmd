@@ -2,10 +2,11 @@
 // window (a title bar with its three lights, a prompt in the accent, a few lines of text, a
 // cursor) on the theme's terminal background, and its terminal colours as a strip of swatches.
 // Settings → Appearance draws one per theme, built in, installed or in the community index (whose
-// entries carry only these colours). The colours are the theme's, not tokens: they arrive as
+// entries carry only these colours), on a ThemeCard in a ThemeGrid. The colours are the theme's, not tokens: they arrive as
 // custom properties on the element, so no theme leaks into the page around it.
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { iconNode } from "./icon.tsx";
 
 export interface ThemePreviewColors {
   /** The terminal's background. */
@@ -63,5 +64,77 @@ export function ThemePreview({ colors: c, size = "md", swatchNames, label }: The
         ))}
       </span>
     </span>
+  );
+}
+
+export interface ThemeCardProps {
+  /** The theme's colours; null: a theme file cmd can't read (a blank where the preview would be). */
+  colors: ThemePreviewColors | null;
+  title: string;
+  /** Under the title: Installed, Blocked. */
+  badge?: ReactNode;
+  /** One dim line under the title, after the badge: who made it. */
+  meta?: ReactNode;
+  /** Under that, up to two lines: what it is, or what's wrong (`noteTone`). The whole text is its tooltip. */
+  note?: string;
+  noteTone?: "dim" | "danger";
+  /** The theme in use: an accent ring and a check. */
+  selected?: boolean;
+  /** Choose it: the whole card is one radio button (in a ThemeGrid with `pick`). Absent, the card only shows. */
+  onSelect?: () => void;
+  /** The theme can't be used now (blocked, broken): its preview and title fade. */
+  dim?: boolean;
+  /** At the end of the title's line, above the card's own press: a ⋯ menu button. */
+  menu?: ReactNode;
+  /** The card's one button, at its foot (Install). */
+  action?: ReactNode;
+  /** `data-*` attributes for the card (a page finding it: `data-entry`). */
+  [data: `data-${string}`]: string | undefined;
+}
+
+/**
+ * A theme to choose: its preview (lg) with the title, a mark when it's in use, and room for a badge,
+ * a line about it, a menu and a button. With `onSelect`, pressing anywhere on the card chooses it;
+ * its menu and button sit above that press. Settings → Appearance's gallery is a ThemeGrid of these.
+ */
+export function ThemeCard({ colors, title, badge, meta, note, noteTone = "dim", selected, onSelect, dim, menu, action, ...data }: ThemeCardProps) {
+  return (
+    <div {...data} className="ui-theme-card" data-selected={selected || undefined} data-dim={dim || undefined} data-pick={onSelect ? true : undefined}>
+      {onSelect && <button type="button" className="ui-theme-card-pick" role="radio" aria-checked={!!selected} aria-label={title} onClick={onSelect} />}
+      {colors ? <ThemePreview size="lg" colors={colors} /> : <span className="ui-theme-card-blank" />}
+      <span className="ui-theme-card-text">
+        <span className="ui-theme-card-title">
+          <span className="ui-theme-card-name" title={title}>
+            {title}
+          </span>
+          {selected && <span className="ui-theme-card-check">{iconNode("check-circle", 14, "fill")}</span>}
+          {menu && <span className="ui-theme-card-menu">{menu}</span>}
+        </span>
+        {(badge || meta) && (
+          <span className="ui-theme-card-meta">
+            {badge}
+            {meta && <span>{meta}</span>}
+          </span>
+        )}
+        {note && (
+          <span className="ui-theme-card-note" data-tone={noteTone} title={note}>
+            {note}
+          </span>
+        )}
+      </span>
+      {action && <span className="ui-theme-card-action">{action}</span>}
+    </div>
+  );
+}
+
+/**
+ * ThemeCards in as many columns as fit (two in Settings at its narrowest). With `pick` (what is
+ * chosen, "Dark theme"), the cards are one radio group.
+ */
+export function ThemeGrid({ pick, children }: { pick?: string; children: ReactNode }) {
+  return (
+    <div className="ui-theme-grid" {...(pick ? { role: "radiogroup", "aria-label": pick } : {})}>
+      {children}
+    </div>
   );
 }
