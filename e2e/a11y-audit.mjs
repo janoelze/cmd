@@ -31,7 +31,7 @@ const fakeHome = path.join(home, "home");
 for (const d of ["Desktop", "Documents", "src/website", "src/website/assets"]) fs.mkdirSync(path.join(fakeHome, d), { recursive: true });
 fs.writeFileSync(path.join(fakeHome, "src/website/index.html"), "<h1>hi</h1>\n");
 fs.writeFileSync(path.join(fakeHome, "notes.md"), "# Notes\n\nSome *text* and a [link](https://example.com).\n");
-// A repository with a change, for the Live Diff widget.
+// A repository with a change, for the Live Diff window.
 const repo = path.join(fakeHome, "src/website");
 const git = (...a) => execFileSync("git", ["-c", "user.name=demo", "-c", "user.email=demo@example.com", ...a], { cwd: repo, stdio: "ignore" });
 git("init", "-q");
@@ -221,7 +221,7 @@ for (const t of types) {
   if (DONE.has(t.kind)) continue;
   const w = await call("window.open", { kind: t.kind, input: INPUT[t.kind] ?? {} }).catch((e) => (console.log(`    (can't open ${t.kind}: ${e.message})`), null));
   if (!w) continue;
-  // A Magic widget staged with its code and data, so no model runs.
+  // A Magic window staged with its code and data, so no model runs.
   if (t.kind === "magic")
     await call("window.update", {
       id: w.id,
@@ -243,7 +243,8 @@ await popup("workspace-menu", () => win.getByRole("banner").getByRole("button").
 await popup("workspace-rename", () => menu("workspace.rename"));
 await popup("workspace-icon", () => menu("workspace.icon"));
 await popup("move-window", () => menu("workspace.moveWindow"));
-await popup("widget-library", () => menu("widget.library"));
+await popup("settings-plugins", () => menu("plugins.browse"));
+await popup("settings-themes", () => menu("themes.browse"));
 await popup("whats-new", async () => {
   await menu("help.whatsNew");
   // Over the terminals: Tab and Shift-Tab never leave the sheet (no typing into a shell behind it).

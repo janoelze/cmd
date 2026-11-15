@@ -610,7 +610,6 @@ await scenario("palette: clear the filter", async () => { for (let i = 0; i < 3;
 await scenario("palette: close", () => win.keyboard.press("Escape"));
 // Sheets and pickers fade in and out (they stay mounted while they leave: Presence in @cmd/ui).
 for (const [name, id] of [
-  ["Library", "widget.library"],
   ["What's New", "help.whatsNew"],
   ["Feedback", "help.feedback"],
   ["Task Manager", "app.taskManager"],
@@ -665,10 +664,11 @@ if (pane) {
 // A section folding while rows elsewhere move: they still glide.
 await call("window.open", { kind: "timer" }).catch(() => {});
 await sleep(600);
-const widgets = win.locator(".navigator .sb-widgets .ui-list-heading.collapsible");
-if ((await widgets.count()) && (await movable()).length >= 2) {
-  await scenario("list: a row moves while a section folds", async () => (await widgets.dispatchEvent("click"), await sleep(60), await bump((await movable()).at(-1))), { settle: 900, reversals: 1 });
-  await widgets.dispatchEvent("click");
+// (The sections other than Windows: Agents or Recent, whichever this board has.)
+const other = win.locator(".navigator :is(.sb-agents, .sb-recent) .ui-list-heading.collapsible").first();
+if ((await other.count()) && (await movable()).length >= 2) {
+  await scenario("list: a row moves while a section folds", async () => (await other.dispatchEvent("click"), await sleep(60), await bump((await movable()).at(-1))), { settle: 900, reversals: 1 });
+  await other.dispatchEvent("click");
   await sleep(700);
 }
 // A list's section folds and unfolds on the glide (list.tsx), the sections below with it.

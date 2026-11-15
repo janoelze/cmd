@@ -1849,49 +1849,95 @@ await scenario("magic", async () => {
     await menu("view.toggleEdit");
     await until(() => tile.locator(".magic-edit").count(), (n) => n === 0);
     check(versions === 2 && tabs.join(",").startsWith("Changes,Settings,Files,Health") && fields.some((f) => f.includes("Start")) && !(await tile.locator(".magic-edit").count()), `⌘E shows a widget's edit view (versions, settings) and back (${versions}, ${tabs.join("/")})`);
-    await call("window.close", { id: w.id });
-
-    // The Library (docs/16-widgets.md): widgets have their own menu; a closed one stays in the library and comes back from it.
-    const menuLabels = await app.evaluate(({ Menu }) => Object.fromEntries(Menu.getApplicationMenu().items.map((m) => [m.label, m.submenu?.items.filter((i) => i.visible && i.type !== "separator").map((i) => i.label) ?? []])));
-    check(!menuLabels.File.some((l) => /widget/i.test(l)) && menuLabels.Widgets?.[0] === "Library…" && menuLabels.Widgets.includes("New Widget with Magic…"), `File has windows only; widgets have their own menu (${menuLabels.Widgets?.join(", ")})`);
-    await menu("widget.library");
-    await win.waitForSelector(".widget-library .wl-card", { timeout: 10_000 });
-    const cards = await until(() => win.locator(".widget-library .wl-name").allTextContents(), (c) => c[0] === "Counter" && c.includes("Agent Activity") && c.includes("Live Diff"), 5000);
-    await shot(win, "widget-library.png");
-    const magicButton = await win.locator(".widget-library .ui-dialog-foot button", { hasText: "New Widget" }).count();
-    check(magicButton === 1 && cards[0] === "Counter" && cards.includes("Agent Activity") && cards.includes("Live Diff"), `the Library has New Widget in its footer, then the closed widget and the built-ins (${cards.join(", ")})`);
-    await win.locator(".widget-library .wl-card", { hasText: "Counter" }).click();
-    const back = await until(async () => (await call("window.list")).find((x) => x.kind === "magic" && x.title === "Counter" && x.state.phase === "ready"), Boolean);
-    await gone(".widget-library");
-    await until(() => countOf(".widget-library"), (n) => n === 0, 5000);
-    const listed = await until(async () => (await call("widget.list")).find((e) => e.title === "Counter"), (l) => back && l?.windows.includes(back.id), 5000);
-    await until(() => countOf(".sb-widgets"), (n) => n === 1, 5000);
-    check(!!back && (await win.locator(".widget-library").count()) === 0 && listed?.windows.includes(back.id) && (await win.locator(".sb-widgets").count()) === 1, `a widget comes back from the library, on the board and in the Navigator's Widgets (${listed?.windows.length})`);
-    await menu("widget.library");
-    await win.waitForSelector(".widget-library", { timeout: 10_000 });
+    // Closed from the menu: the first time, a toast says where it went (lib/actions.ts).
     await menu("file.close");
-    // The command reaches the renderer over IPC after the click returns: wait for the sheet to go.
-    const libraryClosed = await win.waitForSelector(".widget-library", { state: "detached", timeout: 10_000 }).then(() => true, () => false);
-    check(libraryClosed, "⌘W closes the Library first");
-    await call("window.close", { id: back.id });
+    await until(async () => (await call("window.list")).some((x) => x.id === w.id), (on) => !on, 5000);
+    const closedToast = await until(() => win.locator(".ui-toast-text").allTextContents(), (l) => l.some((x) => x.startsWith("Closed “Counter”")), 5000);
+    check(closedToast.includes("Closed “Counter”. It's in New… under Made by you."), `closing a made window says it's in New… under Made by you (${closedToast.join(" | ")})`);
 
-    // New… (⌘N): windows first, then your widgets and the built-in ones, then Magic; typing finds one.
-    await menu("file.new");
-    await win.waitForSelector(".palette", { timeout: 10_000 });
-    const offered = await until(() => win.locator(".palette-list .palette-label").allTextContents(), (o) => o.at(-1) === "New Widget with Magic" && o.includes("Counter"), 5000);
+    // The menus name windows (docs/63): File has New… and Make a Window with Magic…; there is no Widgets menu.
+    const menuLabels = await app.evaluate(({ Menu }) => Object.fromEntries(Menu.getApplicationMenu().items.map((m) => [m.label, m.submenu?.items.filter((i) => i.visible && i.type !== "separator").map((i) => i.label) ?? []])));
+    check(
+      !("Widgets" in menuLabels) && menuLabels.File.includes("New…") && menuLabels.File.includes("Make a Window with Magic…") && !Object.values(menuLabels).flat().some((l) => /widget|library/i.test(l)),
+      `File has New… and Make a Window with Magic…, and no menu says widget or Library (${Object.keys(menuLabels).join(", ")})`,
+    );
+
+    // New… (⌘N): the windows, then Made by you, then Magic; a made window's row has its actions (⋯, right-click, ⌃↵).
+    const labels = () => win.locator(".palette-list .palette-label").allTextContents();
+    const groupOf = () => win.locator(".palette-list .palette-group").allTextContents();
+    const row = (label) => win.locator(".palette-list li[role=option]", { has: win.locator(`.palette-label:text-is("${label}")`) });
+    const made = () => call("widget.list").then((l) => l.filter((e) => e.source === "yours").map((e) => e.title).sort());
+    const openNew = async () => {
+      await menu("file.new");
+      await win.waitForSelector(".palette .palette-input", { timeout: 10_000 });
+    };
+    // Typing picks the row (Enter and ⌃↵ act on the highlighted one): wait until the filter made it the one.
+    const highlight = async (label) => {
+      await win.mouse.move(0, 0); // off the list, so a row under the pointer doesn't take the highlight
+      await win.locator(".palette-input").fill(label);
+      await win.waitForSelector(`.palette-list li.on .palette-label:text-is("${label}")`, { timeout: 10_000 }).catch(expired(`${label} highlighted`));
+    };
+    const pickAction = async (name) => {
+      await win.locator("[role=menuitem]").first().waitFor({ timeout: 10_000 });
+      const items = await win.locator("[role=menuitem]").allTextContents();
+      await win.getByRole("menuitem", { name }).click();
+      return items;
+    };
+    await openNew();
+    const offered = await until(labels, (o) => o.at(-1) === "Make a Window with Magic" && o.includes("Counter"), 5000);
+    const groups = (await groupOf()).filter(Boolean);
     await win.mouse.move(0, 0);
     if (process.env.E2E_SHOTS) await win.waitForTimeout(500); // the rows' symbols load from macOS (for the screenshot)
     await shot(win, "new-picker.png");
-    await win.locator(".palette-input").fill("timer");
-    // Enter acts on the highlighted row: wait until the filter has made it Timer (pressing at once raced the re-render).
-    await win.waitForSelector(".palette-list li.on .palette-label:text-is('Timer')", { timeout: 10_000 }).catch(expired(".palette-list li.on .palette-label:text-is('Timer')"));
+    check(
+      offered[0] === "Terminal" && offered.includes("Files") && !offered.includes("File Browser") && offered.indexOf("Counter") > offered.indexOf("Agent Activity") && offered.at(-1) === "Make a Window with Magic" && groups.join(",") === "Windows,Made by you",
+      `New… lists the windows, then Made by you, then Magic (${groups.join(", ")}: ${offered.join(", ")})`,
+    );
+
+    // Rename… from a right-click: a dialog over the picker, which stays open.
+    await row("Counter").click({ button: "right" });
+    const actions = await pickAction("Rename…");
+    check(actions.join(",") === "Rename…,Duplicate,Show in Finder,Delete…", `a made window's row has Rename…, Duplicate, Show in Finder and Delete… (${actions.join(", ")})`);
+    const renameDialog = win.locator(".ui-dialog", { hasText: "Rename Window" });
+    await renameDialog.locator("input").fill("Tally");
+    await renameDialog.locator("input").press("Enter");
+    const renamed = await until(made, (l) => l.join(",") === "Tally");
+    await until(labels, (o) => o.includes("Tally"));
+    check(renamed.join(",") === "Tally" && (await win.locator(".palette").count()) === 1, `Rename… renames it, and New… stays open (${renamed.join(", ")})`);
+
+    // Duplicate from ⌃↵ on the highlighted row.
+    await highlight("Tally");
+    await win.locator(".palette-input").press("Control+Enter");
+    await pickAction("Duplicate");
+    const twins = await until(made, (l) => l.join(",") === "Tally,Tally copy");
+    check(twins.join(",") === "Tally,Tally copy", `Duplicate makes a copy (${twins.join(", ")})`);
+
+    // Delete… from the highlighted row's ⋯, confirmed.
+    await highlight("Tally copy");
+    await win.locator(".palette-list li.on .palette-more").click();
+    await pickAction("Delete…");
+    const confirmDelete = win.locator(".ui-dialog", { hasText: "Delete “Tally copy”?" });
+    await confirmDelete.getByRole("button", { name: "Delete" }).click();
+    const left = await until(made, (l) => l.join(",") === "Tally");
+    check(left.join(",") === "Tally", `Delete… asks, then deletes it (${left.join(", ")})`);
+
+    // Pressing its row puts it on the board again, under the sidebar's Windows.
+    await highlight("Tally");
+    await win.keyboard.press("Enter");
+    const back = await until(async () => (await call("window.list")).find((x) => x.kind === "magic" && x.title === "Tally" && x.state.phase === "ready"), Boolean);
+    await gone(".palette");
+    const listed = await until(async () => (await call("widget.list")).find((e) => e.title === "Tally"), (l) => back && l?.windows.includes(back.id), 5000);
+    const madeRow = await until(async () => (await win.locator(".sb-windows").textContent().catch(() => "")) ?? "", (t) => t.includes("Tally"), 5000);
+    check(!!back && listed?.windows.includes(back.id) && madeRow.includes("Tally") && (await countOf(".sb-widgets")) === 0, `a made window comes back from New…, on the board and under the sidebar's Windows (${listed?.windows.length})`);
+    await call("window.close", { id: back.id });
+
+    // Typing finds a window: Enter opens it.
+    await openNew();
+    await highlight("Timer");
     await win.keyboard.press("Enter");
     const timer = await until(async () => (await call("window.list")).find((x) => x.kind === "timer"), Boolean);
     await gone(".palette");
-    check(
-      offered[0] === "Terminal" && offered.indexOf("Counter") > offered.indexOf("Text Editor") && offered.at(-1) === "New Widget with Magic" && !!timer && (await win.locator(".palette").count()) === 0,
-      `New… lists windows, then widgets, then Magic, and opens what you type (${offered.join(", ")}; timer ${!!timer}, palette ${await win.locator(".palette").count()})`,
-    );
+    check(!!timer && (await win.locator(".palette").count()) === 0, `New… opens what you type (timer ${!!timer}, palette ${await win.locator(".palette").count()})`);
     // The Timer is a built-in plugin (plugins/timer) under its old kind: its view half draws it, and Start runs it in its core half.
     const timerTile = win.locator(`.tile[data-pane="${timer?.id}"] [data-plugin="cmd.timer"]`);
     await timerTile.locator(".ui-dial").waitFor({ timeout: 10_000 }).catch(expired("the Timer's dial"));
@@ -1906,7 +1952,7 @@ await scenario("magic", async () => {
     check(np?.kind === "nowplaying" && drawn, `Now Playing, a built-in plugin, opens under its old kind and draws (${np?.kind}, ${drawn})`);
     if (np) await call("window.close", { id: np.id });
 
-    // Built-in widgets: Live Diff shows a repository's changes; Agent Activity opens from the library too.
+    // Built-in windows: Live Diff shows a repository's changes; Agent Activity opens from New… too.
     const repo = path.join(home, "diff-repo");
     fs.mkdirSync(repo, { recursive: true });
     const g = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: repo, stdio: "pipe" });
@@ -1926,8 +1972,8 @@ await scenario("magic", async () => {
     await win.locator(`.tile[data-pane="${aa.id}"] .ui-view`).waitFor({ timeout: 10_000 });
     // Its scope is the title bar's menu, as in the other list widgets.
     const aaScope = await until(async () => (await win.locator(`.tile[data-pane="${aa.id}"] .tile-menu`).textContent()) ?? "", (t) => t.includes("This Workspace"));
-    const inWidgets = await until(async () => (await win.locator(".sb-widgets").textContent()) ?? "", (t) => t.includes("Agent Activity") && t.includes("Changes · diff-repo"));
-    check(inWidgets.includes("Agent Activity") && inWidgets.includes("Changes · diff-repo") && aaScope.includes("This Workspace"), `Agent Activity and Live Diff are listed under the sidebar's Widgets, Agent Activity's scope in its title bar (${aaScope})`);
+    const inWindows = await until(async () => (await win.locator(".sb-windows").textContent()) ?? "", (t) => t.includes("Agent Activity") && t.includes("Changes · diff-repo"));
+    check(inWindows.includes("Agent Activity") && inWindows.includes("Changes · diff-repo") && aaScope.includes("This Workspace"), `Agent Activity and Live Diff are listed under the sidebar's Windows, Agent Activity's scope in its title bar (${aaScope})`);
     await call("window.close", { id: ld.id });
     await call("window.close", { id: aa.id });
 
@@ -1992,9 +2038,9 @@ await scenario("settings", async () => {
   const sw = await opened;
   sw.on("pageerror", (e) => console.log("settings pageerror:", e.message));
   await sw.waitForSelector(".ui-split-pane .ui-list-row");
-  const allPages = ["Appearance", "Windows", "Terminal", "Opening Files", "Notifications", "AI & Agents", "Magic Widgets", "Browser", "Keyboard Shortcuts", "Updates & About"];
+  const allPages = ["Appearance", "Windows", "Terminal", "Opening Files", "Notifications", "AI & Agents", "Magic", "Browser", "Keyboard Shortcuts", "Updates & About"];
   const pages = await until(() => sw.locator(".ui-split-pane .ui-list-row-name").allTextContents(), (p) => allPages.every((x) => p.includes(x)), 5000);
-  check(["Appearance", "Windows", "Terminal", "Opening Files", "Notifications", "AI & Agents", "Magic Widgets", "Browser", "Keyboard Shortcuts", "Updates & About"].every((p) => pages.includes(p)), `settings has its pages (${pages.join(", ")})`);
+  check(["Appearance", "Windows", "Terminal", "Opening Files", "Notifications", "AI & Agents", "Magic", "Browser", "Keyboard Shortcuts", "Updates & About"].every((p) => pages.includes(p)), `settings has its pages (${pages.join(", ")})`);
 
   // AI & Agents: a row per provider, models only once it has a key. Keys typed here are
   // checked with the provider first; this one goes in as `cmd settings secret`
@@ -2691,16 +2737,21 @@ await scenario("plugins", async () => {
   const info = await until(() => pluginInfo("test.hello"), (p) => p?.state === "active");
   check(info?.source === "linked" && info.state === "active" && linked.includes("Hello"), `cmd plugin link loads the test plugin (${info?.state}, ${linked.trim()})`);
 
-  // The Library: the panel is a widget, labelled with its plugin.
-  await menu("widget.library");
-  await win.waitForSelector(".widget-library .wl-card", { timeout: 10_000 });
-  const cards = await until(() => win.locator(".widget-library .wl-name").allTextContents(), (c) => c.includes("Hello Panel"));
-  check(cards.includes("Hello Panel"), `the plugin's widget is in the Library (${cards.join(", ")})`);
-  await win.locator(".widget-library .wl-card", { hasText: "Hello Panel" }).click();
-  await gone(".widget-library");
+  // New…: the plugin's windows are windows like any other, a linked plugin's named by its title.
+  await menu("file.new");
+  await win.waitForSelector(".palette .palette-input", { timeout: 10_000 });
+  const pluginRows = () => win.locator(".palette-list li[role=option]").evaluateAll((rows) => rows.map((r) => `${r.querySelector(".palette-label")?.textContent} | ${r.querySelector("kbd")?.textContent ?? ""}`));
+  const offered = await until(pluginRows, (r) => r.includes("Hello Panel | Hello"));
+  await win.mouse.move(0, 0);
+  await shot(win, "new-picker-plugin.png");
+  check(offered.includes("Hello Panel | Hello") && offered.includes("Hello | Hello"), `the plugin's windows are in New…, each with the plugin's title (${offered.filter((r) => r.includes("Hello")).join(", ")})`);
+  await win.locator(".palette-input").fill("Hello Panel");
+  await win.waitForSelector(`.palette-list li.on .palette-label:text-is("Hello Panel")`, { timeout: 10_000 }).catch(expired("Hello Panel highlighted"));
+  await win.keyboard.press("Enter");
+  await gone(".palette");
   const [panel] = await until(() => windowsOf("plugin:test.hello/panel"), (l) => l.length === 1);
   const hello = await win.evaluate(() => window.cmd.call("window.open", { kind: "plugin:test.hello/hello", input: {} }));
-  check(!!panel && hello?.kind === "plugin:test.hello/hello", "the plugin's window types open (the widget from the Library, the window over RPC)");
+  check(!!panel && hello?.kind === "plugin:test.hello/hello", "the plugin's window types open (one from New…, one over RPC)");
 
   const helloTile = win.locator(`.tile[data-pane="${hello.id}"] [data-plugin="test.hello"]`);
   const panelTile = win.locator(`.tile[data-pane="${panel.id}"] [data-plugin="test.hello"]`);
@@ -2748,18 +2799,12 @@ await scenario("plugins", async () => {
   const p2 = await until(panelText, (x) => /Howdy, Home/.test(x ?? ""));
   check(saved === "Howdy" && /^Howdy/.test(t ?? "") && /Howdy, Home/.test(p2), `Settings → Plugins saves the plugin's setting and both windows follow it (${saved}; ${t}; ${p2.slice(0, 40)})`);
 
-  await sw.close();
-
-  // Off: its windows say so (and keep their state); Turn On in a window brings both back.
-  await menu("widget.library");
-  await win.getByRole("tab", { name: "Plugins" }).click();
-  const toggle = win.getByRole("switch", { name: "Turn off Hello" });
-  await toggle.click();
+  // Off from its switch on the same page: its windows say so (and keep their state); Turn On in a window brings both back.
+  await sw.getByRole("switch", { name: "Turn off Hello" }).click();
   const off = await until(() => win.locator(`.tile[data-pane="${hello.id}"], .tile[data-pane="${panel.id}"]`).filter({ hasText: "Hello is off" }).count(), (n) => n === 2);
   check(off === 2 && (await pluginInfo("test.hello"))?.state === "disabled", `turned off, each of its windows says so (${off})`);
-  await win.keyboard.press("Escape");
-  await gone(".widget-library");
-  await still();
+  await sw.close();
+  // (No still(): app.settings stays in main, so the board has no command to wait for, and nothing on it moved.)
   await shot(win, "plugins-off.png");
   await win.locator(`.tile[data-pane="${panel.id}"]`).getByRole("button", { name: "Turn On" }).click();
   t = await until(helloText, (x) => /^Howdy from Hello/.test(x ?? ""));
@@ -2772,8 +2817,17 @@ await scenario("plugins", async () => {
   check((await until(() => pluginInfo("test.hello"), (p) => p === null)) === null, "cmd plugin unlink takes it away");
 });
 
+// Settings, opened on a page by a menu command (plugins.browse, themes.browse): the window it
+// opens, or the one already open.
+const settingsVia = async (id) => {
+  const open = app.windows().find((p) => p !== win && /settings\.html/.test(p.url()));
+  const opened = open ? null : app.waitForEvent("window");
+  await menu(id);
+  return open ?? (await opened);
+};
+
 // The store: a plugin packed with `cmd plugin pack`, listed by a community index (the
-// CMD_PLUGINS_INDEX, a file: URL here), installed from the Library's Community list
+// CMD_PLUGINS_INDEX, a file: URL here), installed from Settings → Plugins' Browse Community
 // through the trust confirmation, shown as installed, and uninstalled.
 await scenario("plugin-store", async () => {
   const src = path.join(home, "greeter-src");
@@ -2793,22 +2847,24 @@ await scenario("plugin-store", async () => {
   fs.writeFileSync(indexFile, JSON.stringify({ version: 1, plugins: [{ ...entry, asset: pathToFileURL(tgz).href }], blocked: [] }));
   await win.evaluate(() => window.cmd.call("plugins.registry", { refresh: true }));
 
-  await menu("widget.library");
-  await win.getByRole("tab", { name: "Plugins" }).click();
+  // Browse Plugins… opens Settings → Plugins.
+  const sw = await settingsVia("plugins.browse");
   // The Community row names its author; the Installed one, once there, doesn't.
-  const communityRow = win.locator(".widget-library .lib-row", { hasText: "Greeter" }).filter({ hasText: "e2e · 1.0.0" });
-  const installedRow = win.locator(".widget-library .lib-row", { hasText: "Greeter" }).filter({ hasNotText: "e2e · 1.0.0" });
+  const communityRow = sw.locator('[data-entry="e2e.greeter"]').filter({ hasText: "e2e · 1.0.0" });
+  const installedRow = sw.locator('[data-entry="e2e.greeter"]').filter({ hasNotText: "e2e · 1.0.0" });
   await communityRow.getByRole("button", { name: "Install" }).click();
-  const ask = win.locator(".ui-dialog", { hasText: "Install Greeter?" });
+  const ask = sw.locator(".ui-dialog", { hasText: "Install Greeter?" });
   await ask.waitFor();
   const warns = (await ask.textContent()) ?? "";
   check(warns.includes("Plugins have cmd's full access to this Mac"), "Install asks first, and says what a plugin can do");
   await ask.getByRole("button", { name: "Install" }).click();
   const installed = await until(() => pluginInfo("e2e.greeter"), (p) => p?.state === "active");
   const badge = await until(() => communityRow.textContent(), (x) => /Installed/.test(x ?? ""));
-  check(installed?.source === "installed" && fs.existsSync(path.join(pluginsHome, "e2e.greeter", "dist/view.js")) && /Installed/.test(badge ?? ""), `installed from the Community list: active, in the plugins folder, and marked Installed (${installed?.state}, ${installed?.path})`);
+  check(installed?.source === "installed" && fs.existsSync(path.join(pluginsHome, "e2e.greeter", "dist/view.js")) && /Installed/.test(badge ?? ""), `installed from Browse Community: active, in the plugins folder, and marked Installed (${installed?.state}, ${installed?.path})`);
   const rows = await until(() => installedRow.allTextContents(), (r) => r.length === 1);
-  await shot(win, "library-plugins.png");
+  const sections = await sw.locator(".ui-form-section-title").allTextContents().catch(() => []);
+  await shot(sw, "settings-plugins.png");
+  check(["Included", "Installed", "Browse Community"].every((t) => sections.includes(t)), `Settings → Plugins has Included, Installed and Browse Community (${sections.join(", ")})`);
 
   // Uninstall… from its row's menu, confirmed.
   await app.evaluate(({ dialog, Menu }) => {
@@ -2826,13 +2882,12 @@ await scenario("plugin-store", async () => {
   const offered = await until(() => communityRow.getByRole("button", { name: "Install" }).count(), (n) => n === 1);
   check(gonePlugin === null && !fs.existsSync(path.join(pluginsHome, "e2e.greeter")) && offered === 1, `Uninstall… removes it, and Community offers it again (installed row was: ${rows[0]?.slice(0, 40)})`);
   await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
-  await win.keyboard.press("Escape");
-  await gone(".widget-library");
+  await sw.close();
 });
 
 // Themes (docs/62): a theme file checked with `cmd theme validate`, listed by a community index
-// (a file: URL), installed from the Library's Themes tab with one press, chosen with Use for Light
-// (the app's colours change), and uninstalled from its row: the setting that named it falls back.
+// (a file: URL), installed from Settings → Appearance's gallery with one press, chosen by pressing
+// its card (the app's colours change), and uninstalled from its menu: the setting that named it falls back.
 await scenario("theme-store", async () => {
   const web = path.join(home, "theme-registry");
   fs.mkdirSync(web, { recursive: true });
@@ -2849,18 +2904,19 @@ await scenario("theme-store", async () => {
   const bg = () => win.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const themes = () => win.evaluate(() => window.cmd.call("themes.list", {}).then((l) => l.themes.map((t) => t.id)));
 
-  await menu("widget.library");
-  await win.getByRole("tab", { name: "Themes" }).click();
-  const card = win.locator(".widget-library .lib-theme-card", { hasText: "Sunrise" });
+  // Browse Themes… opens Settings → Appearance, its gallery on the light themes (theme.appearance).
+  const sw = await settingsVia("themes.browse");
+  const card = sw.locator('.ui-theme-card[data-entry="test.sunrise"]');
+  const look = await until(() => sw.locator(".themes-head [role=radio][aria-checked=true]").textContent().catch(() => ""), (t) => t === "Light");
   await card.getByRole("button", { name: "Install" }).click();
   const installed = await until(themes, (l) => l.includes("test.sunrise"));
-  check(installed.includes("test.sunrise") && fs.existsSync(path.join(themesHome, "test.sunrise.json")), `Install puts it in the themes folder with one press (${installed.join(", ")})`);
-  await card.getByRole("button", { name: "Use for Light" }).click();
+  check(look === "Light" && installed.includes("test.sunrise") && fs.existsSync(path.join(themesHome, "test.sunrise.json")), `Install puts it in the themes folder with one press, from the Light gallery (${look}; ${installed.join(", ")})`);
+  await card.getByRole("radio", { name: "Sunrise" }).click();
   const themed = await until(bg, (c) => c === "rgb(251, 243, 232)");
   const chosen = await win.evaluate(() => window.cmd.call("settings.get", {}).then((s) => s.settings?.["theme.light"] ?? s["theme.light"]));
-  const inUse = await until(() => card.textContent(), (x) => /In Use/.test(x ?? ""));
-  check(themed === "rgb(251, 243, 232)" && chosen === "test.sunrise" && /In Use/.test(inUse ?? ""), `Use for Light chooses it and the app's colours change (${themed}, theme.light ${chosen})`);
-  await shot(win, "library-themes.png");
+  const inUse = await until(() => card.getAttribute("data-selected"), (x) => x === "true");
+  check(themed === "rgb(251, 243, 232)" && chosen === "test.sunrise" && inUse === "true", `pressing its card makes it the light theme, and the app's colours change (${themed}, theme.light ${chosen})`);
+  await shot(sw, "settings-themes.png");
 
   // Uninstall… from its row's menu, confirmed: the file goes, and the app goes back to the built-in light theme.
   await app.evaluate(({ dialog, Menu }) => {
@@ -2872,7 +2928,7 @@ await scenario("theme-store", async () => {
       o?.callback?.();
     };
   });
-  await win.locator(".widget-library .lib-row", { hasText: "Sunrise" }).getByRole("button", { name: "More" }).click();
+  await card.getByRole("button", { name: "More" }).click();
   const left = await until(themes, (l) => !l.includes("test.sunrise"));
   // theme.light still names it: a theme that's gone falls back to the built-in Light, as any unknown id does.
   const lightBg = "rgb(243, 243, 245)"; // the built-in Light's bg (packages/ui/src/themes/light.ts)
@@ -2881,8 +2937,7 @@ await scenario("theme-store", async () => {
   const offered = await until(() => card.getByRole("button", { name: "Install" }).count(), (n) => n === 1);
   check(offered === 1, "and Community offers it again");
   await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
-  await win.keyboard.press("Escape");
-  await gone(".widget-library");
+  await sw.close();
   for (const key of ["theme.appearance", "theme.light"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
 });
 
