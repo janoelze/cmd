@@ -7,14 +7,14 @@ import type { CoreContext } from "../kernel/context.ts";
 /** A Widget Library ref: "magic:<widget id>" (made with Magic) or "type:<kind>" (a built-in widget, or a plugin's: "type:plugin:<id>/<name>"). */
 export function widgetRef(ref: string): { kind: string; widgetId?: string } {
   const m = /^magic:([\w-]+)$|^type:([\w-]+|plugin:[a-z0-9.-]+\/[a-z0-9-]+)$/.exec(ref);
-  if (!m) throw new Error(`not a widget: ${ref}`);
+  if (!m) throw new Error(`not a window ref: ${ref}`);
   return m[1] ? { kind: "magic", widgetId: m[1] } : { kind: m[2]! };
 }
 
 /** The widget id of a Magic widget's ref; built-in widgets aren't the library's to change. */
 export function magicRef(ref: string): string {
   const r = widgetRef(ref);
-  if (!r.widgetId) throw new Error(`built-in widgets can't be renamed, duplicated or deleted: ${ref}`);
+  if (!r.widgetId) throw new Error(`only windows you made can be renamed, duplicated or deleted: ${ref}`);
   return r.widgetId;
 }
 

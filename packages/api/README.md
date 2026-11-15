@@ -83,7 +83,7 @@ Paths are relative to the plugin's folder: no leading `/`, no `\`, no `..`.
 | `name` | Required. Lowercase letters, digits, dashes. The window's kind is `plugin:<id>/<name>`. (`legacyKind` keeps a kind of cmd's own; only plugins that come with cmd may set it.) |
 | `title` | Required. |
 | `icon` | Its own icon (same forms as above); the plugin's by default. |
-| `role` | `"window"` (default): where you work, offered like cmd's own windows and by `open`. `"widget"`: the same, a small window meant for glancing; it sits after your other windows in the sidebar. |
+| `role` | `"window"` (default): where you work, offered like cmd's own windows and by `open`. `"widget"`: the same, a small window meant for glancing; it sits after your other windows in the sidebar. <!-- vocabulary: allow --> |
 | `description` | One line for Settings → Plugins. |
 | `opens` | What `open` routes to this window: `folders` (bool), `extensions` (lowercase, no dot: `["pomo"]`), `text` (bool: any text file), `schemes` (`["https"]`), `priority` (whole number; higher wins a tie). |
 
@@ -354,7 +354,7 @@ cmd plugin reload <id>     # load it again by hand
 cmd plugin validate        # package.json, and that the files it names exist
 ```
 
-A linked plugin reloads by itself about 300 ms after files in its folder stop changing (not `node_modules` or `.git`): both halves re-read, and open windows draw the new view. A failure shows in `cmd plugin ls`, the Library (Failed, with the error) and cmd's logs under `plugin:<id>` (`~/Library/Logs/cmd` or `cmd-dev`). A linked plugin wins over an installed or built-in one with the same id. A `cmd` started with `CMD_NO_PLUGINS=1` loads none (the ones that come with cmd aside). A view half that failed to load is tried again whenever the plugin list changes.
+A linked plugin reloads by itself about 300 ms after files in its folder stop changing (not `node_modules` or `.git`): both halves re-read, and open windows draw the new view. A failure shows in `cmd plugin ls`, Settings → Plugins (Failed, with the error) and cmd's logs under `plugin:<id>` (`~/Library/Logs/cmd` or `cmd-dev`). A linked plugin wins over an installed or built-in one with the same id. A `cmd` started with `CMD_NO_PLUGINS=1` loads none (the ones that come with cmd aside). A view half that failed to load is tried again whenever the plugin list changes.
 
 ## Bundle format
 

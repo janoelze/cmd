@@ -30,7 +30,7 @@ export function themeEntry(t: ThemeData, sha256: string, file: string): Record<s
     id: t.id,
     title: t.title,
     author: "Your Name",
-    description: "One line for the Library.",
+    description: "One line for Settings → Appearance.",
     appearance: t.appearance,
     repo: "https://github.com/you/your-theme",
     version: "1.0.0",

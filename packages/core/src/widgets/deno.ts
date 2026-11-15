@@ -242,7 +242,7 @@ export function denoNet(m: WidgetManifest, cliNet = false): string[] {
 
 /** Run data.ts once: its data validated against its schema, or what went wrong. */
 export async function runData(dir: string, m: WidgetManifest, o: RunDataOptions): Promise<DataResult> {
-  if (!fs.existsSync(path.join(dir, "data.ts"))) return { ok: false, error: "this widget has no data.ts", stderr: "", ms: 0 };
+  if (!fs.existsSync(path.join(dir, "data.ts"))) return { ok: false, error: "this window has no data.ts", stderr: "", ms: 0 };
   writeDenoConfig(dir);
   const base = denoExecOptions(o);
   const keep = credentialsForPrograms(m.permissions.run);

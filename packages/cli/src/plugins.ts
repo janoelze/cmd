@@ -139,7 +139,7 @@ export async function packPlugin(dir: string, o: { out?: string } = {}): Promise
   const notes = [
     !m.author && "Add \"author\" to package.json: the index shows who made it.",
     !repo && "Add \"repository\" (its GitHub URL) to package.json: the index links to the source, and the asset URL follows from it.",
-    !m.description && "Add \"description\" to package.json: one line for the Library.",
+    !m.description && "Add \"description\" to package.json: one line for Settings → Plugins.",
     tgz.length > LIMITS.download && `It is over ${LIMITS.download / 1024 / 1024} MB, more than cmd downloads.`,
     total > LIMITS.unpacked && `It is over ${LIMITS.unpacked / 1024 / 1024} MB unpacked, more than cmd installs.`,
     files.length > LIMITS.files && `It has more than ${LIMITS.files} files, more than cmd installs.`,

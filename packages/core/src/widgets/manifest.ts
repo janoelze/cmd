@@ -74,7 +74,7 @@ export function parseManifest(v: unknown): { ok: true; manifest: WidgetManifest 
   const refreshRaw = typeof m.refresh === "number" && Number.isFinite(m.refresh) && m.refresh >= 0 ? m.refresh : 0;
   const refresh = refreshRaw === 0 ? 0 : Math.max(MIN_REFRESH, Math.round(refreshRaw));
   const command = typeof m.command === "string" ? m.command.trim() : undefined;
-  if (kind === "terminal" && !command) errors.push("a terminal widget needs command");
+  if (kind === "terminal" && !command) errors.push('kind "terminal" needs command');
   const p = (m.permissions && typeof m.permissions === "object" ? m.permissions : {}) as Record<string, unknown>;
   const net = strs(p.net).map((h) => h.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
   for (const h of net) if (h !== "*" && !/^[a-z0-9.-]+(:\d+)?$/i.test(h)) errors.push(`permissions.net: "${h}" is not a host`);
@@ -87,7 +87,7 @@ export function parseManifest(v: unknown): { ok: true; manifest: WidgetManifest 
   const read = strs(p.read);
   const events = [...new Set(strs(p.events))];
   const may = declarable("widget");
-  for (const c of events) if (!may.includes(c as never)) errors.push(`permissions.events: "${c}" ${c in POLICY.widget ? "can't be read by widgets" : "is not a class of events"} (${may.join(", ")})`);
+  for (const c of events) if (!may.includes(c as never)) errors.push(`permissions.events: "${c}" ${c in POLICY.widget ? "can't be read by windows" : "is not a class of events"} (${may.join(", ")})`);
   const media = strs(m.media, 12);
   for (const o of media) if (!/^https:\/\/[^/\s]+\/?$/.test(o)) errors.push(`media: "${o}" is not an https origin`);
   const config: ConfigField[] = [];

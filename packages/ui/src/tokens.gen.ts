@@ -625,7 +625,7 @@ export const TOKENS: readonly TokenInfo[] = [
   {
     "name": "--avatar",
     "value": "58% 52%",
-    "description": "Avatars (the Widget Library's cards): saturation and lightness of a full-colour tile, with hsl(var(--hue) …).",
+    "description": "Avatars (the plugin tiles in Settings → Plugins): saturation and lightness of a full-colour tile, with hsl(var(--hue) …).",
     "light": "62% 56%"
   },
   {

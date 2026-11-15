@@ -25,6 +25,7 @@
     "symbols": "node packages/ui/icons/build.ts",
     "design-debt": "UPDATE_DESIGN_DEBT=1 vitest run apps/desktop/test/design-css.test.ts",
     "layout-debt": "UPDATE_LAYOUT_DEBT=1 vitest run test/layout.test.ts test/imports.test.ts",
+    "vocabulary-debt": "UPDATE_VOCABULARY_DEBT=1 vitest run test/vocabulary.test.ts",
     "api-report": "node --no-warnings scripts/api-report.ts",
     "api:pack": "node --no-warnings scripts/api-pack.mjs",
     "plugins:build": "node scripts/build-plugins.mjs",

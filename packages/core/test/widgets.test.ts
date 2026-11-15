@@ -108,7 +108,7 @@ describe("manifest", () => {
     expect(bad({ kind: "widget" })[0]).toMatch(/title/);
     expect(bad({ title: "x", media: ["http://radio.example"] })[0]).toMatch(/https origin/);
     expect(bad({ title: "x", permissions: { events: ["prompts"] } })[0]).toMatch(/not a class of events/);
-    expect(bad({ title: "x", permissions: { events: ["remote"] } })[0]).toMatch(/can't be read by widgets/);
+    expect(bad({ title: "x", permissions: { events: ["remote"] } })[0]).toMatch(/can't be read by windows/);
   });
 });
 
@@ -142,11 +142,11 @@ describe("widget store", () => {
   it("keeps only widget files, composes the view and keeps revisions", () => {
     const store = new WidgetStore(tmp());
     store.ensure("w1");
-    expect(() => store.write("w1", "../escape.ts", "x")).toThrow(/a widget has only/);
+    expect(() => store.write("w1", "../escape.ts", "x")).toThrow(/a window has only/);
     expect(() => store.write("w1", "notes.txt", "x")).toThrow();
     store.write("w1", `${store.dir("w1")}/README.md`, "absolute paths inside the folder work");
     expect(store.read("w1", "README.md")).toBe("absolute paths inside the folder work");
-    expect(() => store.write("w1", "/etc/passwd", "x")).toThrow(/a widget has only/);
+    expect(() => store.write("w1", "/etc/passwd", "x")).toThrow(/a window has only/);
     store.remove("w1", "README.md");
     store.write("w1", "manifest.json", MANIFEST());
     store.write("w1", "view.html", VIEW_HTML);
@@ -731,7 +731,7 @@ describe.skipIf(noDeno)("Magic widgets in the core", () => {
     expect(list().find((e) => e.ref === ref)!.windows.sort()).toEqual([id, copy.id].sort());
 
     expect(() => core.handlers["widget.delete"]({ ref })).toThrow(/in a workspace/);
-    expect(() => core.handlers["widget.delete"]({ ref: "type:magic" })).toThrow(/built-in/);
+    expect(() => core.handlers["widget.delete"]({ ref: "type:magic" })).toThrow(/only windows you made/);
     expect(() => core.handlers["widget.add"]({ ref: "magic:nope" })).toThrow(/no such window/);
     core.handlers["widget.delete"]({ ref: dup.ref });
     expect(list().map((e) => e.ref)).toEqual([ref]);

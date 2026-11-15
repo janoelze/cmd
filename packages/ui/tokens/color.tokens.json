@@ -161,7 +161,7 @@
     }
   },
   "avatar": {
-    "$description": "Avatars (the Widget Library's cards): saturation and lightness of a full-colour tile, with hsl(var(--hue) …).",
+    "$description": "Avatars (the plugin tiles in Settings → Plugins): saturation and lightness of a full-colour tile, with hsl(var(--hue) …).",
     "$value": "58% 52%",
     "$extensions": {
       "org.cmd.css": true

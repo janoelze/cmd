@@ -22,6 +22,6 @@ export const widgetHandlers = (core: CoreContext) =>
     "widget.delete": (p) => (core.magic.deleteWidget(magicRef(p.ref)), null),
     // A window's data.ts says it on the widgets socket (kernel/server.ts), not here.
     "widget.hello": () => {
-      throw new Error("widget.hello is for the widgets socket");
+      throw new Error("widget.hello is only answered on widgets.sock");
     },
   });

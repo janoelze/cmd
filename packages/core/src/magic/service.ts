@@ -435,7 +435,7 @@ export class MagicService {
   fix(id: WindowId): void {
     const s = stateOf(this.#window(id));
     const what = [s.health && !s.health.ok && s.health.error ? `Its data fails: ${s.health.error}` : "", s.problems?.length ? `The checks found:\n- ${s.problems.join("\n- ")}` : "", s.error ? `Last error: ${s.error}` : ""].filter(Boolean);
-    this.run(id, what.length ? `Fix the widget. ${what.join("\n")}` : "Check that the widget still works and fix anything that doesn't.");
+    this.run(id, what.length ? `Fix the window. ${what.join("\n")}` : "Check that the window still works and fix anything that doesn't.");
   }
 
   // ── the edit view ──────────────────────────────────────
