@@ -761,7 +761,7 @@ button.ui-secret-part:hover:not(:disabled) { color: var(--text); background: var
 .ui-row-name { min-width: 0; }
 .ui-row-title-aside { margin-left: auto; font-size: var(--text-sm); }
 .ui-row-desc { margin-top: var(--space-0-5); font-size: var(--text-sm); line-height: 1.4; color: var(--text-dim); text-wrap: pretty; }
-.ui-row-desc code, .ui-check-desc code { padding: 0 var(--space-0-5); font: calc(var(--text-xs)) var(--font-mono); border-radius: var(--radius-xs); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.ui-row-desc code, .ui-check-desc code, .ui-form-actions-hint code { padding: 0 var(--space-0-5); font: calc(var(--text-xs)) var(--font-mono); white-space: nowrap; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .ui-row-note { margin-top: var(--space-1); font-size: var(--text-sm); line-height: 1.4; color: var(--tone); }
 /* The control column: wide enough for a text field, never more than half the row. */
 .ui-row-control { flex: 0 1 auto; max-width: 50%; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
