@@ -20,6 +20,7 @@ import { QUICK_HELP, quickCommand } from "./quick.ts";
 import { PLUGINS_HELP, pluginLocal, pluginsCommand } from "./plugins.ts";
 import { THEMES_HELP, themeLocal, themesCommand } from "./themes.ts";
 import { printTree, short, tilde } from "./tree.ts";
+import { printTypes } from "./types-print.ts";
 
 const HELP = `cmd — terminal + agent workbench
 
