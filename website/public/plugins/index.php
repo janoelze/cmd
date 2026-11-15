@@ -1,6 +1,5 @@
 <?php
-// The plugins page: one catalogue of plugins (cmd's core windows and widgets, the plugins included
-// with it, the community's) and, beside it, of themes (cmd's own and the community's): two kinds,
+// The plugins page: one catalogue of plugins (the ones included with cmd, the community's) and, beside it, of themes (cmd's own and the community's): two kinds,
 // switched with ?kind=themes. ?id=<id> (with ?kind=themes for a theme) is one entry's own page
 // (_lib/plugin-page.php, _lib/theme-page.php). The search, the filters (?show= source, ?type= or
 // ?look=) and the sort (?sort=) work without JavaScript; a script applies them live.
@@ -10,13 +9,13 @@ declare(strict_types=1);
 require __DIR__ . '/../_lib/plugins.php';
 require __DIR__ . '/../_lib/layout.php';
 
-const SOURCES = ['builtin' => ['Built in', 'neutral'], 'included' => ['Included', 'accent'], 'community' => ['Community', 'success']];
+const SOURCES = ['included' => ['Included', 'accent'], 'community' => ['Community', 'success']];
 const SORTS = ['source' => 'Source', 'name' => 'Name'];
 /** Each plugin type: its glyph, what one is called, and its line under Explore. */
 const TYPE_INFO = [
-    'widgets' => ['squares-four', 'Widget', 'Agents, diffs, stats and music'],
-    'windows' => ['app-window', 'Window', 'Terminal, browser, editor, files'],
+    'windows' => ['app-window', 'Window', 'New things to put on the board'],
     'commands' => ['command', 'Command', 'More for the palette'],
+    'settings' => ['sliders-horizontal', 'Setting', 'Options in Settings → Plugins'],
 ];
 const LOOKS = ['dark' => 'Dark', 'light' => 'Light'];
 const AUTHORING = 'https://github.com/janoelze/cmd/blob/master/packages/api/README.md';
@@ -38,7 +37,7 @@ $id = isset($_GET['id']) && is_string($_GET['id']) ? $_GET['id'] : null;
 /** What a card is searched by, lower case. */
 function haystack(array $c): string
 {
-    $more = isset($c['appearance']) ? [$c['appearance']] : [...$c['windows'], ...$c['widgets'], ...$c['commands'], ...$c['settings']];
+    $more = isset($c['appearance']) ? [$c['appearance']] : [...$c['windows'], ...$c['commands'], ...$c['settings']];
     return mb_strtolower(implode(' ', [$c['title'], $c['id'], $c['description'] ?? '', $c['author'] ?? '', ...$more]));
 }
 
@@ -87,12 +86,11 @@ $values = fn(array $c) => ['show' => [$c['badge']], 'type' => $c['types'] ?? [],
 $noun = $isThemes ? 'themes' : 'plugins';
 $groups = ['show' => ['Source', ['' => ['All', 0, 'All ' . $noun]]]];
 foreach (SOURCES as $k => [$label]) {
-    if ($isThemes && $k === 'included') continue; // themes ship built in or come from the community
-    $groups['show'][1][$k] = [$label, 0, ($k === 'builtin' ? 'Built-in' : $label) . ' ' . $noun];
+    $groups['show'][1][$k] = [$label, 0, $label . ' ' . $noun];
 }
 $groups += $isThemes
     ? ['look' => ['Appearance', ['' => ['All', 0, 'All themes'], 'dark' => ['Dark', 0, 'Dark themes'], 'light' => ['Light', 0, 'Light themes']]]]
-    : ['type' => ['Type', ['' => ['All types', 0, 'All plugins'], ...array_map(fn($l) => [$l, 0, $l], PLUGIN_TYPES)]]];
+    : ['type' => ['Adds', ['' => ['Anything', 0, 'All plugins'], ...array_map(fn($l) => [$l, 0, $l], PLUGIN_TYPES)]]];
 foreach ($all as $c) {
     foreach ($groups as $g => $_) {
         $groups[$g][1]['']['1']++;
@@ -107,7 +105,7 @@ $matches = function (array $c) use ($groups, $current, $values, $q): bool {
     return $q === '' || str_contains(haystack($c), mb_strtolower($q));
 };
 $shown = array_filter($all, $matches);
-$rank = ['community' => 0, 'included' => 1, 'builtin' => 2];
+$rank = ['community' => 0, 'included' => 1];
 $ordered = $all;
 if ($sort === 'name') usort($ordered, fn($a, $b) => strcasecmp($a['title'], $b['title']));
 $communityCount = $groups['show'][1]['community'][1];
@@ -155,13 +153,13 @@ $flankPlugins = showcase($plugins, 3);
 $flankThemes = theme_showcase($themes, 3);
 $flank = fn(int $i) => $i % 2 === 0 ? (isset($flankPlugins[intdiv($i, 2)]) ? plugin_tile($flankPlugins[intdiv($i, 2)]) : '') : (isset($flankThemes[intdiv($i, 2)]) ? theme_mock($flankThemes[intdiv($i, 2)], 'sm') : '');
 
-page_start($isThemes ? 'cmd themes' : 'cmd plugins', 'Plugins and themes for cmd: widgets, windows and commands, and colours for all of it. What ships with cmd and what the community makes.', 'plugins/', true, $css, $isThemes ? 'plugins/?kind=themes' : null);
+page_start($isThemes ? 'cmd themes' : 'cmd plugins', 'Plugins and themes for cmd: windows, commands and settings, and colours for all of it. What comes with cmd and what the community makes.', 'plugins/', true, $css, $isThemes ? 'plugins/?kind=themes' : null);
 ?>
 <section class="hero">
   <div class="flank l"><?= $flank(0), $flank(1), $flank(2) ?></div>
   <div class="flank r"><?= $flank(3), $flank(4), $flank(5) ?></div>
   <h1>Plugins and themes for cmd</h1>
-  <p>Plugins add widgets, windows and commands. Themes change its colours. Some ship with cmd, the rest come from the community.</p>
+  <p>Plugins add windows, commands and settings. Themes change its colours. Some come with cmd, the rest from the community.</p>
   <form class="search" method="get" action="./#catalogue" role="search" id="plugin-search">
     <label><?= glyph('magnifying-glass') ?>
       <input type="search" name="q" value="<?= h($q) ?>" placeholder="Search <?= $noun ?>" aria-label="Search <?= $noun ?>" autocomplete="off" spellcheck="false" aria-keyshortcuts="/ Meta+K">
@@ -254,9 +252,9 @@ if ($themes) {
     foreach ($values($c) as $g => $vs) if (isset($groups[$g])) $data .= ' data-' . $g . '="' . h(implode(' ', $vs)) . '"'; ?>
       <li<?= $data ?> data-rank="<?= $rank[$c['badge']] ?>" data-title="<?= h(mb_strtolower($c['title'])) ?>" data-text="<?= h(haystack($c)) ?>"<?= $matches($c) ? '' : ' hidden' ?>>
 <?php if ($isThemes): ?>
-        <a href="<?= h(entry_url($c)) ?>"><?= theme_mock($c) ?><span class="tm"><span class="t"><b><?= h($c['title']) ?></b><span class="badge" data-tone="neutral"><?= LOOKS[$c['appearance']] ?></span></span><span class="by"><?= $c['badge'] === 'community' ? ($c['author'] ? 'by ' . h($c['author']) : 'Community') : 'Built in' ?></span></span></a>
+        <a href="<?= h(entry_url($c)) ?>"><?= theme_mock($c) ?><span class="tm"><span class="t"><b><?= h($c['title']) ?></b><span class="badge" data-tone="neutral"><?= LOOKS[$c['appearance']] ?></span></span><span class="by"><?= $c['badge'] === 'community' ? ($c['author'] ? 'by ' . h($c['author']) : 'Community') : 'Included' ?></span></span></a>
 <?php else: ?>
-        <a href="<?= h(entry_url($c)) ?>"><?= plugin_tile($c) ?><span><span class="t"><b><?= h($c['title']) ?></b><?= $c['badge'] === 'builtin' ? '' : badge($c) ?></span><span class="d<?= $c['description'] ? '' : ' none' ?>"><?= h($c['description'] ?? 'No description.') ?></span></span></a>
+        <a href="<?= h(entry_url($c)) ?>"><?= plugin_tile($c) ?><span><span class="t"><b><?= h($c['title']) ?></b><?= badge($c) ?></span><span class="d<?= $c['description'] ? '' : ' none' ?>"><?= h($c['description'] ?? 'No description.') ?></span></span></a>
 <?php endif ?>
       </li>
 <?php endforeach ?>
@@ -272,7 +270,7 @@ if ($themes) {
     <p>A theme is one <code>.json</code> file: the colours of the app, its terminals and its editor. It runs nothing, so it needs no permissions. Every community theme is reviewed before it is listed.</p>
 <?php else: ?>
     <h2>Build one</h2>
-    <p>A plugin is a folder with a <code>package.json</code>: widgets and windows in React, commands and settings. Every community plugin is reviewed before it is listed.</p>
+    <p>A plugin is a folder with a <code>package.json</code>: windows in React, commands and settings. Every community plugin is reviewed before it is listed.</p>
     <ul class="steps">
       <li><code>cmd plugin new my-plugin</code> scaffolds one</li>
       <li><code>cmd plugin link .</code> loads it while you work</li>

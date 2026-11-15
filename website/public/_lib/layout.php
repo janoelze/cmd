@@ -146,6 +146,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
 .features h3 { font-size: var(--fs-base); font-weight: 500; margin: 0 0 2px; }
 .features h3 .pill { font-weight: 400; vertical-align: 1px; }
 .features p { font-size: var(--fs-sm); color: var(--ink-2); margin: 0; }
+/* The Windows list on the product page: a name and its line, two columns. */
+.windows { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 28px; }
+.windows li { break-inside: avoid; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); color: var(--ink-2); }
+.windows b { display: block; color: var(--ink); font-weight: 500; font-size: var(--fs-base); }
 @media (max-width: 880px) { .features { grid-template-columns: repeat(2, 1fr); } } /* three lines a blurb at most */
 @media (max-width: 640px) {
   main, header { padding-inline: 24px; }
@@ -156,6 +160,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
   .why .cols { columns: 1; }
   hr { margin: 36px 0; }
   .features { grid-template-columns: 1fr; gap: 20px; }
+  .windows { columns: 1; }
   footer { padding: 56px 24px 48px; }
 }
 /* Buttons, on the app's --glide: hover eases in, a press sinks in fast and settles back slow. Primary

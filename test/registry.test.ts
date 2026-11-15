@@ -30,11 +30,12 @@ describe("registry template", () => {
   it("has a current builtin.json (node scripts/plugins-catalog.mjs when stale)", async () => {
     const c = await catalog();
     expect(fs.readFileSync(OUT, "utf8"), "website/plugins-builtin.json is stale: node scripts/plugins-catalog.mjs").toBe(render(c));
-    const terminal = c.plugins.find((p: { id: string }) => p.id === "terminal");
-    expect(terminal).toMatchObject({ kind: "core", title: "Terminal", widgets: [], commands: [] });
-    // Every window type says what it is, for the catalogue and New….
+    // Only plugins: core windows are not in the catalogue (the product page lists them).
+    const timer = c.plugins.find((p: { id: string }) => p.id === "cmd.timer");
+    expect(timer).toMatchObject({ kind: "included", title: "Timer", windows: ["Timer"], commands: [] });
+    expect(c.plugins.filter((p: { kind: string }) => p.kind !== "included")).toEqual([]);
+    // Every plugin says what it is, for the catalogue.
     expect(c.plugins.filter((p: { description?: string }) => !p.description).map((p: { id: string }) => p.id)).toEqual([]);
-    expect(c.plugins.some((p: { id: string; kind: string; widgets: string[] }) => p.kind === "core" && p.widgets.length)).toBe(true);
   });
 
   it("ships an empty index", () => {

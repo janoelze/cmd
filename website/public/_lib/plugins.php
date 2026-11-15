@@ -1,6 +1,6 @@
 <?php
 // The catalogue for the plugins page: cmd's own windows and the plugins included with it
-// (_data/builtin.json, from website/plugins-builtin.json), the themes that ship with cmd
+// (_data/builtin.json, from website/plugins-builtin.json: the plugins that ship with cmd), the themes that ship with cmd
 // (_data/themes-builtin.json) and the community index's plugins and themes (fetched, cached,
 // with a bundled fallback). Everything from the index is untrusted input: entries are rebuilt
 // field by field here, so the page only ever sees plain strings, https links, Phosphor names
@@ -82,7 +82,7 @@ function plugin_phosphor(): array
     return $set ??= plugin_data('phosphor.json') ?? [];
 }
 
-/** The bundled cards: core windows and included plugins. */
+/** The bundled cards: the plugins included with cmd (core windows are not plugins). */
 function plugin_builtin(): array
 {
     $out = [];
@@ -90,17 +90,16 @@ function plugin_builtin(): array
         $id = plugin_text($p['id'] ?? null, 80);
         $title = plugin_text($p['title'] ?? null, 80);
         $kind = $p['kind'] ?? '';
-        if (!$id || !$title || !in_array($kind, ['core', 'included'], true)) continue;
+        if (!$id || !$title || !$kind === 'included') continue;
         $out[] = [
-            'badge' => $kind === 'core' ? 'builtin' : 'included',
-            'core' => $kind === 'core',
+            'badge' => 'included',
             'id' => $id,
             'title' => $title,
             'description' => plugin_text($p['description'] ?? null, 200),
             'icon' => plugin_icon($p['icon'] ?? null, true),
-            'widgets' => plugin_list($p['widgets'] ?? []),
+            'windows' => plugin_list($p['windows'] ?? []),
             'commands' => plugin_list($p['commands'] ?? []),
-            'windows' => [], 'settings' => [],
+            'settings' => [],
             'author' => null, 'repo' => null, 'version' => null, 'api' => null, 'permissions' => [],
         ];
     }
@@ -173,7 +172,6 @@ function plugin_community(): array
         $api = is_string($p['api'] ?? null) && preg_match('/^(?:\^|~|>=)?(\d{1,3})\.\d{1,5}\.\d{1,5}$/', $p['api'], $m) ? 'cmd API ' . $m[1] . '.x' : null;
         $out[] = [
             'badge' => 'community',
-            'core' => false,
             'api' => $api,
             'id' => $id,
             'title' => $title,
@@ -184,7 +182,6 @@ function plugin_community(): array
             'version' => $version,
             'permissions' => array_keys($perms),
             'windows' => plugin_list($c['windows'] ?? []),
-            'widgets' => [],
             'commands' => plugin_list($c['commands'] ?? []),
             'settings' => plugin_list($c['settings'] ?? []),
         ];
@@ -192,31 +189,24 @@ function plugin_community(): array
     return $out;
 }
 
-/** Every card: community, then included, then built in; each group sorted by title. Each gets its types (plugin_types). */
+/** Every card: community, then included; each group sorted by title. Each gets its types (plugin_types). */
 function plugin_catalog(): array
 {
     $cards = array_merge(plugin_community(), plugin_builtin());
-    $rank = ['community' => 0, 'included' => 1, 'builtin' => 2];
+    $rank = ['community' => 0, 'included' => 1];
     usort($cards, fn($a, $b) => $rank[$a['badge']] <=> $rank[$b['badge']] ?: strcasecmp($a['title'], $b['title']));
     foreach ($cards as &$c) $c['types'] = plugin_types($c);
     return $cards;
 }
 
 /** The types the page filters plugins by, in this order; what each covers is in plugin_types. */
-const PLUGIN_TYPES = ['widgets' => 'Widgets', 'windows' => 'Windows and viewers', 'commands' => 'Commands'];
+const PLUGIN_TYPES = ['windows' => 'Windows', 'commands' => 'Commands', 'settings' => 'Settings'];
 
-/**
- * What an entry adds, as PLUGIN_TYPES keys. A core window type without a widget is a window or
- * viewer; a built-in widget is a widget. The community index lists a plugin's windows by title
- * without saying which are widgets, and a plugin's window is added from the Library like one,
- * so those count as widgets.
- */
+/** What an entry adds, as PLUGIN_TYPES keys: the ones it lists windows, commands or settings for. */
 function plugin_types(array $c): array
 {
     $t = [];
-    if ($c['widgets'] || ($c['badge'] !== 'builtin' && $c['windows'])) $t[] = 'widgets';
-    if ($c['badge'] === 'builtin' && !$c['widgets']) $t[] = 'windows';
-    if ($c['commands']) $t[] = 'commands';
+    foreach (array_keys(PLUGIN_TYPES) as $k) if ($c[$k]) $t[] = $k;
     return $t;
 }
 
@@ -272,7 +262,7 @@ function plugin_themes_builtin(): array
         $title = plugin_text($t['title'] ?? null, 80);
         $look = $t['appearance'] ?? null;
         if (!$id || !$title || !in_array($look, ['dark', 'light'], true)) continue;
-        $out[] = ['badge' => 'builtin', 'id' => $id, 'title' => $title, 'appearance' => $look, 'description' => null,
+        $out[] = ['badge' => 'included', 'id' => $id, 'title' => $title, 'appearance' => $look, 'description' => null,
             'author' => null, 'repo' => null, 'version' => null, 'preview' => plugin_preview($t['preview'] ?? null)];
     }
     return $out;
@@ -299,7 +289,7 @@ function plugin_themes_community(): array
     return $out;
 }
 
-/** Every theme: community first, then built in; each group by title. */
+/** Every theme: community first, then included; each group by title. */
 function theme_catalog(): array
 {
     $all = array_merge(plugin_themes_community(), plugin_themes_builtin());
@@ -400,22 +390,26 @@ function js_units(string $s): array
 $GLOBALS['plugin_glyphs'] = [];
 
 /**
- * An entry's icon tile: the white Phosphor glyph on its colour (a <use> of plugin_sprite()), its
- * image, or its generated icon. $size is a CSS class (sm, md, lg). Decorative: the title is beside it.
+ * A plugin's tile, mirroring the app's PluginTile (docs/63, 5.9): a rounded square in the plugin's
+ * hue holding its icon (the white Phosphor glyph, a <use> of plugin_sprite(); its image; or its
+ * generated icon), with a small package badge bottom-right, so a plugin never looks like its window's
+ * plain glyph. $size is a CSS class (sm, md, lg). Decorative: the title is beside it.
  */
 function plugin_tile(array $card, string $size = 'md', string $extra = ''): string
 {
     $icon = $card['icon'];
+    $GLOBALS['plugin_glyphs']['package'] = true;
+    $pk = '<span class="pk"><svg viewBox="0 0 256 256"><use href="#g-package"/></svg></span>';
     $cls = 'tile ' . $size . ($extra !== '' ? ' ' . $extra : '');
     if (isset($icon['name'])) {
         $GLOBALS['plugin_glyphs'][$icon['name']] = true;
         [$hue, $l, $sat] = plugin_hue($card['id']);
-        return '<span class="' . $cls . '" style="--h:' . $hue . ';--s:' . $sat . '%;--l:' . $l . '%" aria-hidden="true"><svg viewBox="0 0 256 256"><use href="#g-' . $icon['name'] . '"/></svg></span>';
+        return '<span class="' . $cls . '" style="--h:' . $hue . ';--s:' . $sat . '%;--l:' . $l . '%" aria-hidden="true"><svg viewBox="0 0 256 256"><use href="#g-' . $icon['name'] . '"/></svg>' . $pk . '</span>';
     }
     if (isset($icon['url'])) {
-        return '<span class="' . $cls . ' img" aria-hidden="true"><img src="' . h($icon['url']) . '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
+        return '<span class="' . $cls . ' img" aria-hidden="true"><img src="' . h($icon['url']) . '" alt="" loading="lazy" referrerpolicy="no-referrer">' . $pk . '</span>';
     }
-    return '<span class="' . $cls . ' img" aria-hidden="true"><img src="data:image/svg+xml,' . rawurlencode(generated_icon($card['id'])) . '" alt=""></span>';
+    return '<span class="' . $cls . ' img" aria-hidden="true"><img src="data:image/svg+xml,' . rawurlencode(generated_icon($card['id'])) . '" alt="">' . $pk . '</span>';
 }
 
 /** The glyphs plugin_tile() used, once each, as <symbol>s; call it after the last tile. */

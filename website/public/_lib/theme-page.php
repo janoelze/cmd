@@ -132,7 +132,7 @@ $crumbs('top');
   <h2 id="related">Related</h2>
   <ul class="rel">
 <?php foreach ($related as $o): ?>
-    <li><a href="<?= h(entry_url($o)) ?>"><?= theme_mock($o, 'sm') ?><span><b><?= h($o['title']) ?></b><span><?= h(LOOKS[$o['appearance']] . ' · ' . ($o['badge'] === 'community' ? ($o['author'] ? 'by ' . $o['author'] : 'Community') : 'Built in')) ?></span></span></a></li>
+    <li><a href="<?= h(entry_url($o)) ?>"><?= theme_mock($o, 'sm') ?><span><b><?= h($o['title']) ?></b><span><?= h(LOOKS[$o['appearance']] . ' · ' . ($o['badge'] === 'community' ? ($o['author'] ? 'by ' . $o['author'] : 'Community') : 'Included')) ?></span></span></a></li>
 <?php endforeach ?>
   </ul>
 </section>

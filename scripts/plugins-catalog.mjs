@@ -1,14 +1,14 @@
-// The catalogue of what ships with cmd, for the website's plugin page beside the community
-// index: the core's window types (registered by registerBuiltins) and the built-in plugins
-// (plugins/*/package.json; none yet is fine). Writes website/plugins-builtin.json; run it after adding
-// a window type or a built-in plugin (test/registry.test.ts fails while it is stale).
+// The catalogue of the plugins that ship with cmd, for the website's plugin page beside the community
+// index: the included plugins (plugins/*/package.json; none yet is fine). Core windows are not
+// plugins and are not listed here; the product page lists them (website/public/_lib/features.json).
+// Writes website/plugins-builtin.json; run it after adding an included plugin (test/registry.test.ts fails while it is stale).
 //
 //   node scripts/plugins-catalog.mjs           write website/plugins-builtin.json
 //   node scripts/plugins-catalog.mjs --check   exit 1 when it is stale
 //
-// Each entry: { id, title, description?, icon?, kind: "core" | "included", widgets, commands }.
+// Each entry: { id, title, description?, icon?, kind: "included", windows, commands }.
 // `icon` is a Phosphor name, or a path in the repo for a plugin's own image; absent: the site
-// draws generatedIcon(id). Developer widgets (shown only with a setting) are left out.
+// draws generatedIcon(id).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -17,23 +17,8 @@ const root = path.join(import.meta.dirname, "..");
 export const OUT = path.join(root, "website", "plugins-builtin.json");
 
 export async function catalog() {
-  const { WindowTypes, registerBuiltins } = await import(path.join(root, "packages/core/src/windows/index.ts"));
   const { parsePluginManifest } = await import(path.join(root, "packages/protocol/src/plugin-check.ts"));
   const { API_VERSION } = await import(path.join(root, "packages/api/src/version.ts"));
-  const types = new WindowTypes();
-  registerBuiltins(types);
-  const core = types
-    .info()
-    .filter((t) => !t.tags?.includes("developer"))
-    .map((t) => ({
-      id: t.kind,
-      title: t.title,
-      ...(t.description ? { description: t.description } : {}),
-      icon: t.icon,
-      kind: "core",
-      widgets: t.role === "widget" ? [t.title] : [],
-      commands: [],
-    }));
   const dir = path.join(root, "plugins");
   const included = [];
   for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
@@ -48,11 +33,11 @@ export async function catalog() {
       ...(m.description ? { description: m.description } : {}),
       ...(m.icon.type === "name" ? { icon: m.icon.name } : m.icon.type === "file" ? { icon: `plugins/${name}/${m.icon.path}` } : {}),
       kind: "included",
-      widgets: m.contributes.windows.filter((w) => w.role === "widget").map((w) => w.title),
+      windows: m.contributes.windows.map((w) => w.title),
       commands: m.contributes.commands.map((c) => c.title),
     });
   }
-  return { version: 1, api: API_VERSION, plugins: [...core, ...included] };
+  return { version: 1, api: API_VERSION, plugins: included };
 }
 
 export const render = (c) => JSON.stringify(c, null, 2) + "\n";

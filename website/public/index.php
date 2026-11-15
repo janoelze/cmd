@@ -8,9 +8,9 @@ require __DIR__ . '/_lib/releases.php';
 require __DIR__ . '/_lib/layout.php';
 
 /** The feature grid: [{title, text, badge?}]. */
-function features(): array
+function features(string $key = 'features'): array
 {
-    return json_decode((string) file_get_contents(__DIR__ . '/_lib/features.json'), true, 8, JSON_THROW_ON_ERROR)['features'];
+    return json_decode((string) file_get_contents(__DIR__ . '/_lib/features.json'), true, 8, JSON_THROW_ON_ERROR)[$key];
 }
 
 $releases = releases();
@@ -22,10 +22,10 @@ foreach ($releases as $r) {
     }
 }
 
-page_start('cmd', 'A software workbench for macOS. Terminals, coding agents, browser, editor and widgets, side by side in one workspace per project, arranged however you work.', '');
+page_start('cmd', 'A software workbench for macOS. Terminals, coding agents, web and file browsers, an editor and windows Magic builds when you ask, side by side in one workspace per project, arranged however you work.', '');
 ?>
 <h1>cmd</h1>
-<p class="lede">A software workbench for macOS. Terminals, coding agents, browser, editor and widgets, side by side in one workspace per project, arranged however you work.</p>
+<p class="lede">A software workbench for macOS. Terminals, coding agents, web and file browsers, an editor and windows Magic builds when you ask, side by side in one workspace per project, arranged however you work.</p>
 <p class="cta">
 <?php if ($latest): ?>
   <a class="button" href="<?= h($latest['dmg'] ?? $latest['url']) ?>">Download <?= h($latest['tag']) ?></a>
@@ -34,23 +34,23 @@ page_start('cmd', 'A software workbench for macOS. Terminals, coding agents, bro
 </p>
 
 <div class="hero-shots" aria-roledescription="slideshow">
-  <img class="on" src="shots/grid-dark.png" width="1498" height="898" alt="The grid: usage and CI widgets, four Claude Code sessions, a shader, the file browser and a shell">
-  <img src="shots/lo/light-files.png" data-full="shots/light-files.png" width="1498" height="898" alt="A light theme: the file browser on the repo next to a CI widget">
-  <img src="shots/lo/canvas-shader.png" data-full="shots/canvas-shader.png" width="1498" height="898" alt="The canvas: a shader widget and the file browser">
-  <img src="shots/lo/strip-agents.png" data-full="shots/strip-agents.png" width="1498" height="898" alt="The strip: two Claude Code sessions side by side with a CI widget">
+  <img class="on" src="shots/grid-dark.png" width="1498" height="898" alt="The grid: usage and CI windows, four Claude Code sessions, a shader, the file browser and a shell">
+  <img src="shots/lo/light-files.png" data-full="shots/light-files.png" width="1498" height="898" alt="A light theme: the file browser on the repo next to a CI window">
+  <img src="shots/lo/canvas-shader.png" data-full="shots/canvas-shader.png" width="1498" height="898" alt="The canvas: a shader window and the file browser">
+  <img src="shots/lo/strip-agents.png" data-full="shots/strip-agents.png" width="1498" height="898" alt="The strip: two Claude Code sessions side by side with a CI window">
   <img src="shots/lo/light-palette.png" data-full="shots/light-palette.png" width="1498" height="898" alt="The command palette over the canvas, in a light theme">
-  <img src="shots/lo/json.png" data-full="shots/json.png" width="1498" height="898" alt="A JSON window on package.json next to the Navigator and a CI widget">
-  <img src="shots/lo/maps.png" data-full="shots/maps.png" width="1498" height="898" alt="The strip: Google Maps in a browser window between the Navigator and a CI widget">
-  <img src="shots/lo/site.png" data-full="shots/site.png" width="1498" height="898" alt="The strip: this website in a browser window between the Navigator, a usage widget and a CI widget">
-  <img src="shots/lo/canvas-commands.png" data-full="shots/canvas-commands.png" width="1498" height="898" alt="The canvas: the file browser, a Hacker widget, the Commands widget and a Claude Code session, with the Navigator docked on the right">
-  <img src="shots/lo/strip-hacker.png" data-full="shots/strip-hacker.png" width="1498" height="898" alt="The strip: a Claude Code session and a Hacker widget between the file browser and the Navigator">
-  <img src="shots/lo/top.png" data-full="shots/top.png" width="1498" height="898" alt="The strip: the Navigator, a usage widget, top in a terminal and a CI widget">
-  <img src="shots/lo/stats.png" data-full="shots/stats.png" width="1498" height="898" alt="The strip: the Navigator over a Claude Code session, the Stats widget and a CI widget">
-  <img src="shots/lo/jam.png" data-full="shots/jam.png" width="1498" height="898" alt="The grid: a Visualizer widget on system audio next to a Jam window playing a Strudel pattern">
-  <img src="shots/lo/painting.png" data-full="shots/painting.png" width="1498" height="898" alt="The strip: the Navigator over a Claude Code session, a still life in a browser window and the Actions widget">
-  <img src="shots/lo/light-hn.png" data-full="shots/light-hn.png" width="1498" height="898" alt="A light theme: Hacker News in a browser window between the Navigator and the Actions widget">
+  <img src="shots/lo/json.png" data-full="shots/json.png" width="1498" height="898" alt="A JSON window on package.json next to the Navigator and a CI window">
+  <img src="shots/lo/maps.png" data-full="shots/maps.png" width="1498" height="898" alt="The strip: Google Maps in a browser window between the Navigator and a CI window">
+  <img src="shots/lo/site.png" data-full="shots/site.png" width="1498" height="898" alt="The strip: this website in a browser window between the Navigator, a usage window and a CI window">
+  <img src="shots/lo/canvas-commands.png" data-full="shots/canvas-commands.png" width="1498" height="898" alt="The canvas: the file browser, a Hacker window, the Commands window and a Claude Code session, with the Navigator docked on the right">
+  <img src="shots/lo/strip-hacker.png" data-full="shots/strip-hacker.png" width="1498" height="898" alt="The strip: a Claude Code session and a Hacker window between the file browser and the Navigator">
+  <img src="shots/lo/top.png" data-full="shots/top.png" width="1498" height="898" alt="The strip: the Navigator, a usage window, top in a terminal and a CI window">
+  <img src="shots/lo/stats.png" data-full="shots/stats.png" width="1498" height="898" alt="The strip: the Navigator over a Claude Code session, the Stats window and a CI window">
+  <img src="shots/lo/jam.png" data-full="shots/jam.png" width="1498" height="898" alt="The grid: a Visualizer window on system audio next to a Jam window playing a Strudel pattern">
+  <img src="shots/lo/painting.png" data-full="shots/painting.png" width="1498" height="898" alt="The strip: the Navigator over a Claude Code session, a still life in a browser window and the Actions window">
+  <img src="shots/lo/light-hn.png" data-full="shots/light-hn.png" width="1498" height="898" alt="A light theme: Hacker News in a browser window between the Navigator and the Actions window">
   <img src="shots/lo/light-wikipedia.png" data-full="shots/light-wikipedia.png" width="1498" height="898" alt="A light theme: an agent reading Wikipedia in browser windows beside it, on Voyager 1 and cosmochemistry">
-  <img src="shots/lo/light-now-playing.png" data-full="shots/light-now-playing.png" width="1498" height="898" alt="A light theme: the Navigator, the Now Playing widget on a song and top in a terminal">
+  <img src="shots/lo/light-now-playing.png" data-full="shots/light-now-playing.png" width="1498" height="898" alt="A light theme: the Navigator, the Now Playing window on a song and top in a terminal">
 </div>
 <script>
 // Shuffle the hero screenshots, fade the gallery in from a blur once the first has loaded,
@@ -123,7 +123,7 @@ page_start('cmd', 'A software workbench for macOS. Terminals, coding agents, bro
 <p>A workspace per project holds everything I'm working on: terminals, browsers, text editors, and more. There are a few view modes, but the Strip, inspired by <a href="https://www.youtube.com/watch?v=TOPfzaKGWK8">PaperWM</a>, is by far my favorite. Windows sit side by side in a row you scroll through, making it easy to keep multiple terminals, agents, and a browser in view.</p>
 <p>Enable AI in the settings and cmd starts understanding what's happening across your workspaces. It recognizes terminals running agents, helps you keep track of what they're doing, surfaces sessions that need your attention, and suggests smart actions.</p>
 <p>Most of what I open stays inside cmd, too. Open a file from your shell and it appears in the current workspace, whether it's a folder, text or code, Markdown, JSON, a PDF, an image, a SQLite database, a Strudel pattern, or a URL in the browser.</p>
-<p>With Magic Widgets, you can prompt new widgets into existence on the spot: open merge requests, queue depth, recent CI runs, or whatever else you need. The built-in agent builds them on top of tools already on your machine, from <code>gh</code> and <code>kubectl</code> to your own scripts.</p>
+<p>With Magic, you can ask for a new window on the spot: open merge requests, queue depth, recent CI runs, or whatever else you need. The built-in agent builds it on top of tools already on your machine, from <code>gh</code> and <code>kubectl</code> to your own scripts.</p>
 <p>cmd deliberately stays unopinionated. It bets on terminals and the tools you already know, and on the idea that they'll still matter when the next model arrives.</p>
 <p>I'm building cmd mostly for myself, in the open. But I'm hoping it fits your workflow, too.</p>
 </div>
@@ -136,6 +136,14 @@ page_start('cmd', 'A software workbench for macOS. Terminals, coding agents, bro
   <div><h3><?= h($f['title']) ?><?php if (isset($f['badge'])): ?> <span class="pill"><?= h($f['badge']) ?></span><?php endif ?></h3><p><?= rich($f['text']) ?></p></div>
 <?php endforeach ?>
 </div>
+
+<h2>Windows</h2>
+<p class="muted"><?= rich('Anything on the board is a window, whoever made it. These come with cmd; plugins and Magic add more. ⌘N lists them all.') ?></p>
+<ul class="windows">
+<?php foreach (features('windows') as $w): ?>
+  <li><b><?= h($w['title']) ?></b><span><?= h($w['text']) ?></span></li>
+<?php endforeach ?>
+</ul>
 
 <h2>Releases</h2>
 <?php if (!$releases): ?>

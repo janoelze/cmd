@@ -1,5 +1,5 @@
 // Gets the plugin catalogue to the website (website/public/_data/, read by plugins/index.php):
-// website/plugins-builtin.json (core windows and included plugins), registry/index.json (the community index's source, the bundled
+// website/plugins-builtin.json (the included plugins), registry/index.json (the community index's source, the bundled
 // fallback for the community index, used while the live one can't be fetched), an included
 // plugin's own icon file, the built-in themes' colours (themes-builtin.json, from
 // packages/ui/src/themes) and, with --icons, the Phosphor icon set the page draws names with.

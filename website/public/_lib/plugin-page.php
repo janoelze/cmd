@@ -36,11 +36,9 @@ $crumbs = function (string $where) use ($c, $primary): void {
 <?php
 };
 
-/** What it adds, one row each: [glyph, name, kind]. A built-in widget's widget is the entry itself. */
+/** What it adds, one row each: [glyph, name, kind]. */
 $adds = [];
-foreach ($c['widgets'] as $w) $adds[] = ['squares-four', $w, 'Widget, in the Library'];
-if ($c['badge'] === 'builtin' && !$c['widgets']) $adds[] = ['app-window', $c['title'], 'Window type'];
-foreach ($c['windows'] as $w) $adds[] = ['app-window', $w, 'Window or widget, in the Library'];
+foreach ($c['windows'] as $w) $adds[] = ['app-window', $w, 'Window, in New…'];
 foreach ($c['commands'] as $w) $adds[] = ['command', $w, 'Command, in the palette'];
 foreach ($c['settings'] as $w) $adds[] = ['sliders-horizontal', $w, 'Setting, in Settings → Plugins'];
 
@@ -76,7 +74,7 @@ $crumbs('top');
   <div class="cli"><code><?= h($install) ?></code></div>
 <?php else: ?>
   <span class="ships"><?= glyph('check-circle') ?>Ships with cmd</span>
-  <span>Nothing to install<?= in_array('widgets', $c['types'], true) ? ': add it from the Library.' : '.' ?></span>
+  <span>Nothing to install<?= in_array('windows', $c['types'], true) ? ': find its window in New… (⌘N).' : '.' ?></span>
 <?php endif ?>
 </div>
 
@@ -104,7 +102,7 @@ $crumbs('top');
     <p class="trust">This is what the author says, checked in review before it was listed. Plugins run with cmd's full access to your Mac, so install only what you trust.</p>
 <?php else: ?>
     <h3>Where it comes from</h3>
-    <p><?= $c['badge'] === 'included' ? 'A plugin that comes with cmd. Turn it off in the Library if you don\'t use it.' : 'Part of cmd itself, updated with every release.' ?></p>
+    <p><?= $c['badge'] === 'included' ? 'A plugin that comes with cmd. Turn it off in Settings → Plugins if you don\'t use it.' : 'Comes with cmd.' ?></p>
 <?php endif ?>
   </section>
 
