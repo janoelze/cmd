@@ -10,7 +10,7 @@ import { scopedWidget } from "../windows/scoped.ts";
 import { JournalService, SYNC_FRESH_MS } from "./service.ts";
 import { JournalStore } from "./store.ts";
 
-/** The Journal widget (registered with the other built-in types, windows/builtin.ts, so it keeps its place in the Widget Library). */
+/** The Journal window (registered with the other built-in types, windows/builtin.ts, so it keeps its place in New…). */
 export const journalType = scopedWidget("journal", "Journal", "book", "What happened, a few lines a day: releases, features, fixes and investigations, from your agents, terminals and git.");
 
 /** The journal's service, from the core's (`core.journal`). */

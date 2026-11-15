@@ -6,13 +6,13 @@
 // reads itself, from reflogs, every few minutes, into the log. Notes are
 // recorded here (`note`).
 //
-// Reads (the Journal widget reloads as agents work) take git up to
+// Reads (the Journal window reloads as agents work) take git up to
 // SYNC_FRESH_MS old, and a sync skips repositories whose reflogs haven't
 // changed (gitStamp) and folders that are no checkout until something happens
-// in them, so a busy widget costs little. The repositories come from a skip scan
+// in them, so a busy window costs little. The repositories come from a skip scan
 // of the project index, not a DISTINCT over it (AR1-16-03).
 //
-// Days are written on request (the Journal widget, `cmd journal`): threads and
+// Days are written on request (the Journal window, `cmd journal`): threads and
 // a digest from the events, then a model, unless the digest is the one the
 // stored day was written from. Today is written again at most every
 // TODAY_EVERY_MS unless asked to; a day older than yesterday, written after it

@@ -26,7 +26,7 @@ export interface ActionsOptions {
   /** Commands run under a folder since a time, from the log; [] without one. */
   commands: (root: string, since: number) => Ran[];
   ai: (DescribeAi & { ready(): boolean }) | null;
-  /** Settings: whether the model may describe, and folders to keep watching (open widgets). */
+  /** Settings: whether the model may describe, and folders to keep watching (open windows). */
   describeOn: () => boolean;
   roots: () => string[];
   createPane: (o: { cwd: string; command: string; workspaceId: WorkspaceId }) => Pane;
@@ -243,7 +243,7 @@ export class ActionsService extends EventEmitter<{ changed: [root: string]; url:
     }
   }
 
-  /** A forgotten project (data.forget): what the model said about its folders goes; an open widget shows the files' own words. */
+  /** A forgotten project (data.forget): what the model said about its folders goes; an open window shows the files' own words. */
   forgetProject(root: string): void {
     this.#cache.forget(root);
     for (const c of this.#catalogs.values()) {

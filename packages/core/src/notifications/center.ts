@@ -1,7 +1,7 @@
 // Notifications: one path for every source. Agents (needs input, finished a
 // turn), terminal bells, notifications programs ask for (OSC 9/777/99), long
 // commands finishing (OSC 133 from the shell integration), `cmd notify` and
-// widgets (data.ts notify(), via MagicService), session summaries when written.
+// windows (data.ts notify(), via MagicService), session summaries when written.
 //
 // The core decides what is worth telling, from the notifications.* settings and
 // the terminal's mute; it sets the terminal's attention marker and emits an
@@ -12,7 +12,7 @@
 // (renderer/src/shell/notify.ts). Looking at the terminal clears its marker
 // (pane.clearAttention). Every notification is an event in the log
 // (data/recorders.ts), with the workspace of what it is about; the Notifications
-// widget is a live query over them.
+// window is a live query over them.
 
 import { EventEmitter } from "node:events";
 import os from "node:os";
@@ -129,13 +129,13 @@ export class NotificationCenter extends EventEmitter<{ notification: [AppNotific
     this.#emit({ source: "cli", paneId: null, title, body, alert: true, urgent: false });
   }
 
-  /** A widget's notification (MagicService keeps the window's attention marker). */
+  /** A window's notification (MagicService keeps the window's attention marker). */
   widget(n: { windowId: WindowId; title: string; body: string; urgent: boolean; muted: boolean }): void {
     if (!this.#settings()["notifications.widgets"]) return;
     this.#emit({ source: "widget", paneId: null, windowId: n.windowId, title: n.title, body: n.body, alert: !n.muted, urgent: n.urgent });
   }
 
-  /** The widget was cleared (the core records it in the log): tell the clients. */
+  /** The window was cleared (the core records it in the log): tell the clients. */
   clearAttention(paneId: PaneId): void {
     this.#panes.setAttention(paneId, null);
   }
@@ -251,7 +251,7 @@ export class NotificationCenter extends EventEmitter<{ notification: [AppNotific
     this.#emit({ source, paneId: null, windowId, title, body, alert: true, urgent: false });
   }
 
-  /** An alarm someone set went off (a Timer, a plugin's notify with `alarm`): urgent, and shown whatever widgets may say. */
+  /** An alarm someone set went off (a Timer, a plugin's notify with `alarm`): urgent, and shown whatever windows may say. */
   alarm(windowId: WindowId | null, title: string, body: string): void {
     this.#emit({ source: "timer", paneId: null, ...(windowId ? { windowId } : {}), title, body, alert: true, urgent: true });
   }

@@ -1,6 +1,6 @@
-// Widget secrets: values of config fields marked `secret` in manifest.json (an
-// API token a widget's data.ts needs). Kept per widget in
-// $CMD_HOME/widget-secrets.json (mode 0600), never in the widget folder, the
+// Window secrets: values of config fields marked `secret` in manifest.json (an
+// API token a window's data.ts needs). Kept per window in
+// $CMD_HOME/widget-secrets.json (mode 0600), never in the window folder, the
 // window state or anything sent to a client or the model. data.ts gets them in
 // its config; clients only see which are set.
 

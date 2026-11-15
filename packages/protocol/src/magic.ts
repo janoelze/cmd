@@ -1,5 +1,5 @@
-// Magic widgets (docs/12-magic-widgets.md): the window state the core stores,
-// the progress events it streams, and the widget token vocabulary shared by the
+// Magic windows (docs/12-magic-widgets.md): the window state the core stores,
+// the progress events it streams, and the window token vocabulary shared by the
 // core (standalone pages, the prompt lab) and the renderer (live frames).
 
 import { DEFAULT_SETTINGS } from "./settings.ts";
@@ -21,7 +21,7 @@ export interface MagicStep {
   output?: string;
 }
 
-/** How a widget's data has been doing (MagicState.health). */
+/** How a window's data has been doing (MagicState.health). */
 export interface MagicHealth {
   /** The last run succeeded. */
   ok: boolean;
@@ -38,13 +38,13 @@ export interface MagicHealth {
   permission?: boolean;
 }
 
-/** A widget's status line (data.ts status()): the window's light and a few words. */
+/** A window's status line (data.ts status()): the window's light and a few words. */
 export interface MagicStatus {
   text: string;
   tone?: "good" | "warn" | "bad" | "dim";
 }
 
-/** A notification a widget's data.ts reported (notify()); shown once per key while it lasts. */
+/** A notification a window's data.ts reported (notify()); shown once per key while it lasts. */
 export interface MagicNotify {
   key: string;
   title?: string;
@@ -52,7 +52,7 @@ export interface MagicNotify {
   urgent?: boolean;
 }
 
-/** A widget in the library (docs/16-widgets.md): built at least once, kept until deleted. */
+/** A window in New… (docs/16-widgets.md): built at least once, kept until deleted. */
 export interface MagicLibraryEntry {
   id: string;
   title: string;
@@ -69,16 +69,16 @@ export interface MagicLibraryEntry {
   windows: string[];
 }
 
-/** A Magic widget's state (AppWindow.state of kind "magic"). */
+/** A Magic window's state (AppWindow.state of kind "magic"). */
 export interface MagicState {
   [key: string]: unknown;
   /** The request, as typed; refinements are appended to `history`. */
   prompt: string;
   phase: "empty" | "working" | "ready" | "error";
   kind?: "widget" | "terminal";
-  /** Phosphor icon the widget's manifest picked (shown instead of sparkle). */
+  /** Phosphor icon the window's manifest picked (shown instead of sparkle). */
   icon?: string;
-  /** The widget this window shows ($CMD_HOME/widgets/<id>), v2 windows. Its own id: widgets outlive windows, and several windows can show one. */
+  /** The folder this window shows ($CMD_HOME/widgets/<id>), v2 windows. Its own id: made windows outlive board windows, and several windows can show one. */
   widgetId?: string;
   /** The revision shown. */
   revision?: number;
@@ -86,14 +86,14 @@ export interface MagicState {
   html?: string;
   /** v1 windows only: their data source. */
   source?: MagicSource | null;
-  /** v2: the widget has data.ts (the window refreshes and shows freshness). */
+  /** v2: the window has data.ts (the window refreshes and shows freshness). */
   hasData?: boolean;
   refresh?: number;
   /** The person chose `refresh` (Refresh Every): refinements keep it. */
   refreshByUser?: boolean;
   size?: "s" | "m" | "l" | "wide";
   command?: string;
-  /** The last data, so the widget draws at once after a restart. */
+  /** The last data, so the window draws at once after a restart. */
   lastData?: { data: unknown; at: number } | null;
   health?: MagicHealth;
   /** The status line the last data run reported. */
@@ -102,11 +102,11 @@ export interface MagicState {
   notified?: string[];
   /** A notification not yet seen (cleared by looking at the window: window.clearAttention). */
   attention?: Attention | null;
-  /** Notifications from this widget are shown only as its attention marker. */
+  /** Notifications from this window are shown only as its attention marker. */
   muted?: boolean;
   /** A problem with the window itself (the build failed). */
   error?: string;
-  /** Problems the last build's checks left (the widget still renders). */
+  /** Problems the last build's checks left (the window still renders). */
   problems?: string[];
   steps?: MagicStep[];
   /** Earlier requests of this window (the first request, then refinements). */
@@ -117,7 +117,7 @@ export interface MagicState {
   summary?: string;
   /** Values for the manifest's config fields (secrets are kept elsewhere). */
   config?: Record<string, unknown>;
-  /** The widget's cmd.state values. */
+  /** The window's cmd.state values. */
   kv?: Record<string, unknown>;
   /** Origins the view plays audio/video or shows images from (manifest media). */
   media?: string[];
@@ -131,7 +131,7 @@ export interface MagicState {
   askRuntime?: boolean;
 }
 
-/** A config field of a widget (its manifest), as the settings pane shows it. */
+/** A config field of a window (its manifest), as the settings pane shows it. */
 export interface MagicConfigField {
   key: string;
   title: string;
@@ -142,7 +142,7 @@ export interface MagicConfigField {
   description?: string;
 }
 
-/** A widget's revision (magic.widget). */
+/** A window's revision (magic.widget). */
 export interface MagicRevision {
   n: number;
   at: number;
@@ -154,7 +154,7 @@ export interface MagicRevision {
   shot?: string;
 }
 
-/** Everything the edit view shows about a widget (magic.widget). */
+/** Everything the edit view shows about a window (magic.widget). */
 export interface MagicWidgetInfo {
   dir: string;
   files: string[];
@@ -192,7 +192,7 @@ export interface MagicPreviewShot {
   png?: string;
 }
 
-/** What widgets' data.ts runs on (magic.runtime). */
+/** What windows' data.ts runs on (magic.runtime). */
 export interface MagicRuntime {
   deno: string | null;
   version: string | null;
@@ -212,18 +212,18 @@ export type MagicProgress =
   | { type: "error"; message: string };
 
 /**
- * Kit versions (docs/40-window-design.md). A widget's manifest pins the kit it was
- * made with ("kit"; absent: 1), so a change to the kit never changes a widget nobody
+ * Kit versions (docs/40-window-design.md). A window's manifest pins the kit it was
+ * made with ("kit"; absent: 1), so a change to the kit never changes a window nobody
  * asked to change. Each version is the CSS its frame loads, from packages/core/src/
- * magic/prompt: 1 is Magic's kit before widgets shared the app's tokens, frozen;
+ * magic/prompt: 1 is Magic's kit before windows shared the app's tokens, frozen;
  * 2 is the app's tokens and kit with a 12px inset, frozen; 3 is the app's generated
- * tokens and the current kit (16px content inset, 12px bars). New widgets get CURRENT_KIT.
+ * tokens and the current kit (16px content inset, 12px bars). New windows get CURRENT_KIT.
  */
 export const KIT_FILES: Readonly<Record<number, readonly string[]>> = { 1: ["kits/1.css"], 2: ["kits/2.css"], 3: ["tokens.css", "kit.css"] };
 export const CURRENT_KIT = 3;
-/** A known kit version, else 1 (what widgets had before kits were versioned). */
+/** A known kit version, else 1 (what windows had before kits were versioned). */
 export const kitVersion = (v: unknown): number => (typeof v === "number" && v in KIT_FILES ? v : 1);
-/** Kit 1's names and what the current kit calls them: what moving a widget up renames. */
+/** Kit 1's names and what the current kit calls them: what moving a window up renames. */
 export const KIT1_RENAMES: Readonly<Record<string, string>> = {
   "--bg": "--well", "--surface": "--bg-elevated", "--line": "--separator", "--fill": "--bg-hover",
   "--good": "--success", "--warn": "--warning", "--bad": "--danger",
@@ -231,17 +231,17 @@ export const KIT1_RENAMES: Readonly<Record<string, string>> = {
   "--font": "--font-ui", "--mono": "--font-mono",
 };
 
-/** A theme as a widget's frame needs it: its appearance and the variables it sets on the app's :root (themeVars, light themes' overrides included). */
+/** A theme as a window's frame needs it: its appearance and the variables it sets on the app's :root (themeVars, light themes' overrides included). */
 export interface ThemeLike {
   appearance: "dark" | "light";
   vars: Readonly<Record<string, string>>;
 }
 
 /**
- * What the host sets on a widget's :root: the theme's variables, as the app sets them on
+ * What the host sets on a window's :root: the theme's variables, as the app sets them on
  * its own, and the person's fonts. The frame's tokens.css (generated from the app's
- * tokens, packages/ui/tokens) derives everything else from them, so widgets share the
- * app's vocabulary. `--bg` stays the frame's own: inside a widget it is the window's
+ * tokens, packages/ui/tokens) derives everything else from them, so windows share the
+ * app's vocabulary. `--bg` stays the frame's own: inside a window it is the window's
  * background (--well), not the board.
  */
 export function widgetTokens(t: ThemeLike, fonts: { text?: string; mono?: string } = {}): Record<string, string> {
@@ -256,7 +256,7 @@ export function widgetTokens(t: ThemeLike, fonts: { text?: string; mono?: string
 }
 
 /**
- * Evaluated in a rendered widget page (previews) once it settled: visible text,
+ * Evaluated in a rendered window page (previews) once it settled: visible text,
  * elements, whether something was drawn, its scroll size, script errors host.js
  * caught, and `box`: the bounds of everything visible (text, controls, drawings,
  * filled or bordered boxes), to tell whether the content uses the window or
@@ -289,7 +289,7 @@ export const WIDGET_MEASURE = `(() => {
   return { text: b.innerText.trim().length, nodes: b.querySelectorAll("*").length, drawn, scrollW: document.documentElement.scrollWidth, scrollH: document.documentElement.scrollHeight, box, errors: (window.__CMD_ERRORS__ || []).map((e) => e.message) };
 })()`;
 
-/** Widget size hints → the viewport the model is told about. */
+/** Window size hints → the viewport the model is told about. */
 export const MAGIC_SIZES = { s: [320, 200], m: [480, 320], l: [720, 480], wide: [960, 280] } as const;
 
 /** The frame's CSP: no network, no navigation, no plugins; only its own inline code, plus media from allowed origins. */
@@ -311,7 +311,7 @@ export function mediaOrigin(u: unknown): string | null {
 }
 
 /**
- * The media origins a widget wants. The header declares them; answers from
+ * The media origins a window wants. The header declares them; answers from
  * before the header had `media` are read from the body when it plays audio or
  * video (every https URL in it).
  */

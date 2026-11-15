@@ -177,7 +177,7 @@ describe("names", () => {
   it("keep cmd's own plugins.* settings, and leave plugins' keys to them", () => {
     expect(Object.hasOwn(SETTINGS_SCHEMA, "plugins.enabled")).toBe(true);
     // Safe mode doesn't stop the plugins that come with cmd: the setting says so.
-    expect(SETTINGS_SCHEMA["plugins.enabled"].description).toMatch(/come with cmd keep running/);
+    expect(SETTINGS_SCHEMA["plugins.enabled"].description).toMatch(/Included ones keep running/);
     const r = resolveSettings({ "plugins.enabled": false, "plugins.jan.pomodoro.minutes": 30 });
     expect(r.settings["plugins.enabled"]).toBe(false);
     expect(r.unknown).toEqual([]);

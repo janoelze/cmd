@@ -1,5 +1,5 @@
 // The user's PATH for everything the core runs. An app started from the Dock
-// gets launchd's PATH (/usr/bin:/bin:/usr/sbin:/sbin), so widgets, magic
+// gets launchd's PATH (/usr/bin:/bin:/usr/sbin:/sbin), so windows, magic
 // commands and git lookups couldn't find Homebrew's gh, glab, docker, etc.
 // Terminals are unaffected (they start login shells), so this asks the user's
 // login shell once, the way terminals see it, and merges that into

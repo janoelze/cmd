@@ -1,4 +1,4 @@
-// Running commands for Magic widgets: the agent's `run` tool and command data
+// Running commands for Magic windows: the agent's `run` tool and command data
 // sources. Every command runs without a PTY, with a timeout and an output cap,
 // with secret-looking variables removed from its environment, and under
 // sandbox-exec with a profile that denies writes, reading private paths and the
@@ -88,7 +88,7 @@ export function defaultNet(credentials?: Credentials): string[] {
  * SBPL profile: everything allowed except writes outside `tmp`, the private
  * paths (also .env files and worktree instances' private files), a few
  * binaries, and the network: only Unix sockets (DNS through mDNSResponder, the
- * widgets socket) and TCP to `net` (sandbox-exec can't match host names, so
+ * windows socket) and TCP to `net` (sandbox-exec can't match host names, so
  * Deno's --allow-net filters hosts). With credentials, the CLIs' own config
  * folders stay readable and writable (their caches live there) and, with
  * keychain, the login keychain and /usr/bin/security (how gh and glab fetch

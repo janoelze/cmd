@@ -9,13 +9,13 @@ import type { ToolSpec } from "../magic/tools.ts";
 import { isDeniedPath, remotePrivatePaths } from "../lib/paths-deny.ts";
 import type { Refs } from "./board.ts";
 
-/** Who calls a tool: an agent (a coding agent in a pane, or a model in a widget) or the person. */
+/** Who calls a tool: an agent (a coding agent in a pane, or a model in a window) or the person. */
 export interface Caller {
   kind: "agent" | "person";
   workspaceId: WorkspaceId;
   /** As the board's acting mark names it ("Claude “Bug hunt”"). */
   name: string;
-  /** The caller's own window (its pane, or its widget): listed as itself, never closed or typed into. */
+  /** The caller's own window (its pane, or its window): listed as itself, never closed or typed into. */
   windowId?: WindowId | null;
   /** The coding agent calling, and its pane. */
   agentId?: AgentId | null;

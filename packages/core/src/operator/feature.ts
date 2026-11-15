@@ -1,4 +1,4 @@
-// The Operator as one feature (docs/51-operator.md; kernel/features.ts): its widget type, its
+// The Operator as one feature (docs/51-operator.md; kernel/features.ts): its window type, its
 // methods (OperatorMethods, protocol operator.ts) and its teardown. The service acts through
 // the core's own methods (CoreContext.call), gated by TOOL_ACCESS (tools/), and asks the AI
 // service for each turn; it is made with the first call, one per core.
@@ -12,7 +12,7 @@ import { OperatorService } from "./service.ts";
 import { toolsOf } from "../tools/feature.ts";
 import { checkName, NAME_SCHEMA, nameInput, nameSystem, type NamerAnswer } from "../agents/namer.ts";
 
-/** The Operator widget: one per workspace is enough, the conversation is the workspace's. */
+/** The Operator window: one per workspace is enough, the conversation is the workspace's. */
 export const operatorType: WindowType = {
   kind: "operator",
   title: OPERATOR_TITLE,

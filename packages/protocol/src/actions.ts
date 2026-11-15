@@ -5,7 +5,7 @@
 import type { GitPlace, PaneId, WorkspaceId } from "./model.ts";
 import type { Def } from "./settings.ts";
 
-/** What the widget, the library and the palette call it; one place to rename. */
+/** What the window, New… and the palette call it; one place to rename. */
 export const ACTIONS_TITLE = "Workspace Actions";
 
 /** "agent": an agent skill or command (.claude/skills), run as a new agent session. */

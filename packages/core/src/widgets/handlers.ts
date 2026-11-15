@@ -1,4 +1,4 @@
-// The Widget Library's methods (widget.*, docs/16): list it, put a widget in a workspace,
+// The New…'s methods (widget.*, docs/16): list it, put a window in a workspace,
 // rename, duplicate and delete the ones made with Magic.
 
 import type { CoreContext } from "../kernel/context.ts";
@@ -11,7 +11,7 @@ export const widgetHandlers = (core: CoreContext) =>
     "widget.add": (p) => {
       const r = widgetRef(p.ref);
       const t = core.windowTypes.get(r.kind);
-      if (!r.widgetId && !t?.plugin && t?.role !== "widget") throw new Error(`not a widget: ${p.ref}`);
+      if (!r.widgetId && !t?.plugin && t?.role !== "widget") throw new Error(`not a window: ${p.ref}`);
       return core.windowOps.open({ ...p, kind: r.kind, input: r.widgetId ? { widgetId: r.widgetId } : p.cwd ? { cwd: p.cwd } : {} });
     },
     "widget.rename": (p) => (core.magic.renameWidget(magicRef(p.ref), p.title), null),
@@ -20,8 +20,8 @@ export const widgetHandlers = (core: CoreContext) =>
       return core.library.entries().find((e) => e.ref === `magic:${id}`)!;
     },
     "widget.delete": (p) => (core.magic.deleteWidget(magicRef(p.ref)), null),
-    // A widget's data.ts says it on the widgets socket (kernel/server.ts), not here.
+    // A window's data.ts says it on the windows socket (kernel/server.ts), not here.
     "widget.hello": () => {
-      throw new Error("widget.hello is for the widgets socket");
+      throw new Error("widget.hello is for the windows socket");
     },
   });

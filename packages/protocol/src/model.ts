@@ -94,7 +94,7 @@ export interface Progress {
 
 /**
  * Why a window wants you, kept until you look (see packages/core/src/notifications/center.ts):
- * a terminal's in Pane.attention, another window's (a widget's notification) in
+ * a terminal's in Pane.attention, another window's (a made window's notification) in
  * AppWindow.state.attention.
  */
 export interface Attention {
@@ -115,7 +115,7 @@ export interface AppNotification {
   source: "agent-input" | "agent-done" | "bell" | "terminal" | "command" | "cli" | "widget" | "summary" | "timer";
   /** The terminal it came from, if any (clicking the notification selects it). */
   paneId: PaneId | null;
-  /** The window it came from, when not a terminal (a widget). */
+  /** The window it came from, when not a terminal (a made window). */
   windowId?: WindowId | null;
   /** The workspace of that terminal or window when it was sent; null: about nothing in particular (every workspace). */
   workspaceId?: WorkspaceId | null;
@@ -133,7 +133,7 @@ export interface AppNotification {
 
 /**
  * A command a terminal's shell ran, from the shell integration's OSC 133 marks
- * (C: it starts, D: it ended with an exit status). The Commands widget's rows.
+ * (C: it starts, D: it ended with an exit status). The Commands window's rows.
  */
 export interface CommandRun {
   id: string;
@@ -326,19 +326,19 @@ export interface WindowTypeInfo {
   /** An image to draw instead of `icon`: a plugin's own icon file (cmd-plugin://…) or its generated one (a data: URL, generatedIconUrl). */
   iconUrl?: string;
   opens: OpenRuleInfo;
-  /** "window": where you work (File menu); "widget": shows something at a glance (the Widget Library). docs/16-widgets.md. */
+  /** "window": where you work (File menu); "widget": shows something at a glance (New…). docs/16-widgets.md. */
   role: "window" | "widget";
-  /** One line for the Widget Library. */
+  /** One line for New…. */
   description?: string;
-  /** What kind of widget: "developer" (shown with the widgets.developer setting). */
+  /** What kind of window: "developer" (shown with the widgets.developer setting). */
   tags?: string[];
 }
 
-/** A widget in the Widget Library (docs/16-widgets.md): a built-in widget type, one a plugin adds, or one made with Magic. */
+/** A window in New… (docs/16-widgets.md): a built-in window type, one a plugin adds, or one made with Magic. */
 export interface WidgetEntry {
-  /** "magic:<widget id>" for widgets made with Magic, "type:<kind>" for built-in widgets and plugins' widgets. */
+  /** "magic:<window id>" for windows made with Magic, "type:<kind>" for built-in windows and plugins' windows. */
   ref: string;
-  /** "plugin": a widget window type a plugin contributes (`plugin` says which). */
+  /** "plugin": a window type a plugin contributes (`plugin` says which). */
   source: "builtin" | "yours" | "plugin";
   /** The plugin's id, for source "plugin". */
   plugin?: string;
@@ -348,15 +348,15 @@ export interface WidgetEntry {
   description?: string;
   /** Phosphor icon name. */
   icon: string;
-  /** An image to draw instead of `icon` (a plugin's widget; as WindowTypeInfo.iconUrl). */
+  /** An image to draw instead of `icon` (a plugin's window; as WindowTypeInfo.iconUrl). */
   iconUrl?: string;
-  /** Built-in widgets' tags ("developer"). */
+  /** Built-in windows' tags ("developer"). */
   tags?: string[];
-  /** What was first asked for; widgets made with Magic. */
+  /** What was first asked for; windows made with Magic. */
   request?: string;
-  /** A screenshot (file path); widgets made with Magic. */
+  /** A screenshot (file path); windows made with Magic. */
   shot?: string;
-  /** Its folder; widgets made with Magic. */
+  /** Its folder; windows made with Magic. */
   dir?: string;
   createdAt?: number;
   usedAt?: number;

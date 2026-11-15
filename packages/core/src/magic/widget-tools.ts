@@ -1,6 +1,6 @@
-// The Magic agent's tools for building a widget (docs/14-magic-v2.md): write
-// and edit the widget's files, and check, run and render it the way cmd will.
-// They work on one widget folder; the agent can't touch anything else.
+// The Magic agent's tools for building a window (docs/14-magic-v2.md): write
+// and edit the window's files, and check, run and render it the way cmd will.
+// They work on one window folder; the agent can't touch anything else.
 
 import { redact } from "./policy.ts";
 import { preview as previewData } from "./sources.ts";
@@ -18,19 +18,19 @@ export const WIDGET_TOOL_SPECS: ToolSpec[] = [
   {
     name: "write_file",
     explores: false,
-    description: `Write a whole file of the widget (${FILES}). Use it for new files and to rewrite small ones.`,
+    description: `Write a whole file of the window (${FILES}). Use it for new files and to rewrite small ones.`,
     schema: obj({ path: { type: "string" }, content: { type: "string" } }, ["path", "content"]),
   },
   {
     name: "edit_file",
     explores: false,
-    description: "Replace one exact, unique piece of text in a widget file with another (for small changes to a larger file).",
+    description: "Replace one exact, unique piece of text in a window file with another (for small changes to a larger file).",
     schema: obj({ path: { type: "string" }, old: { type: "string", description: "Text that occurs exactly once in the file." }, new: { type: "string" } }, ["path", "old", "new"]),
   },
   {
     name: "read_file",
     explores: false,
-    description: "Read one of the widget's files.",
+    description: "Read one of the window's files.",
     schema: obj({ path: { type: "string" } }, ["path"]),
   },
   {
@@ -106,7 +106,7 @@ export async function runWidgetTool(name: string, input: Record<string, unknown>
       if (!p) return err("path is required");
       try {
         const t = c.store.read(c.id, p);
-        return t === null ? err(`${p} doesn't exist (the widget has: ${c.store.files(c.id).join(", ") || "no files yet"})`) : { output: t, isError: false };
+        return t === null ? err(`${p} doesn't exist (the window has: ${c.store.files(c.id).join(", ") || "no files yet"})`) : { output: t, isError: false };
       } catch (e) {
         return err((e as Error).message);
       }
@@ -116,14 +116,14 @@ export async function runWidgetTool(name: string, input: Record<string, unknown>
       const lint = lintBody((c.store.read(c.id, "view.html") ?? "") + (c.store.read(c.id, "view.ts") ?? ""), st.manifest?.kit);
       const notes =
         (lint.literalColors.length ? `\nNote: literal colours ${lint.literalColors.join(" ")}: use the theme variables instead.` : "") +
-        (lint.oldTokens.length ? `\nNote: kit 1's token names in a kit ${st.manifest?.kit} widget: ${lint.oldTokens.map(([o, u]) => `${o} → ${u}`).join(", ")}.` : "");
+        (lint.oldTokens.length ? `\nNote: kit 1's token names in a kit ${st.manifest?.kit} window: ${lint.oldTokens.map(([o, u]) => `${o} → ${u}`).join(", ")}.` : "");
       return st.ok ? { output: `OK: manifest valid, types check.${notes}`, isError: false } : err(`${st.problems.join("\n")}${notes}`);
     }
     case "run_data": {
       const st = c.store.manifest(c.id);
       if (!st.ok) return err(`manifest.json: ${st.errors.join("; ")}`);
       const d = await runWidgetData(c, st.manifest);
-      if (d.none) return { output: "This widget has no data.ts: its view gets no data (fine for timers, clocks, tools).", isError: false };
+      if (d.none) return { output: "This window has no data.ts: its view gets no data (fine for timers, clocks, tools).", isError: false };
       if (!d.ok) {
         const r = d.result;
         const extra = [r?.issues?.length ? `Schema issues:\n${r.issues.map((i) => `- ${i.path || "(root)"}: ${i.message}`).join("\n")}` : "", r?.issues && r.data !== undefined ? `The data it returned:\n${previewData(r.data, 3000)}` : "", r?.stack ? `Stack:\n${r.stack}` : "", r?.stderr ? `stderr:\n${r.stderr.slice(0, 1500)}` : ""].filter(Boolean);
@@ -135,7 +135,7 @@ export async function runWidgetTool(name: string, input: Record<string, unknown>
     case "preview": {
       const st = c.store.compose(c.id);
       if (!st.manifest) return err(`manifest.json: ${st.errors.join("; ")}`);
-      if (st.manifest.kind === "terminal") return { output: "A terminal widget has no view to render.", isError: false };
+      if (st.manifest.kind === "terminal") return { output: "A terminal window has no view to render.", isError: false };
       if (st.errors.length) return err(st.errors.join("\n"));
       const live = c.store.fixtures(c.id).find((f) => f.name === "live")?.data ?? c.store.staticData(c.id);
       const r = await previewWidget(c, st.manifest, st.html, live);
@@ -149,9 +149,9 @@ export async function runWidgetTool(name: string, input: Record<string, unknown>
 }
 
 /**
- * A manifest.json written without "kit" keeps the widget's: the one it had (1 for a
- * widget made before kits were versioned), or for a new widget the current kit. So
- * rewriting a manifest never moves a widget to another kit by leaving the field out.
+ * A manifest.json written without "kit" keeps the window's: the one it had (1 for a
+ * window made before kits were versioned), or for a new window the current kit. So
+ * rewriting a manifest never moves a window to another kit by leaving the field out.
  */
 export function keepKit(c: VerifyContext, p: string, content: string): string {
   if (p !== "manifest.json") return content;

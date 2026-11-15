@@ -142,11 +142,11 @@ describe("widget store", () => {
   it("keeps only widget files, composes the view and keeps revisions", () => {
     const store = new WidgetStore(tmp());
     store.ensure("w1");
-    expect(() => store.write("w1", "../escape.ts", "x")).toThrow(/a widget has only/);
+    expect(() => store.write("w1", "../escape.ts", "x")).toThrow(/a window has only/);
     expect(() => store.write("w1", "notes.txt", "x")).toThrow();
     store.write("w1", `${store.dir("w1")}/README.md`, "absolute paths inside the folder work");
     expect(store.read("w1", "README.md")).toBe("absolute paths inside the folder work");
-    expect(() => store.write("w1", "/etc/passwd", "x")).toThrow(/a widget has only/);
+    expect(() => store.write("w1", "/etc/passwd", "x")).toThrow(/a window has only/);
     store.remove("w1", "README.md");
     store.write("w1", "manifest.json", MANIFEST());
     store.write("w1", "view.html", VIEW_HTML);
@@ -399,7 +399,7 @@ describe.skipIf(noDeno)("buildWidget", () => {
     expect(r.trace.map((s) => s.tool)).toEqual(["write_file", "write_file", "write_file", "write_file", "check", "run_data", "preview"]);
     expect(r.trace.find((s) => s.tool === "run_data")!.output).toContain('"n": 3');
     expect(backend.seen[0]!.system).toContain("# Examples");
-    expect(backend.seen[0]!.messages[0]!.content).toMatch(/^Request: count things[\s\S]*Widget folder: /);
+    expect(backend.seen[0]!.messages[0]!.content).toMatch(/^Request: count things[\s\S]*Window folder: /);
     expect(backend.seen[0]!.tools.map((t) => t.name)).toEqual(expect.arrayContaining(["write_file", "edit_file", "check", "run_data", "preview", "fetch"]));
   });
 
@@ -641,7 +641,7 @@ describe.skipIf(noDeno)("Magic widgets in the core", () => {
     core.handlers["magic.run"]({ id, prompt: "count" });
     await until(() => state().phase === "ready");
     const widgetId = String(state().widgetId);
-    expect(() => core.handlers["window.open"]({ kind: "magic", input: { widgetId: "nope" } })).toThrow(/no such widget/);
+    expect(() => core.handlers["window.open"]({ kind: "magic", input: { widgetId: "nope" } })).toThrow(/no such window/);
     const copy = core.handlers["window.open"]({ kind: "magic", input: { widgetId } }) as unknown as { id: string };
     const copyState = () => core.windows.others().find((x) => x.id === copy.id)!.state as Record<string, unknown>;
     expect(copyState()).toMatchObject({ phase: "ready", widgetId, revision: 1, prompt: "count", history: ["count"], hasData: true });
@@ -689,7 +689,7 @@ describe.skipIf(noDeno)("Magic widgets in the core", () => {
     const types = core.handlers["window.types"]({}) as unknown as { kind: string; role: string }[];
     expect(types.find((t) => t.kind === "magic")!.role).toBe("widget");
     expect(types.find((t) => t.kind === "browser")!.role).toBe("window");
-    expect(() => core.handlers["widget.add"]({ ref: "type:browser" })).toThrow(/not a widget/);
+    expect(() => core.handlers["widget.add"]({ ref: "type:browser" })).toThrow(/not a window/);
 
     core.handlers["magic.run"]({ id, prompt: "count" });
     await until(() => state().phase === "ready");
@@ -732,7 +732,7 @@ describe.skipIf(noDeno)("Magic widgets in the core", () => {
 
     expect(() => core.handlers["widget.delete"]({ ref })).toThrow(/in a workspace/);
     expect(() => core.handlers["widget.delete"]({ ref: "type:magic" })).toThrow(/built-in/);
-    expect(() => core.handlers["widget.add"]({ ref: "magic:nope" })).toThrow(/no such widget/);
+    expect(() => core.handlers["widget.add"]({ ref: "magic:nope" })).toThrow(/no such window/);
     core.handlers["widget.delete"]({ ref: dup.ref });
     expect(list().map((e) => e.ref)).toEqual([ref]);
     events.length = 0;

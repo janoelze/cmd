@@ -52,7 +52,7 @@ export interface EventPayloads {
   "user.focus": { paneId?: PaneId; windowId?: WindowId };
   /** A notification shown by cmd. */
   notification: { source: string; title: string; body: string; urgent: boolean; alert?: boolean };
-  /** The Notifications widget was cleared: it lists what came after. */
+  /** The Notifications window was cleared: it lists what came after. */
   "notification.clear": Record<string, never>;
   /** A model call: what for, which model, how long, how many tokens. Input and output are blobs on child events. */
   "ai.call": {
@@ -277,13 +277,13 @@ export function classOf(type: string): DataClass {
   return "system";
 }
 
-/** A command event as the CommandRun the Commands widget shows (runs are recorded when they start, updated when they end). */
+/** A command event as the CommandRun the Commands window shows (runs are recorded when they start, updated when they end). */
 export function commandRunOf(e: DataEvent): CommandRun {
   const d = e.data as EventPayloads["command"];
   return { id: e.id.replace(/^command:/, ""), paneId: e.paneId ?? "", workspaceId: e.workspaceId ?? "", command: d.command, cwd: d.cwd, ...(d.git !== undefined ? { git: d.git } : {}), startedAt: e.at, endedAt: e.until, exitCode: d.exitCode };
 }
 
-/** A notification event as the AppNotification the Notifications widget shows. */
+/** A notification event as the AppNotification the Notifications window shows. */
 export function notificationOf(e: DataEvent): AppNotification {
   const d = e.data as EventPayloads["notification"];
   return { id: e.id.replace(/^notification:/, ""), source: d.source as AppNotification["source"], paneId: e.paneId, windowId: e.windowId, workspaceId: e.workspaceId, title: d.title, body: d.body, alert: d.alert ?? true, urgent: d.urgent, at: e.at };

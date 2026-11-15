@@ -3,7 +3,7 @@
 // manifest) and its settings (plugins.<id>.<key>). A built-in plugin's window type may keep
 // the kind it had as part of cmd (`legacyKind`: "timer"), so windows saved with it come back
 // as the plugin's and scripts that open it by kind keep working; it is listed with cmd's own
-// widgets (WindowType.builtin). Its commands need nothing here: they are
+// windows (WindowType.builtin). Its commands need nothing here: they are
 // in PluginInfo, for the app's menu and palette. Until the core half supplies a type's
 // provider (windows.registerType), a window's state is what it was opened with.
 

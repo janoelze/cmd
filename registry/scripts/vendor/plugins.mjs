@@ -106,9 +106,9 @@ export const PLUGIN_PERMISSIONS = {
 
 
 
+                                                                                                  
 
-
-
+                           
 
 
 
@@ -273,7 +273,7 @@ export const PLUGIN_PERMISSIONS = {
 
 /** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. The index's address is no setting (PLUGINS_INDEX_URL). */
 export const PLUGINS_SETTINGS = {
-  "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off stops the plugins you added. Ones that come with cmd keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
+  "plugins.enabled": { title: "Use plugins", type: "boolean", default: true, description: "Off stops the ones you installed. Included ones keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
 }                                       ;
 
 /** Plugins' events, part of CoreEvent (rpc.ts). */

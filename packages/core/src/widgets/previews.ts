@@ -1,4 +1,4 @@
-// Who renders widget previews (docs/14): the app's main process (offscreen Electron windows)
+// Who renders window previews (docs/14): the app's main process (offscreen Electron windows)
 // when it said it can (magic.previewer), else Playwright, else nobody. A request goes to the
 // app as an event; its answer comes back as magic.previewResult.
 

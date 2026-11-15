@@ -1,4 +1,4 @@
-// Static checks on a widget body, for the prompt lab's metrics and (later) the
+// Static checks on a window body, for the prompt lab's metrics and (later) the
 // app's repair loop: things the prompt forbids that are cheap to detect.
 
 import { CURRENT_KIT, KIT1_RENAMES } from "@cmd/protocol";
@@ -6,7 +6,7 @@ import { CURRENT_KIT, KIT1_RENAMES } from "@cmd/protocol";
 export interface LintResult {
   /** Literal colours (#hex, rgb(), hsl(), named-ish) outside var(). */
   literalColors: string[];
-  /** Kit 1's names (--line, --c1…) in a widget on a later kit, each with the name to use instead. */
+  /** Kit 1's names (--line, --c1…) in a window on a later kit, each with the name to use instead. */
   oldTokens: [old: string, use: string][];
   externalResources: string[];
   /** Comments in the body (wasted tokens). */

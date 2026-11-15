@@ -1,6 +1,6 @@
-// A widget's manifest.json (docs/14-magic-v2.md): what it is, how big it
+// A window's manifest.json (docs/14-magic-v2.md): what it is, how big it
 // starts, how often its data runs, what its data.ts may touch, and the settings
-// a person can change. The same file a widget store would publish.
+// a person can change. The same file a window store would publish.
 
 import { ICON_NAMES, KIT_FILES, kitVersion } from "@cmd/protocol";
 import { POLICY, declarable } from "../data/policy.ts";
@@ -13,7 +13,7 @@ export interface ConfigField {
   type: "string" | "number" | "boolean" | "enum";
   default?: string | number | boolean;
   options?: string[];
-  /** Kept in cmd's secrets (never in the widget folder or the window state); reaches data.ts only. */
+  /** Kept in cmd's secrets (never in the window folder or the window state); reaches data.ts only. */
   secret?: boolean;
   description?: string;
 }
@@ -57,7 +57,7 @@ export const MIN_REFRESH = 2;
 
 const strs = (v: unknown, max = 32): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()).slice(0, max) : []);
 
-/** Validate a manifest (from a widget folder, so from the model): the manifest, or a list of problems. */
+/** Validate a manifest (from a window folder, so from the model): the manifest, or a list of problems. */
 export function parseManifest(v: unknown): { ok: true; manifest: WidgetManifest } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   if (!v || typeof v !== "object" || Array.isArray(v)) return { ok: false, errors: ["manifest.json must be a JSON object"] };
@@ -67,14 +67,14 @@ export function parseManifest(v: unknown): { ok: true; manifest: WidgetManifest 
   const title = typeof m.title === "string" ? m.title.trim().slice(0, 120) : "";
   if (!title) errors.push("title is required");
   // A name that's no Phosphor icon is left out (the default shows) rather than failing the
-  // widget: widgets made before the switch from SF Symbols name theirs the old way.
+  // window: windows made before the switch from SF Symbols name theirs the old way.
   const named = typeof m.icon === "string" ? m.icon.trim() : undefined;
   const icon = named && ICON_NAMES.has(named) ? named : undefined;
   const size = m.size === "s" || m.size === "m" || m.size === "l" || m.size === "wide" ? m.size : "m";
   const refreshRaw = typeof m.refresh === "number" && Number.isFinite(m.refresh) && m.refresh >= 0 ? m.refresh : 0;
   const refresh = refreshRaw === 0 ? 0 : Math.max(MIN_REFRESH, Math.round(refreshRaw));
   const command = typeof m.command === "string" ? m.command.trim() : undefined;
-  if (kind === "terminal" && !command) errors.push("a terminal widget needs command");
+  if (kind === "terminal" && !command) errors.push("a terminal window needs command");
   const p = (m.permissions && typeof m.permissions === "object" ? m.permissions : {}) as Record<string, unknown>;
   const net = strs(p.net).map((h) => h.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
   for (const h of net) if (h !== "*" && !/^[a-z0-9.-]+(:\d+)?$/i.test(h)) errors.push(`permissions.net: "${h}" is not a host`);

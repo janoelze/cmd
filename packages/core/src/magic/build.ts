@@ -1,10 +1,10 @@
-// buildWidget: one Magic request, from prompt to a working widget folder
+// buildWidget: one Magic request, from prompt to a working window folder
 // (docs/14-magic-v2.md). No dependency on the Core: `cmd magic` runs it
 // in-process (the prompt lab) and MagicService runs it for windows.
 //
 // 1. Fast paths, no model: pasted JSON (a static JSON view), an obvious shell
-//    command (a terminal widget).
-// 2. The agent: looks around if it needs to (read-only), writes the widget's
+//    command (a terminal window).
+// 2. The agent: looks around if it needs to (read-only), writes the window's
 //    files, and checks, runs and renders them with the same tools cmd uses.
 // 3. cmd verifies the result itself: manifest, types, a data run, renders with
 //    live data and fixtures. Problems go back to the agent (twice at most); a
@@ -27,7 +27,7 @@ export interface BuildOptions {
   /** The request (for a refinement: built by refineRequest, with the earlier requests). */
   prompt: string;
   backend: Backend;
-  /** The widget folder and how to check it. */
+  /** The window folder and how to check it. */
   widget: VerifyContext;
   /** The window's workspace (not Home), named in the request so "this project" resolves. */
   workspace?: Workspace | null;
@@ -187,7 +187,7 @@ export async function buildWidget(o: BuildOptions): Promise<BuildResult> {
   let verdict = await verifyWidget(w);
   const repairs: string[] = [];
   for (let i = 0; !verdict.ok && i < (o.maxRepairs ?? 2) && !o.signal?.aborted; i++) {
-    const reason = `cmd checked the widget and found problems. Fix them in the files, run the checks again, then finish with one short sentence.\n\n${verdictText(verdict)}`;
+    const reason = `cmd checked the window and found problems. Fix them in the files, run the checks again, then finish with one short sentence.\n\n${verdictText(verdict)}`;
     repairs.push(reason);
     emit({ type: "repair", reason: verdict.problems[0] ?? "problems", at: at() });
     messages.push({ role: "assistant", content: summary || "(done)" }, { role: "user", content: reason });

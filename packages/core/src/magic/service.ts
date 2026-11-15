@@ -1,15 +1,15 @@
-// Magic widgets in the core (docs/14-magic-v2.md, docs/16-widgets.md). A
-// widget is a folder ($CMD_HOME/widgets/<widget id>) with an id of its own:
+// Magic windows in the core (docs/14-magic-v2.md, docs/16-widgets.md). A
+// window is a folder ($CMD_HOME/widgets/<window id>) with an id of its own:
 // the agent builds it there (buildWidget), every build and hand edit is kept
-// as a revision, and it stays in the library when its windows close. Windows
-// are copies of a widget: each has its own config, cmd.state and data runs,
+// as a revision, and it stays in New… when its windows close. Windows
+// are copies of a window: each has its own config, cmd.state and data runs,
 // and its state holds what it needs to draw (the composed view, the last
-// data, health); a change to the widget reaches every copy. The core then runs the widget's data.ts on its interval,
+// data, health); a change to the window reaches every copy. The core then runs the window's data.ts on its interval,
 // validated against its schema, and streams the data to the UI (magic.data);
 // failures keep the last good data on screen, are shown with their reason,
 // and wait as long as the server asks. The agent is never involved in a
 // refresh. v1 windows (a source in their state) keep refreshing that source
-// until they are changed, which rebuilds them as widgets.
+// until they are changed, which rebuilds them as windows.
 
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -57,7 +57,7 @@ export interface MagicWindows {
   on(event: "removed", fn: (id: WindowId) => void): unknown;
 }
 
-/** A widget's notification, for the core's NotificationCenter (the window's attention marker is set here). */
+/** A window's notification, for the core's NotificationCenter (the window's attention marker is set here). */
 export interface WidgetNotification {
   windowId: WindowId;
   title: string;
@@ -67,11 +67,11 @@ export interface WidgetNotification {
 }
 
 export interface MagicServiceOptions {
-  /** The core's widgets socket and the tokens of data.ts runs, so widgets that declare `events` can read the event log (docs/28 §4). */
+  /** The core's windows socket and the tokens of data.ts runs, so windows that declare `events` can read the event log (docs/28 §4). */
   widgetSocket?: { path: string; tokens: Pick<WidgetTokens, "issue" | "revoke"> } | null;
   windows: MagicWindows;
   settings: () => Settings;
-  /** Show a widget's notification (data.ts notify()). */
+  /** Show a window's notification (data.ts notify()). */
   notify?: (n: WidgetNotification) => void;
   /** Models: the agent runs on the smart tier of the provider in use. */
   ai: AiService;
@@ -83,7 +83,7 @@ export interface MagicServiceOptions {
   cwdFor?: (w: AppWindow) => string;
   /** The window's workspace, unless it is Home: named in the request, so "this project" means its folder. */
   workspaceFor?: (w: AppWindow) => Workspace | null;
-  /** $CMD_HOME: widgets, Deno's cache and cmd's own Deno live here; null: a temp folder (tests). */
+  /** $CMD_HOME: windows, Deno's cache and cmd's own Deno live here; null: a temp folder (tests). */
   stateDir?: string | null;
   /** Who renders previews (the app, else Playwright); null: none. */
   previewer?: () => Promise<Previewer | null>;
@@ -93,7 +93,7 @@ export interface MagicServiceOptions {
   installDeno?: (stateDir: string) => Promise<string>;
   /** Whether any UI could show the data (default: always); refreshes wait while none can (see resume). */
   watched?: () => boolean;
-  /** The library changed: a widget made, changed, renamed, duplicated or deleted, or a window showing one opened or closed. */
+  /** New… changed: a window made, changed, renamed, duplicated or deleted, or a window showing one opened or closed. */
   libraryChanged?: () => void;
 }
 
@@ -119,12 +119,12 @@ export class MagicService {
   #timers = new Map<WindowId, ReturnType<typeof setTimeout>>();
   #failures = new Map<WindowId, number>();
   #persistedAt = new Map<WindowId, number>();
-  /** Per widget id: its folder's watcher, and the hand edit waiting to settle. */
+  /** Per window id: its folder's watcher, and the hand edit waiting to settle. */
   #watchers = new Map<string, fs.FSWatcher>();
   #editTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** The widget each Magic window shows (kept here: a closed window's state is gone by "removed"). */
+  /** The window each Magic window shows (kept here: a closed window's state is gone by "removed"). */
   #widgetOf = new Map<WindowId, string>();
-  /** Widgets being made or changed, and the window doing it. */
+  /** Windows being made or changed, and the window doing it. */
   #building = new Map<string, WindowId>();
   /** Windows magic.autoFix already tried to fix (per revision). */
   #autoFixed = new Map<WindowId, number>();
@@ -161,11 +161,11 @@ export class MagicService {
 
   #window(id: WindowId): AppWindow {
     const w = this.#o.windows.others().find((x) => x.id === id);
-    if (!w || w.kind !== "magic") throw new Error(`not a Magic widget: ${id}`);
+    if (!w || w.kind !== "magic") throw new Error(`not a Magic window: ${id}`);
     return w;
   }
 
-  /** The Magic windows showing a widget. */
+  /** The Magic windows showing a made window. */
   #copies(widgetId: string): AppWindow[] {
     return this.#o.windows.others().filter((w) => w.kind === "magic" && stateOf(w).widgetId === widgetId);
   }
@@ -226,7 +226,7 @@ export class MagicService {
 
   // ── building ───────────────────────────────────────────
 
-  /** Make (or, for a window that already shows something, change) the window's widget from a request. */
+  /** Make (or, for a window that already shows something, change) the window's content from a request. */
   run(id: WindowId, prompt: string): void {
     const text = prompt.trim();
     if (!text) throw new Error("magic.run: empty request");
@@ -237,10 +237,10 @@ export class MagicService {
     const hasWidget = !!this.store.latest(widgetId);
     const legacy = !prev.widgetId && !!(prev.html || prev.command);
     const refining = !!prev.prompt && (prev.phase === "ready" || prev.phase === "error") && (hasWidget || legacy);
-    // A new request never overwrites a widget in the library: it makes another.
+    // A new request never overwrites a window in New…: it makes another.
     if (!refining && hasWidget) widgetId = randomUUID();
     const busy = this.#building.get(widgetId);
-    if (busy && busy !== id) throw new Error("This widget is being changed in another window.");
+    if (busy && busy !== id) throw new Error("This window is being changed in another window.");
     this.#runs.get(id)?.abort();
     this.stop(id);
     const ac = new AbortController();
@@ -254,7 +254,7 @@ export class MagicService {
     };
     const original = refining ? prev.prompt : text;
     const history = refining ? [...(prev.history ?? [prev.prompt]), text] : [text];
-    this.#o.windows.update(id, { title: refining ? w.title : "Magic Widget", state: { prompt: original, phase: "working", error: undefined, steps: [], history, widgetId } });
+    this.#o.windows.update(id, { title: refining ? w.title : "Magic", state: { prompt: original, phase: "working", error: undefined, steps: [], history, widgetId } });
 
     const steps: MagicStep[] = [];
     const send = (progress: Extract<CoreEvent, { type: "magic.stream" }>["progress"]) => this.#o.broadcast({ type: "magic.stream", id, progress });
@@ -303,12 +303,12 @@ export class MagicService {
     }
     log.info(`run ${id.slice(0, 8)}${refining ? " (change)" : ""}`, { provider: backend.name, model: backend.model });
     void (async () => {
-      // The first widget on a Mac without Deno: ask before downloading cmd's own copy (magic.installRuntime is yes, magic.skipRuntime not now).
+      // The first window on a Mac without Deno: ask before downloading cmd's own copy (magic.installRuntime is yes, magic.skipRuntime not now).
       if (!this.#deno() && this.#installer()) {
         const yes = await this.#askRuntime(id, ac.signal);
         if (ac.signal.aborted) throw new Error("Stopped.");
         if (yes) {
-          const step: MagicStep = { id: 0, tool: "install", why: "Installing Deno for widgets (once)", detail: `Deno ${DENO_VERSION}` };
+          const step: MagicStep = { id: 0, tool: "install", why: "Installing Deno for windows (once)", detail: `Deno ${DENO_VERSION}` };
           send({ type: "step", step });
           const t0 = Date.now();
           try {
@@ -354,7 +354,7 @@ export class MagicService {
           // Back to the last version that worked, if there is one (also when its window closed meanwhile).
           const last = this.store.latest(widgetId);
           if (last) this.store.checkout(widgetId, last.n);
-          return this.#fail(id, prev, v.problems[0]?.split("\n")[0] ?? "The widget couldn't be built.");
+          return this.#fail(id, prev, v.problems[0]?.split("\n")[0] ?? "The window couldn't be built.");
         }
         const rev = this.store.snapshot(widgetId, { prompt: text, ok: v.ok, problems: v.ok ? undefined : v.problems.slice(0, 10), model: r.model }, v.shot ? Buffer.from(v.shot, "base64") : undefined);
         const summary = r.summary || undefined;
@@ -377,7 +377,7 @@ export class MagicService {
         this.#watch(widgetId);
         const st = stateOf(this.#window(id));
         if (st.hasData && st.refresh) this.#schedule(id, st.refresh * 1000);
-        // The other windows showing this widget get the change too.
+        // The other windows showing this window get the change too.
         for (const c of this.#copies(widgetId)) if (c.id !== id) this.#reload(c.id, shared);
       })
       .catch((e: Error) => {
@@ -390,7 +390,7 @@ export class MagicService {
       });
   }
 
-  /** The window's state from a widget's manifest and composed view. */
+  /** The window's state from a window's manifest and composed view. */
   #apply(id: WindowId, m: WidgetManifest, html: string, extra: Partial<MagicState> = {}): void {
     const s = stateOf(this.#window(id));
     const widgetId = s.widgetId ?? id;
@@ -420,7 +420,7 @@ export class MagicService {
     this.#runs.delete(id);
     const w = this.#o.windows.others().find((x) => x.id === id);
     if (!w) return; // closed meanwhile: nothing to show it in
-    // A failed change keeps the widget that worked.
+    // A failed change keeps the window that worked.
     if (prev.phase === "ready" && (prev.html || prev.command)) {
       this.#o.windows.update(id, { state: { phase: "ready", error: message } });
       this.#schedule(id, 0);
@@ -435,7 +435,7 @@ export class MagicService {
   fix(id: WindowId): void {
     const s = stateOf(this.#window(id));
     const what = [s.health && !s.health.ok && s.health.error ? `Its data fails: ${s.health.error}` : "", s.problems?.length ? `The checks found:\n- ${s.problems.join("\n- ")}` : "", s.error ? `Last error: ${s.error}` : ""].filter(Boolean);
-    this.run(id, what.length ? `Fix the widget. ${what.join("\n")}` : "Check that the widget still works and fix anything that doesn't.");
+    this.run(id, what.length ? `Fix the window. ${what.join("\n")}` : "Check that the window still works and fix anything that doesn't.");
   }
 
   // ── the edit view ──────────────────────────────────────
@@ -458,8 +458,8 @@ export class MagicService {
   /** Bring back revision n (kept as a new revision). */
   restore(id: WindowId, n: number): void {
     const s = stateOf(this.#window(id));
-    if (!s.widgetId) throw new Error("this window has no widget");
-    if (this.#building.has(s.widgetId)) throw new Error("the widget is being made");
+    if (!s.widgetId) throw new Error("this window has no Magic folder yet");
+    if (this.#building.has(s.widgetId)) throw new Error("the window is being made");
     const meta = this.store.revisions(s.widgetId).find((r) => r.n === n);
     if (!meta) throw new Error(`no revision ${n}`);
     this.store.checkout(s.widgetId, n);
@@ -474,7 +474,7 @@ export class MagicService {
     if (!s.widgetId) return;
     const c = this.store.compose(s.widgetId);
     if (!c.manifest) {
-      this.#o.windows.update(id, { state: { error: `The widget's files have a problem: ${c.errors[0]}` } });
+      this.#o.windows.update(id, { state: { error: `The window's files have a problem: ${c.errors[0]}` } });
       return;
     }
     this.#apply(id, c.manifest, c.html, { ...extra, ...(c.errors.length ? { error: c.errors[0] } : {}) });
@@ -493,16 +493,16 @@ export class MagicService {
     this.#schedule(id, 0);
   }
 
-  /** A secret config value; kept per widget, so every copy (and a later one) has it. */
+  /** A secret config value; kept per window, so every copy (and a later one) has it. */
   setSecret(id: WindowId, key: string, value: string | null): void {
     const s = stateOf(this.#window(id));
-    if (!s.widgetId) throw new Error("this window has no widget");
+    if (!s.widgetId) throw new Error("this window has no Magic folder yet");
     if (!/^[A-Za-z_]\w*$/.test(key)) throw new Error(`bad key: ${key}`);
     this.widgetSecrets.set(s.widgetId, key, value);
     for (const c of this.#copies(s.widgetId)) this.#schedule(c.id, 0);
   }
 
-  /** The widget's cmd.state.set. */
+  /** The window's cmd.state.set. */
   setState(id: WindowId, key: string, value: unknown): void {
     const s = stateOf(this.#window(id));
     if (typeof key !== "string" || !key || key.length > 200) throw new Error("bad key");
@@ -513,7 +513,7 @@ export class MagicService {
     this.#o.windows.update(id, { state: { kv } });
   }
 
-  /** The person's answer to the widget's media request: allow or decline the origins it asks for. */
+  /** The person's answer to the window's media request: allow or decline the origins it asks for. */
   media(id: WindowId, allow: boolean): void {
     const s = stateOf(this.#window(id));
     const asked = requestedMedia(s);
@@ -652,7 +652,7 @@ export class MagicService {
     let statusLine: MagicStatus | null = null;
     let notify: MagicNotify[] = [];
     if (!m.ok) error = `manifest.json: ${m.errors[0]}`;
-    else if (!deno) error = "Deno isn't installed (the widget's Health tab installs it)";
+    else if (!deno) error = "Deno isn't installed (the window's Health tab installs it)";
     else {
       const secrets = this.widgetSecrets.get(s.widgetId!);
       const sock = this.#o.widgetSocket;
@@ -715,7 +715,7 @@ export class MagicService {
   /**
    * What a successful run reported besides its data: the status line, and
    * notifications for keys the previous run didn't report (the first run of a
-   * widget only records them, so making or restoring one doesn't notify).
+   * window only records them, so making or restoring one doesn't notify).
    */
   #signals(id: WindowId, status: MagicStatus | null, notify: MagicNotify[]): void {
     const w = this.#window(id);
@@ -757,7 +757,7 @@ export class MagicService {
 
   // ── hand edits ─────────────────────────────────────────
 
-  /** Watch a widget folder: files edited outside cmd (an editor, Claude Code) show up and become a revision. */
+  /** Watch a window folder: files edited outside cmd (an editor, Claude Code) show up and become a revision. */
   #watch(widgetId: string): void {
     if (this.#watchers.has(widgetId) || this.#disposed) return;
     try {
@@ -784,19 +784,19 @@ export class MagicService {
     if (!copies.length || !this.store.changedSinceLatest(widgetId)) return;
     const c = this.store.compose(widgetId);
     if (!c.manifest) {
-      for (const w of copies) this.#o.windows.update(w.id, { state: { error: `The widget's files have a problem: ${c.errors[0]}` } });
+      for (const w of copies) this.#o.windows.update(w.id, { state: { error: `The window's files have a problem: ${c.errors[0]}` } });
       return;
     }
     const rev = this.store.snapshot(widgetId, { prompt: "Edited by hand", ok: !c.errors.length, problems: c.errors.length ? c.errors : undefined });
     if (!this.store.info(widgetId)?.named) this.store.setInfo(widgetId, { title: c.manifest.title });
-    log.info(`widget ${widgetId.slice(0, 8)} edited by hand (revision ${rev.n})`);
+    log.info(`window ${widgetId.slice(0, 8)} edited by hand (revision ${rev.n})`);
     for (const w of copies) this.#reload(w.id, { revision: rev.n, problems: undefined });
     this.#o.libraryChanged?.();
   }
 
-  // ── the library ────────────────────────────────────────
+  // ── New… ────────────────────────────────────────
 
-  /** Every widget that was built, most recently used first, with the windows showing it. */
+  /** Every window that was built, most recently used first, with the windows showing it. */
   library(): MagicLibraryEntry[] {
     const shown = new Map<string, WindowId[]>();
     for (const w of this.#o.windows.others()) {
@@ -816,7 +816,7 @@ export class MagicService {
   }
 
   /**
-   * A Magic window was opened for a widget already in the library
+   * A Magic window was opened for a window already in New…
    * (window.open { kind: "magic", input: { widgetId } }): show it and run its data.
    */
   opened(id: WindowId): void {
@@ -832,20 +832,20 @@ export class MagicService {
     this.#o.libraryChanged?.();
   }
 
-  /** Name a widget; the name sticks across changes and hand edits. */
+  /** Name a window; the name sticks across changes and hand edits. */
   renameWidget(widgetId: string, title: string): void {
     const t = title.replace(/\s+/g, " ").trim().slice(0, 120);
-    if (!t) throw new Error("a widget needs a name");
-    if (!this.store.info(widgetId)) throw new Error(`no such widget: ${widgetId}`);
+    if (!t) throw new Error("a window needs a name");
+    if (!this.store.info(widgetId)) throw new Error(`no such window: ${widgetId}`);
     this.store.setInfo(widgetId, { title: t, named: true });
     for (const w of this.#copies(widgetId)) this.#o.windows.update(w.id, { title: t });
     this.#o.libraryChanged?.();
   }
 
-  /** A separate widget with the same files, revisions and secrets, to change on its own. Returns its id. */
+  /** A separate window with the same files, revisions and secrets, to change on its own. Returns its id. */
   duplicateWidget(widgetId: string): string {
     const info = this.store.info(widgetId);
-    if (!info) throw new Error(`no such widget: ${widgetId}`);
+    if (!info) throw new Error(`no such window: ${widgetId}`);
     const id = randomUUID();
     fs.cpSync(this.store.dir(widgetId), this.store.dir(id), { recursive: true });
     const now = Date.now();
@@ -855,10 +855,10 @@ export class MagicService {
     return id;
   }
 
-  /** Delete a widget from the library: its folder, revisions and secrets. Not while a window shows it. */
+  /** Delete a window from New…: its folder, revisions and secrets. Not while a window shows it. */
   deleteWidget(widgetId: string): void {
-    if (!this.store.info(widgetId)) throw new Error(`no such widget: ${widgetId}`);
-    if (this.#copies(widgetId).length) throw new Error("This widget is in a workspace; remove it from there first.");
+    if (!this.store.info(widgetId)) throw new Error(`no such window: ${widgetId}`);
+    if (this.#copies(widgetId).length) throw new Error("This window is in a workspace; remove it from there first.");
     this.#unwatch(widgetId);
     this.widgetSecrets.forget(widgetId);
     this.store.delete(widgetId);
@@ -867,7 +867,7 @@ export class MagicService {
 
   // ── closing ────────────────────────────────────────────
 
-  /** A window closed: its widget stays in the library, unless it never got built (a draft). */
+  /** A window closed: its window stays in New…, unless it never got built (a draft). */
   #removed(id: WindowId): void {
     this.cancel(id);
     this.stop(id);
@@ -883,7 +883,7 @@ export class MagicService {
     } else if (!shown) this.store.delete(widgetId);
   }
 
-  /** Before the library, closed windows' widgets went to widgets/closed/<id>-<time>; they belong in the library. */
+  /** Before New… kept them, closed windows' content went to widgets/closed/<id>-<time>; it belongs with the made windows. */
   #migrateClosed(): void {
     const closed = path.join(this.store.root, "closed");
     let names: string[];

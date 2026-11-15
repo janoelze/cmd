@@ -2,7 +2,7 @@
 // whose contents must never reach a model provider (Magic) or a paired device
 // (remote). One list, so a credential file named here is out of reach of both.
 // Remote also keeps cmd's own state and the agents' transcripts away
-// (remotePrivatePaths); Magic can't, its widgets and Deno live in the state dir,
+// (remotePrivatePaths); Magic can't, its windows and Deno live in the state dir,
 // so it is denied the files in there instead (magicPrivatePaths).
 
 import fs from "node:fs";
@@ -98,10 +98,10 @@ export function remotePrivatePaths(): string[] {
 
 /**
  * What in an instance's state dir holds secrets or the user's data: API keys,
- * widget secrets, the host key and relay secret (remote/), settings, the
+ * window secrets, the host key and relay secret (remote/), settings, the
  * database and event log, histories, summaries, logs, the UI's web storage.
  * Everything else (widgets/, runtime/ with Deno and its cache, bin/, hooks/)
- * stays readable, because Magic builds and runs widgets there.
+ * stays readable, because Magic builds and runs windows there.
  */
 export const INSTANCE_PRIVATE_FILES = [
   "secrets.json",
@@ -144,7 +144,7 @@ export function magicPrivatePaths(): string[] {
   return [...out];
 }
 
-/** Everything Magic's tools, command sources and widget runs may never read: the default list and cmd's secrets. */
+/** Everything Magic's tools, command sources and window runs may never read: the default list and cmd's secrets. */
 export function magicDenyPaths(): string[] {
   return [...DEFAULT_DENY_PATHS, ...magicPrivatePaths()];
 }

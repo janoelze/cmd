@@ -106,7 +106,7 @@ export interface CoreOptions extends Pick<ServerOptions, "socketCheckMs" | "onHo
   stateDir?: string;
   /** Home's root (default: the user's home folder); tests use a temp dir. */
   home?: string;
-  /** Tests: the model backend for Magic widgets (default: from the magic.* settings). */
+  /** Tests: the model backend for Magic windows (default: from the magic.* settings). */
   magicBackend?: (settings: Settings) => Backend;
   /** Tests: a provider's model list (default: its /v1/models). */
   aiListModels?: (provider: AiProvider, apiKey: string) => Promise<AiModel[]>;
@@ -114,7 +114,7 @@ export interface CoreOptions extends Pick<ServerOptions, "socketCheckMs" | "onHo
   usageUrl?: string | null;
   /** Signs usage batches (the app's, per version); none: sent unsigned, which the server takes from old versions only. */
   usageKey?: string | null;
-  /** Tests: who renders widget previews (default: the app's previewer connection, else Playwright). */
+  /** Tests: who renders window previews (default: the app's previewer connection, else Playwright). */
   magicPreviewer?: Previewer | null;
   /**
    * Install cmd's hook into agent configs that lack one (agents.hooks.auto). Only
@@ -123,7 +123,7 @@ export interface CoreOptions extends Pick<ServerOptions, "socketCheckMs" | "onHo
   autoHooks?: boolean;
   /** Where agent homes are looked for (default: locateContext(), the user's home). */
   homesContext?: () => LocateContext;
-  /** Tests: the Deno for widgets (default: found on this Mac). */
+  /** Tests: the Deno for windows (default: found on this Mac). */
   magicDeno?: string | null;
   /** Tests: what downloads Deno (default: installDeno). */
   magicInstallDeno?: (stateDir: string) => Promise<string>;
@@ -353,7 +353,7 @@ export class Core {
     return o.path ? this.workspaces.match(o.path) : this.workspaces.home();
   }
 
-  /** Count a window someone opened (not restored ones) for usage stats; a widget changes the library. */
+  /** Count a window someone opened (not restored ones) for usage stats; a window changes New…. */
   #opened<W extends AppWindow | null>(w: W): W {
     if (w) this.usage.window(w.kind);
     if (w && this.windowTypes.get(w.kind)?.role === "widget") this.library.changed();

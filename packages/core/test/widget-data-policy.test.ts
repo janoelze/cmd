@@ -75,7 +75,7 @@ describe("the widget data policy", () => {
     // A prefix that starts below a class can't sneak past it either.
     await expect(w.query({ types: ["transcript.mess"] })).rejects.toThrow(/transcripts/);
     // Never, even declared.
-    await expect(w.query({ types: ["remote."] })).rejects.toThrow(/widgets can't read/);
+    await expect(w.query({ types: ["remote."] })).rejects.toThrow(/windows can't read/);
     w.close();
 
     const d = await widget("A", ["transcripts", "agents", "ai"]);

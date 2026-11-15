@@ -100,7 +100,7 @@
     {
       "id": "navigator",
       "title": "Navigator",
-      "description": "Search, and everything open in this workspace: agents, windows, widgets and recent sessions.",
+      "description": "Search, and everything open in this workspace: agents, windows and recent sessions.",
       "icon": "sidebar-simple"
     },
     {

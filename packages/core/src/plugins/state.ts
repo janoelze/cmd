@@ -1,7 +1,7 @@
 // What an instance keeps about plugins, under $CMD_HOME/plugins (in memory without a
 // state dir: tests): which ones you turned off and which folders you linked
 // (plugins.json), each plugin's key-value storage (storage/<id>.json) and its secrets
-// (secrets.json, mode 0600, like widget secrets). Installed plugins themselves are
+// (secrets.json, mode 0600, like window secrets). Installed plugins themselves are
 // shared by instances (~/.cmd/plugins); these choices are not.
 
 import fs from "node:fs";

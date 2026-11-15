@@ -1,11 +1,11 @@
-// The Operator (docs/51-operator.md): an agent in a widget that runs the workspace through
+// The Operator (docs/51-operator.md): an agent in a window that runs the workspace through
 // cmd's own methods while you watch. One conversation per workspace, owned by the core: what
 // it says, the tools it calls (each with the window it acts on and a line on why), and the
-// approvals it waits for. The widget and the board's marks draw from operator.changed.
+// approvals it waits for. The window and the board's marks draw from operator.changed.
 
 import type { WindowId, WorkspaceId } from "./model.ts";
 
-/** What the widget, the library and the palette call it; one place to rename. */
+/** What the window, New… and the palette call it; one place to rename. */
 export const OPERATOR_TITLE = "Operator";
 
 /** A tool call's state, as the card shows it: waiting is for your approval. */

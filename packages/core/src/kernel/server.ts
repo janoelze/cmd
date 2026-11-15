@@ -1,4 +1,4 @@
-// The core's side of every connection: the Unix socket (and the widgets socket beside it),
+// The core's side of every connection: the Unix socket (and the windows socket beside it),
 // JSON-RPC over it or over a paired device's session, and events out. A connection's own
 // state (the windows it shows, the files it watches, what events it wants) lives here; what
 // a feature keeps per connection it drops in onClosed. Handlers run through `dispatch`.
@@ -19,7 +19,7 @@ import type { Call } from "./handlers.ts";
 const log = logger("core");
 const rpcLog = logger("rpc");
 
-/** The widgets socket lives beside the main one. */
+/** The windows socket lives beside the main one. */
 export const widgetsSocketPath = (socketPath: string) => path.join(path.dirname(socketPath), "widgets.sock");
 /** The longest Unix socket path macOS connects to: sun_path is 104 bytes, its NUL included. */
 export const SOCKET_PATH_MAX = 103;
@@ -68,7 +68,7 @@ export class CoreServer {
   #conns = new Map<Connection, ConnState>();
   /** Subscribed connections and which events each wants: false to skip one, or the event as this connection gets it (a remote one's, remote/policy.ts). */
   #subscribers = new Map<Connection, (e: CoreEvent) => boolean | CoreEvent | null>();
-  /** Connections on the widgets socket, and which widget each said it is (null until widget.hello). */
+  /** Connections on the windows socket, and which window each said it is (null until widget.hello). */
   #widgetConns = new Map<Connection, WidgetIdentity | null>();
   #onClosed: ((conn: Connection) => void)[] = [];
 
@@ -177,7 +177,7 @@ export class CoreServer {
   }
 
   /**
-   * The widgets socket beside the main one: every connection on it is a widget's
+   * The windows socket beside the main one: every connection on it is a window's
    * data.ts (see #widgetCall). Secondary to the main socket: a core that took
    * the main path takes this one too (renamed over, atomically), and a rebind
    * of the main socket keeps the one already there.
@@ -187,7 +187,7 @@ export class CoreServer {
     if (this.#widgetsBound && fs.existsSync(sock)) return;
     // Node binds longer paths, but Deno can't connect to them: data.ts's events() would fail.
     const bytes = Buffer.byteLength(sock);
-    if (bytes > SOCKET_PATH_MAX) log.warn(`widgets can't read the event log: the widgets socket path is ${bytes} bytes, more than the ${SOCKET_PATH_MAX} macOS allows. Set CMD_HOME to a shorter folder.`, { path: sock });
+    if (bytes > SOCKET_PATH_MAX) log.warn(`windows can't read the event log: the windows socket path is ${bytes} bytes, more than the ${SOCKET_PATH_MAX} macOS allows. Set CMD_HOME to a shorter folder.`, { path: sock });
     const bindTo = path.join(path.dirname(sock), `.${process.pid}-${this.#servers.length}-w.sock`);
     fs.rmSync(bindTo, { force: true });
     const server = net.createServer((s) => this.#serveSocket(s, true));
@@ -241,7 +241,7 @@ export class CoreServer {
     sock.setEncoding("utf8");
     sock.on("error", () => {});
     this.#sockets.add(sock);
-    rpcLog.debug(widget ? "widget connection opened" : "connection opened");
+    rpcLog.debug(widget ? "window connection opened" : "connection opened");
     const writer = new ConnectionWriter({
       write: (line) => !sock.writable || sock.write(line),
       buffered: () => sock.writableLength,
@@ -300,7 +300,7 @@ export class CoreServer {
     const reply = (msg: object) => "id" in req && req.id !== undefined && answer(req.id, msg);
     try {
       const params = (req.params ?? {}) as Record<string, unknown>;
-      // A widget's data.ts: it says which widget it is, then it may read events, nothing else.
+      // A window's data.ts: it says which window it is, then it may read events, nothing else.
       if (this.#widgetConns.has(conn)) {
         reply({ result: this.#widgetCall(conn, req.method, params) });
         return;
@@ -339,11 +339,11 @@ export class CoreServer {
     }
   }
 
-  /** What a widget connection may do (docs/28 §4, S6): identify itself, then query events within the policy. */
+  /** What a window connection may do (docs/28 §4, S6): identify itself, then query events within the policy. */
   #widgetCall(conn: Connection, method: Method, params: Record<string, unknown>): unknown {
     if (method === "widget.hello") {
       const id = this.#core.widgetTokens.check(String(params.token ?? ""));
-      if (!id) throw new Error("unknown or expired widget token");
+      if (!id) throw new Error("unknown or expired window token");
       this.#widgetConns.set(conn, id);
       return id;
     }
@@ -351,7 +351,7 @@ export class CoreServer {
     if (!who) throw new Error("say widget.hello first");
     if (method === "data.query") return widgetRead(who, params.query as DataQuery, (q) => this.#core.data.query(q));
     if (method === "stats.query") return widgetStats(who, params as unknown as StatQuery, (id) => this.#core.stats.info(this.#core.stats.def(id)).class, (q) => this.#core.stats.query(q));
-    throw new Error(`widgets may only read events and stats (data.query, stats.query), not ${String(method)}`);
+    throw new Error(`windows may only read events and stats (data.query, stats.query), not ${String(method)}`);
   }
 
   /** Stops listening and cuts every client; the socket file goes if it is still this core's. */

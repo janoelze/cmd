@@ -165,7 +165,7 @@ export async function describe(ai: DescribeAi, root: string, actions: WorkspaceA
 /** Rows of the describe cache unused this long are dropped (removed worktrees, folders not opened again). */
 export const DESCRIBED_KEEP_MS = 90 * 86400_000;
 
-/** What the model said per folder (by folderKey), so a restart, a second widget or another worktree costs nothing. */
+/** What the model said per folder (by folderKey), so a restart, a second window or another worktree costs nothing. */
 export class DescribedCache {
   #db: DatabaseSync | null;
   constructor(db: DatabaseSync | null) {

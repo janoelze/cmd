@@ -120,7 +120,7 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
   "window.clearAttention": { params: { id: WindowId }; result: null };
   /** `cmd notify`: from a terminal (paneId) or from anywhere. */
   "notify.send": { params: { paneId?: PaneId | null; title?: string; body: string }; result: null };
-  /** Clear the Notifications widget (records notification.clear; the events stay in the log). */
+  /** Clear the Notifications window (records notification.clear; the events stay in the log). */
   "notify.clear": { params: {}; result: null };
   /**
    * Terminal state, for re-attaching a view after a UI reload; replay it into a terminal of `cols` x `rows`.
@@ -198,7 +198,7 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
    * recorded or updated that answers it, until unsubscribed or the connection closes.
    */
   "data.subscribe": { params: { query: DataQuery }; result: { id: string; events: DataEvent[] } };
-  /** On the widgets socket: which widget this connection is (a token issued for its data.ts run); then data.query is allowed. */
+  /** On the windows socket: which window this connection is (a token issued for its data.ts run); then data.query is allowed. */
   "widget.hello": { params: { token: string }; result: { widgetId: string; workspaceId: string | null } };
   "data.unsubscribe": { params: { id: string }; result: null };
   /** A view's rows now (turns or sessions), newest first for sessions. */
@@ -301,28 +301,28 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
   "window.list": { params: {}; result: AppWindow[] };
 
   /**
-   * Make a Magic widget's content from a request (docs/12-magic-widgets.md), or
+   * Make a Magic window's content from a request (docs/12-magic-widgets.md), or
    * refine what it shows. Returns at once; progress arrives as magic.stream
    * events and the result in the window's state.
    */
   "magic.run": { params: { id: WindowId; prompt: string }; result: null };
   /** Stop a run in progress. */
   "magic.cancel": { params: { id: WindowId }; result: null };
-  /** Run the widget's data source now (then on its interval again). */
+  /** Run the window's data source now (then on its interval again). */
   "magic.refresh": { params: { id: WindowId }; result: null };
-  /** Set how often the widget's data source runs, in seconds (0 = only on Refresh Now); kept across refinements. */
+  /** Set how often the window's data source runs, in seconds (0 = only on Refresh Now); kept across refinements. */
   "magic.setRefresh": { params: { id: WindowId; seconds: number }; result: null };
-  /** Allow (or decline) the media origins the widget asks for (MagicState.media); the frame's CSP opens only allowed ones. */
+  /** Allow (or decline) the media origins the window asks for (MagicState.media); the frame's CSP opens only allowed ones. */
   "magic.media": { params: { id: WindowId; allow: boolean }; result: null };
-  /** A Magic widget, for the edit view: folder, files, revisions, manifest, which secrets are set. */
+  /** A Magic window, for the edit view: folder, files, revisions, manifest, which secrets are set. */
   "magic.widget": { params: { id: WindowId }; result: MagicWidgetInfo | null };
-  /** Bring back a revision of the widget (as a new revision). */
+  /** Bring back a revision of the window (as a new revision). */
   "magic.restore": { params: { id: WindowId; revision: number }; result: null };
-  /** Set the widget's config values (its manifest's config fields; secrets go through magic.secret); the data runs again. */
+  /** Set the window's config values (its manifest's config fields; secrets go through magic.secret); the data runs again. */
   "magic.config": { params: { id: WindowId; values: Record<string, unknown> }; result: null };
   /** Store or clear a secret config field's value (kept by the core, only data.ts gets it). */
   "magic.secret": { params: { id: WindowId; key: string; value: string | null }; result: null };
-  /** The widget's cmd.state.set (value null removes the key). */
+  /** The window's cmd.state.set (value null removes the key). */
   "magic.state": { params: { id: WindowId; key: string; value: unknown }; result: null };
   /** Ask the agent to fix what is wrong (the data's last error, the checks' problems). */
   "magic.fix": { params: { id: WindowId }; result: null };
@@ -335,29 +335,29 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
     params: { code: string; request: string; sounds?: string[]; history?: { code: string; request: string; summary: string }[]; failed?: { code: string; error: string } };
     result: { code: string; summary: string };
   };
-  /** Mute a widget: its notifications only mark the window, without a system notification or sound. */
+  /** Mute a window: its notifications only mark the window, without a system notification or sound. */
   "magic.mute": { params: { id: WindowId; muted: boolean }; result: null };
-  /** What widgets run on: Deno, the sandbox, the previewer. */
+  /** What windows run on: Deno, the sandbox, the previewer. */
   "magic.runtime": { params: {}; result: MagicRuntime };
   /** Download the pinned Deno into cmd's state folder (also the yes to a build's "Download Deno?"). */
   "magic.installRuntime": { params: {}; result: MagicRuntime };
   /** "Not now" to a build's "Download Deno?": it goes on without it. */
   "magic.skipRuntime": { params: {}; result: null };
-  /** This connection renders widget previews (the app): it gets magic.previewRequest events. */
+  /** This connection renders window previews (the app): it gets magic.previewRequest events. */
   "magic.previewer": { params: {}; result: null };
   /** The previewer's answer to a magic.previewRequest. */
   "magic.previewResult": { params: { reqId: string; shots?: MagicPreviewShot[]; error?: string }; result: null };
 
-  /** The Widget Library (docs/16-widgets.md): built-in widgets, then yours by last use. */
+  /** The New… (docs/16-widgets.md): built-in windows, then yours by last use. */
   "widget.list": { params: {}; result: WidgetEntry[] };
-  /** Put a widget from the library in a workspace (another window showing it, if one already does). */
-  /** `cwd`: the folder a built-in widget is about (Live Diff's repository), e.g. the selected terminal's. */
+  /** Put a window from New… in a workspace (another window showing it, if one already does). */
+  /** `cwd`: the folder a built-in window is about (Live Diff's repository), e.g. the selected terminal's. */
   "widget.add": { params: Placement & { ref: string; cwd?: string }; result: AppWindow };
-  /** Name a widget made with Magic; the name sticks across changes. */
+  /** Name a window made with Magic; the name sticks across changes. */
   "widget.rename": { params: { ref: string; title: string }; result: null };
-  /** A copy of a widget made with Magic, to change on its own (files, revisions, secrets). */
+  /** A copy of a window made with Magic, to change on its own (files, revisions, secrets). */
   "widget.duplicate": { params: { ref: string }; result: WidgetEntry };
-  /** Delete a widget made with Magic: its folder, revisions and secrets. Refused while a window shows it. */
+  /** Delete a window made with Magic: its folder, revisions and secrets. Refused while a window shows it. */
   "widget.delete": { params: { ref: string }; result: null };
 
   /** Directory listing for file windows (dirs first, then by name). */
@@ -487,13 +487,13 @@ export type CoreEvent =
   | { type: "workspace.removed"; id: WorkspaceId }
   /** Show this workspace (cmd ., ⌘O from elsewhere); the app picks or creates the app window. */
   | { type: "workspace.show"; workspaceId: WorkspaceId; newWindow: boolean }
-  /** A Magic widget's run: agent steps, the header, the body so far, done or failed. */
+  /** A Magic window's run: agent steps, the header, the body so far, done or failed. */
   | { type: "magic.stream"; id: WindowId; progress: MagicProgress }
-  /** New data from a Magic widget's source (error: the source failed; the widget keeps its last data). */
+  /** New data from a Magic window's source (error: the source failed; the window keeps its last data). */
   | { type: "magic.data"; id: WindowId; data: unknown; at: number; error?: string }
   /** To the previewer connection only: render these pages offscreen and answer with magic.previewResult. */
   | { type: "magic.previewRequest"; reqId: string; requests: MagicPreviewRequest[] }
-  /** The Widget Library changed (a widget made, changed, renamed, deleted, put in or taken out of a workspace). */
+  /** The New… changed (a window made, changed, renamed, deleted, put in or taken out of a workspace). */
   | { type: "widget.library"; entries: WidgetEntry[] }
   | ActionsEvent
   | QuickEvent

@@ -1,5 +1,5 @@
-// Deno for widgets (docs/14-magic-v2.md): find or install it, type-check a
-// widget (data.ts and view.ts against data.ts's schema), and run its data.ts
+// Deno for windows (docs/14-magic-v2.md): find or install it, type-check a
+// window (data.ts and view.ts against data.ts's schema), and run its data.ts
 // through widget-runtime/runner.ts. Permissions come from manifest.json and
 // become Deno flags; the whole process also runs under cmd's sandbox-exec
 // profile (no writes, no private paths, TCP only to HTTPS and the granted
@@ -55,7 +55,7 @@ export function findDeno(o: { setting?: string; stateDir?: string } = {}): strin
  * The Deno release cmd installs, and the SHA-256 of each Mac asset
  * (deno-<arch>-apple-darwin.zip, as GitHub's release lists it). Bumping it is a
  * reviewed change: new hashes from the release's .sha256sum files, then the
- * widget tests (CI installs this same version through installDeno).
+ * window tests (CI installs this same version through installDeno).
  */
 export const DENO_VERSION = "2.9.7";
 export const DENO_SHA256: Readonly<Record<"aarch64" | "x86_64", string>> = {
@@ -118,9 +118,9 @@ export function denoVersion(deno: string): string | null {
   return r.status === 0 ? (r.stdout.split("\n")[0] ?? null) : null;
 }
 
-// ── a widget folder's deno.json ──────────────────────────
+// ── a window folder's deno.json ──────────────────────────
 
-/** Written into every widget folder: `cmd` resolves to the runtime, view.ts sees the frame's `cmd` type. */
+/** Written into every window folder: `cmd` resolves to the runtime, view.ts sees the frame's `cmd` type. */
 export function writeDenoConfig(dir: string): string {
   const file = path.join(dir, "deno.json");
   const config = {
@@ -150,7 +150,7 @@ function denoExecOptions(env: DenoEnv) {
 
 export interface CheckResult {
   ok: boolean;
-  /** Compiler errors, with paths relative to the widget folder. */
+  /** Compiler errors, with paths relative to the window folder. */
   errors: string[];
 }
 
@@ -196,7 +196,7 @@ export interface DataResult {
 export interface RunDataOptions extends DenoEnv {
   /** Where run() starts by default (the window's workspace). */
   cwd: string;
-  /** The core's widgets socket and this run's token, for `events()` in data.ts (docs/28 §4). */
+  /** The core's windows socket and this run's token, for `events()` in data.ts (docs/28 §4). */
   socket?: { path: string; token: string } | null;
   config: Record<string, unknown>;
   timeoutMs?: number;
@@ -210,7 +210,7 @@ export function denoRunArgs(dir: string, m: WidgetManifest, env: DenoEnv, socket
   const home = os.homedir();
   const read = [dir, RUNTIME_DIR, ...p.read.map((r) => path.resolve(expandPath(r, home))), ...(socket ? [socket] : [])];
   const args = [env.deno, "run", "--quiet", "--no-prompt", "--no-remote", "--no-npm", "--config", path.join(dir, "deno.json"), `--allow-read=${read.join(",")}`];
-  // The widgets socket: Deno asks net permission for a Unix socket ("unix:<path>"), older ones read and write on its path.
+  // The windows socket: Deno asks net permission for a Unix socket ("unix:<path>"), older ones read and write on its path.
   if (socket) args.push(`--allow-write=${socket}`);
   const net = [...p.net, ...(socket ? [`unix:${socket}`] : [])];
   if (net.includes("*")) args.push("--allow-net");
@@ -242,7 +242,7 @@ export function denoNet(m: WidgetManifest, cliNet = false): string[] {
 
 /** Run data.ts once: its data validated against its schema, or what went wrong. */
 export async function runData(dir: string, m: WidgetManifest, o: RunDataOptions): Promise<DataResult> {
-  if (!fs.existsSync(path.join(dir, "data.ts"))) return { ok: false, error: "this widget has no data.ts", stderr: "", ms: 0 };
+  if (!fs.existsSync(path.join(dir, "data.ts"))) return { ok: false, error: "this window has no data.ts", stderr: "", ms: 0 };
   writeDenoConfig(dir);
   const base = denoExecOptions(o);
   const keep = credentialsForPrograms(m.permissions.run);

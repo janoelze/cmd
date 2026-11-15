@@ -1,4 +1,4 @@
-// Built-in list widgets (Commands, Notifications, Journal, Resources) as one shape of window
+// Built-in list windows (Commands, Notifications, Journal, Resources) as one shape of window
 // type: a scope (this workspace or all of them) plus on/off flags.
 
 import type { WindowType } from "./types.ts";
@@ -6,7 +6,7 @@ import type { WindowType } from "./types.ts";
 export type Scope = "workspace" | "all";
 export const scopeOf = (v: unknown, fallback: Scope = "workspace"): Scope => (v === "all" || v === "workspace" ? v : fallback);
 
-/** A built-in widget showing its workspace's things or every workspace's, plus on/off `flags` (e.g. Failed Only). */
+/** A built-in window showing its workspace's things or every workspace's, plus on/off `flags` (e.g. Failed Only). */
 export function scopedWidget(kind: string, title: string, icon: string, description: string, flags: string[] = []): WindowType<{ scope: Scope } & Record<string, unknown>> {
   return {
     kind,

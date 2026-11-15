@@ -1,4 +1,4 @@
-// Magic's methods (magic.*, docs/14): build and change a widget, its data, config, secrets and
+// Magic's methods (magic.*, docs/14): build and change a window, its data, config, secrets and
 // state, its runtime (Deno), and the app rendering previews for it.
 
 import type { CoreContext } from "../kernel/context.ts";

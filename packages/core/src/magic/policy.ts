@@ -1,4 +1,4 @@
-// Command policy for Magic widgets (docs/12-magic-widgets.md): is a shell
+// Command policy for Magic windows (docs/12-magic-widgets.md): is a shell
 // command read-only? The agent's `run` tool and command data sources only run
 // commands classified "allow"; anything else is refused with the reason, so the
 // agent picks another. A compound command is split on | || && ; & and newlines,
@@ -207,7 +207,7 @@ const READ_ONLY: Record<string, ArgRule> = {
 /**
  * Programs that send what they're given to a host of its choosing (a URL, a DNS
  * name, a packet): asked, never run as read-only. Data that comes from the
- * network is fetch's job in the agent and permissions.net in a widget.
+ * network is fetch's job in the agent and permissions.net in a made window.
  */
 const SENDS: Record<string, string> = {
   curl: "sends requests to any host (use fetch, or permissions.net in data.ts)",
@@ -275,7 +275,7 @@ export function credentialsFor(command: string): Credentials {
   return out;
 }
 
-/** The logins a set of programs may use (a widget's permissions.run). */
+/** The logins a set of programs may use (a window's permissions.run). */
 export function credentialsForPrograms(programs: string[]): Credentials {
   const out: Credentials = { env: [], paths: [], keychain: false };
   for (const p of programs) {

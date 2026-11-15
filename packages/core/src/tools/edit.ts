@@ -1,5 +1,5 @@
 // Editing a file in the workspace in an editor window the person sees, with the diff asked for
-// first. Only for callers that can't edit files themselves (a model in a widget); coding
+// first. Only for callers that can't edit files themselves (a model in a window); coding
 // agents edit with their own tools.
 
 import path from "node:path";

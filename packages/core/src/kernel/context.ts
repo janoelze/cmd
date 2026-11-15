@@ -93,7 +93,7 @@ export interface CoreActions {
   broadcast(event: CoreEvent): void;
   /** The workspace a call is about: the one asked for, the caller's, a parent agent's, else by path. */
   place(p: Placement, o?: { parentId?: AgentId | null; path?: string }): Workspace;
-  /** A window just opened: counted, and the Widget Library told. */
+  /** A window just opened: counted, and New… told. */
   opened<W extends AppWindow | null>(w: W): W;
   /** Whether any client is subscribed (what nobody can see can wait). */
   watched(): boolean;

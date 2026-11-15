@@ -1,6 +1,6 @@
-// Does a widget work? (docs/14-magic-v2.md) The same steps for the agent's
+// Does a window work? (docs/14-magic-v2.md) The same steps for the agent's
 // check / run_data / preview tools, for cmd's own check before it accepts a
-// build, and for `cmd widget check`: the manifest and view compose, data.ts and
+// build, and for `cmd window check`: the manifest and view compose, data.ts and
 // view.ts type-check against the schema, data.ts runs and returns data of that
 // shape (kept as fixtures/live.json), and the view renders it, and every other
 // fixture, without errors.
@@ -31,7 +31,7 @@ export interface StaticCheck {
   warnings: string[];
 }
 
-const NO_DENO = "Deno isn't installed, so data.ts can't run (a widget's Health tab installs it, or: brew install deno)";
+const NO_DENO = "Deno isn't installed, so data.ts can't run (a window's Health tab installs it, or: brew install deno)";
 
 /** Manifest, composing the view, and type-checking (no code runs). */
 export async function checkWidget(c: VerifyContext): Promise<StaticCheck> {
@@ -104,7 +104,7 @@ export async function verifyWidget(c: VerifyContext): Promise<Verdict> {
   problems.push(...pr.problems);
   warnings.push(...pr.warnings);
   const scriptErrors = pr.problems.some((p) => /script error|draws nothing/.test(p));
-  const usable = !!st.html.trim() && !scriptErrors && st.problems.every((p) => !/^(the widget has no view|view\.ts|manifest)/.test(p));
+  const usable = !!st.html.trim() && !scriptErrors && st.problems.every((p) => !/^(the window has no view|view\.ts|manifest)/.test(p));
   return { ok: !problems.length, usable, manifest: st.manifest, html: st.html, data: d.ok ? d.data : undefined, problems, warnings, shot: pr.shot, dataResult: d.result };
 }
 

@@ -1,4 +1,4 @@
-// Rendering a widget before anyone sees it (docs/14-magic-v2.md): the view
+// Rendering a window before anyone sees it (docs/14-magic-v2.md): the view
 // with its live data and with every fixture, at its size and small, dark and
 // light. Each render reports script errors, whether anything was drawn, and
 // whether it fits; one screenshot goes back to the agent. The app renders in
@@ -81,7 +81,7 @@ export interface PreviewReport {
 }
 
 /**
- * The renders a widget gets: live data in a tall strip window (dark) and at its
+ * The renders a window gets: live data in a tall strip window (dark) and at its
  * own size (light), wide, small, and each fixture in a strip window.
  */
 export function previewCases(m: WidgetManifest, live: unknown, fixtures: { name: string; data: unknown }[]): PreviewCase[] {

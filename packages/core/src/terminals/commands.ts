@@ -4,7 +4,7 @@
 // `command` event in the log from the moment it starts (no end yet), updated
 // when its line arrives and when it ends, then with what it printed as the
 // event's content (bounded; the data layer's class cap and retention apply).
-// The Commands widget subscribes to those events. Terminals cmd started an
+// The Commands window subscribes to those events. Terminals cmd started an
 // agent in are left out: the agent's own state says what it does.
 
 import { randomUUID } from "node:crypto";

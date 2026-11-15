@@ -1,17 +1,17 @@
-// Widget folders (docs/14-magic-v2.md): $CMD_HOME/widgets/<id>/ holds
+// Window folders (docs/14-magic-v2.md): $CMD_HOME/widgets/<id>/ holds
 // manifest.json, data.ts, view.html, view.ts, fixtures/ and revisions/. The
 // working files are the current state; every build (and every hand edit cmd
 // notices) is kept as a revision: a copy of the files with what was asked, so
-// any version can be looked at and brought back. A widget has an id of its
+// any version can be looked at and brought back. A window has an id of its
 // own and outlives the windows that show it (docs/16-widgets.md): widget.json
-// keeps what the library lists.
+// keeps what New… lists.
 
 import fs from "node:fs";
 import path from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { parseManifest, type WidgetManifest } from "./manifest.ts";
 
-/** Files a widget consists of (and that the agent may write). */
+/** Files a window consists of (and that the agent may write). */
 export const WIDGET_FILES = ["manifest.json", "data.ts", "view.html", "view.ts", "README.md", "static.json"] as const;
 const FIXTURE = /^fixtures\/[\w.-]+\.json$/;
 const MAX_FILE = 256 * 1024;
@@ -35,8 +35,8 @@ export interface RevisionMeta {
 }
 
 /**
- * What the library knows about a widget (widget.json, beside its files; not a
- * widget file, so agents can't write it). Windows show a widget; this outlives them.
+ * What cmd keeps about a window (widget.json, beside its files; not a
+ * window file, so agents can't write it). Windows show it; it outlives them.
  */
 export interface WidgetInfo {
   title: string;
@@ -66,7 +66,7 @@ export class WidgetStore {
   }
 
   dir(id: string): string {
-    if (!/^[\w-]+$/.test(id)) throw new Error(`bad widget id: ${id}`);
+    if (!/^[\w-]+$/.test(id)) throw new Error(`bad window id: ${id}`);
     return path.join(this.root, id);
   }
 
@@ -85,7 +85,7 @@ export class WidgetStore {
     const dir = this.dir(id);
     const inside = path.isAbsolute(rel) && (rel === dir || rel.startsWith(dir + path.sep)) ? path.relative(dir, rel) : rel;
     const clean = path.posix.normalize(inside.replace(/^\.?\//, ""));
-    if (!isWidgetFile(clean)) throw new Error(`${rel}: a widget has only ${WIDGET_FILES.join(", ")} and fixtures/<name>.json`);
+    if (!isWidgetFile(clean)) throw new Error(`${rel}: a window has only ${WIDGET_FILES.join(", ")} and fixtures/<name>.json`);
     return path.join(this.dir(id), clean);
   }
 
@@ -109,7 +109,7 @@ export class WidgetStore {
     fs.rmSync(this.#path(id, rel), { force: true });
   }
 
-  /** The widget's files (relative paths), sorted. */
+  /** The window's files (relative paths), sorted. */
   files(id: string): string[] {
     const d = this.dir(id);
     const out = WIDGET_FILES.filter((f) => fs.existsSync(path.join(d, f))) as string[];
@@ -146,7 +146,7 @@ export class WidgetStore {
       });
   }
 
-  /** Static data (static.json), for widgets whose data never changes (pasted JSON). */
+  /** Static data (static.json), for windows whose data never changes (pasted JSON). */
   staticData(id: string): unknown {
     const t = this.read(id, "static.json");
     if (t === null) return undefined;
@@ -169,7 +169,7 @@ export class WidgetStore {
       if (typeof r === "string") js = r;
       else errors.push(...r.errors);
     }
-    if (m.ok && m.manifest.kind === "widget" && !html.trim() && !js.trim()) errors.push("the widget has no view: write view.html (and view.ts)");
+    if (m.ok && m.manifest.kind === "widget" && !html.trim() && !js.trim()) errors.push("the window has no view: write view.html (and view.ts)");
     const body = js ? `${html}\n<script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>` : html;
     return { ok: !errors.length, manifest: m.ok ? m.manifest : undefined, html: body, errors };
   }
@@ -261,9 +261,9 @@ export class WidgetStore {
     fs.rmSync(this.dir(id), { recursive: true, force: true });
   }
 
-  // ── the library ────────────────────────────────────────
+  // ── New… ────────────────────────────────────────
 
-  /** Widgets that were built at least once (have a revision), by id. */
+  /** Windows that were built at least once (have a revision), by id. */
   ids(): string[] {
     let names: string[];
     try {

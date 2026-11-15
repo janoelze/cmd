@@ -105,9 +105,9 @@ export interface PluginWindowContribution {
   title: string;
   /** Its own icon, else the plugin's. */
   icon: PluginIcon;
-  /** "window" (default): where you work (File menu, `open`); "widget": the Widget Library. */
+  /** "window" (default): where you work (File menu, `open`); "widget": a small window in New…. */
   role: "window" | "widget";
-  /** One line for the Widget Library. */
+  /** One line for New…. */
   description?: string;
   /** What `open` routes to it. */
   opens?: OpenRuleInfo;
@@ -208,7 +208,7 @@ export interface PluginInfo {
 
 /** What a plugin in the index adds, for the Library's card: the contributions' titles. */
 export interface RegistryContributes {
-  /** Its windows: a widget (made to sit on the board) or a window. */
+  /** Its windows: a glanceable one (role "widget") or a window. */
   windows: { title: string; role: "widget" | "window" }[];
   commands: string[];
   settings: string[];
@@ -272,7 +272,7 @@ export interface RegistryList {
 
 /** Plugins' settings, part of SETTINGS_SCHEMA (settings.ts). Contributed settings are added at run time as plugins.<id>.<key>. The index's address is no setting (PLUGINS_INDEX_URL). */
 export const PLUGINS_SETTINGS = {
-  "plugins.enabled": { title: "Load plugins", type: "boolean", default: true, description: "Off stops the plugins you added. Ones that come with cmd keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
+  "plugins.enabled": { title: "Use plugins", type: "boolean", default: true, description: "Off stops the ones you installed. Included ones keep running.", details: "To rule plugins out. `CMD_NO_PLUGINS=1` does the same for one launch." },
 } as const satisfies Record<string, Def>;
 
 /** Plugins' events, part of CoreEvent (rpc.ts). */

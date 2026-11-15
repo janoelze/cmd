@@ -1,5 +1,5 @@
-// The Magic system prompt: prompt/prompt.md, then the example widgets in
-// prompt/examples/<name>/ (request.md and the widget's files). Read from disk on
+// The Magic system prompt: prompt/prompt.md, then the example windows in
+// prompt/examples/<name>/ (request.md and the window's files). Read from disk on
 // every call, so editing them applies on the next `cmd magic` run. The system
 // prompt stays byte-stable between requests (it is cached); everything per
 // request goes into the user message.
@@ -34,7 +34,7 @@ export function buildSystem(file?: string): string {
       const body = files.map((f) => `--- ${f} ---\n${fs.readFileSync(path.join(ex, f), "utf8").trim()}`).join("\n\n");
       return `<example>\n${request}\n\n${body}\n</example>`;
     });
-  return `${main}\n\n# Examples\n\nFinished widgets (the checks passed for each).\n\n${examples.join("\n\n")}\n`;
+  return `${main}\n\n# Examples\n\nFinished windows (the checks passed for each).\n\n${examples.join("\n\n")}\n`;
 }
 
 /** The workspace a window belongs to (not Home): what "this project" or a relative path means. */
@@ -62,13 +62,13 @@ export interface RequestContext {
   explore: boolean;
   /** Shell commands can run (false on Windows for now: no sandbox). */
   canRun?: boolean;
-  /** The widget's folder. */
+  /** The window's folder. */
   widgetDir?: string;
-  /** The widget's files as they are now (a refinement), by path. */
+  /** The window's files as they are now (a refinement), by path. */
   files?: Record<string, string>;
 }
 
-/** The kit a widget's manifest.json pins (absent or unreadable: 1). */
+/** The kit a window's manifest.json pins (absent or unreadable: 1). */
 function kitOfFiles(files: Record<string, string>): number {
   try {
     return kitVersion(JSON.parse(files["manifest.json"] ?? "{}").kit);
@@ -77,11 +77,11 @@ function kitOfFiles(files: Record<string, string>): number {
   }
 }
 
-/** A widget on an older kit moves to the current kit when it is changed: what that takes (kit 1 also renames variables). */
+/** A window on an older kit moves to the current kit when it is changed: what that takes (kit 1 also renames variables). */
 function kitMove(kit: number): string {
   const renames = Object.entries(KIT1_RENAMES).map(([o, n]) => `${o} → ${n}`).join(", ");
   const rename = kit === 1 ? `, rename the variables it uses (${renames})` : "";
-  return `This widget was made with kit ${kit}, an older version of the kit. Move it to the current kit as part of this change: set "kit": ${CURRENT_KIT} in manifest.json${rename}, and lay it out by the current rules.`;
+  return `This window was made with kit ${kit}, an older version of the kit. Move it to the current kit as part of this change: set "kit": ${CURRENT_KIT} in manifest.json${rename}, and lay it out by the current rules.`;
 }
 
 /** The user message: the request plus where (machine, folder, the window's workspace) and when it was made. */
@@ -103,13 +103,13 @@ export function buildRequest(prompt: string, c: RequestContext): string {
   }
   if (!c.explore) lines.push("Looking around this Mac is off for this request: answer without the run, read and list tools.");
   else if (c.canRun === false) lines.push(`Shell commands can't run here (${process.platform === "win32" ? "Windows" : "no sandbox"}): there is no run tool. Use read and list.`);
-  if (c.widgetDir) lines.push(`Widget folder: ${short(c.widgetDir)}.`);
+  if (c.widgetDir) lines.push(`Window folder: ${short(c.widgetDir)}.`);
   const files = Object.entries(c.files ?? {});
   if (files.length) {
-    lines.push("", "The widget's files now (change what the request asks for, keep the rest working):");
+    lines.push("", "The window's files now (change what the request asks for, keep the rest working):");
     for (const [f, text] of files) lines.push("", `--- ${f} ---`, text.trim());
     const kit = kitOfFiles(c.files!);
     if (kit < CURRENT_KIT) lines.push("", kitMove(kit));
-  } else if (c.widgetDir) lines.push("The widget has no files yet.");
+  } else if (c.widgetDir) lines.push("The window has no files yet.");
   return lines.join("\n");
 }

@@ -210,9 +210,9 @@ export const terminalType: WindowType<{ paneId: string }> = {
 };
 
 /**
- * Magic widgets (docs/12-magic-widgets.md, docs/16-widgets.md): a request in, a
- * widget or terminal command out. Created empty, with a request, or showing a
- * widget from the library (`widgetId`); the MagicService fills the state.
+ * Magic windows (docs/12-magic-widgets.md, docs/16-widgets.md): a request in, a
+ * window or terminal command out. Created empty, with a request, or showing a
+ * window made earlier (`widgetId`); the MagicService fills the state.
  */
 export const magicType: WindowType<{ prompt: string; phase: string; widgetId?: string }> = {
   kind: "magic",
@@ -222,7 +222,7 @@ export const magicType: WindowType<{ prompt: string; phase: string; widgetId?: s
   description: "Describe what you want to see, and watch it being made.",
   create(input) {
     const widgetId = str(input.widgetId);
-    if (widgetId !== undefined && !/^[\w-]+$/.test(widgetId)) throw new Error(`bad widget id: ${widgetId}`);
+    if (widgetId !== undefined && !/^[\w-]+$/.test(widgetId)) throw new Error(`bad window id: ${widgetId}`);
     return { state: { prompt: str(input.prompt) ?? "", phase: "empty", ...(widgetId ? { widgetId } : {}) }, title: "Magic" };
   },
 };
@@ -333,8 +333,8 @@ export const videoType: WindowType<{ path: string; t?: number; rate?: number; lo
 };
 
 /**
- * Built-in widgets (docs/16-widgets.md): native views over what the core
- * already knows, offered in the Widget Library, not the File menu.
+ * Built-in small windows (docs/16-widgets.md): native views over what the core
+ * already knows, offered in New…, not the File menu.
  */
 export const agentsType: WindowType<{ scope: "workspace" | "all" }> = {
   kind: "agents",
@@ -355,7 +355,7 @@ export const notificationsType = scopedWidget("notifications", "Notifications", 
 export const resourcesType = scopedWidget("resources", "Resources", "gauge", "What each terminal uses: CPU and memory of everything running in it.");
 
 /**
- * Event Stream, a developer widget: every event cmd records, as it's recorded
+ * Event Stream, a developer window: every event cmd records, as it's recorded
  * (docs/28). `hidden`: classes left out (data classes, "transcripts", …);
  * `paused`: new events wait until it goes on.
  */
@@ -607,7 +607,7 @@ export const youtubeType: WindowType<YouTubeRef & { fill?: boolean }> = {
 
 /**
  * The Navigator (docs/21-sidebars.md): what the app's sidebar used to be, as a
- * widget. Search, then the workspace's agents, windows and widgets and recent
+ * small window. Search, then the workspace's agents, windows and recent
  * sessions; docked left in every workspace by default. Its data is the renderer's.
  */
 export const navigatorType: WindowType<Record<string, never>> = {
@@ -615,7 +615,7 @@ export const navigatorType: WindowType<Record<string, never>> = {
   title: "Navigator",
   icon: "sidebar-simple",
   role: "widget",
-  description: "Search, and everything open in this workspace: agents, windows, widgets and recent sessions.",
+  description: "Search, and everything open in this workspace: agents, windows and recent sessions.",
   create() {
     return { state: {}, title: "Navigator" };
   },

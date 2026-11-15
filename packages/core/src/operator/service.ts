@@ -1,5 +1,5 @@
 // The Operator's conversations (docs/51-operator.md): one per workspace, owned by the core, so
-// closing the widget or the app doesn't stop a turn and reopening shows it where it is. A turn
+// closing the window or the app doesn't stop a turn and reopening shows it where it is. A turn
 // is one ai.agent run over the whole history; each tool call becomes an item the chat shows
 // (and the board marks, when it acts), waits for the person when it must (tools/approvals.ts),
 // and goes through TOOL_ACCESS, like every caller of the tools (docs/54). Messages sent while a turn runs wait for the next one. Kept in cmd's

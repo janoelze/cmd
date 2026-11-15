@@ -48,7 +48,7 @@ export type Def = Common &
     | { type: "enum"; default: string; options: readonly string[]; labels?: Readonly<Record<string, string>> }
   );
 
-/** macOS's system sounds (/System/Library/Sounds), by name: notifications and widgets (cmd.sound) play these. */
+/** macOS's system sounds (/System/Library/Sounds), by name: notifications and windows (cmd.sound) play these. */
 export const SYSTEM_SOUNDS = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"] as const;
 export type SystemSound = (typeof SYSTEM_SOUNDS)[number];
 
@@ -268,8 +268,8 @@ export const SETTINGS_SCHEMA = {
   ...ACTIONS_SETTINGS,
   ...PERMISSION_SETTINGS,
   ...PLUGINS_SETTINGS,
-  "widgets.developer": { title: "Developer widgets", type: "boolean", default: false, description: "Offer widgets that show what cmd records and does.", details: "Like the Event Stream. Safe to use; mostly useful when working on cmd or reporting a problem." },
-  "notifications.widgets": { title: "Widgets report something", type: "boolean", default: true, description: "When a Magic widget reports news." },
+  "widgets.developer": { title: "Developer windows", type: "boolean", default: false, description: "Offer windows that show what cmd records and does.", details: "Like the Event Stream. Safe to use; mostly useful when working on cmd or reporting a problem." },
+  "notifications.widgets": { title: "Magic windows report something", type: "boolean", default: true, description: "When a window you made has news." },
   "notifications.dockBadge": { title: "Badge the Dock icon", type: "boolean", default: true, description: "Show the attention count on the Dock icon." },
   "notifications.when": {
     title: "Show notifications",
@@ -433,7 +433,7 @@ export const SETTINGS_SCHEMA = {
     provider: "anthropic",
     tier: "smart",
     default: "auto",
-    description: "For the hardest work: building Magic widgets.",
+    description: "For the hardest work: building Magic windows.",
   },
   "ai.anthropic.fastModel": {
     title: "Fast model",
@@ -451,7 +451,7 @@ export const SETTINGS_SCHEMA = {
     provider: "openai",
     tier: "smart",
     default: "auto",
-    description: "For the hardest work: building Magic widgets.",
+    description: "For the hardest work: building Magic windows.",
   },
   "ai.openai.fastModel": {
     title: "Fast model",
@@ -489,8 +489,8 @@ export const SETTINGS_SCHEMA = {
     description: "Counts of what's used, never what you do.", details: "Once a minute: app launches, windows opened by type, agents started by kind and crashes, with the app and macOS versions, processor type and this Mac's random id (the one crash reports use). Never commands, paths, titles or anything you type, and no location. The totals are public at endtime-instruments.org/cmd/usage.",
   },
   "magic.explore": { title: "Look around this Mac", type: "boolean", default: true, description: "Let the Magic agent look around to answer.", details: "It runs read-only commands and reads files about this Mac. Private files (keys, keychains, browser profiles) stay off limits." },
-  "magic.deno": { title: "Deno", code: true, type: "string", default: "", placeholder: "found automatically", description: "Runs widgets' `data.ts`. Empty finds one." },
-  "magic.autoFix": { title: "Fix broken widgets automatically", type: "boolean", default: false, description: "Let the Magic agent try once, as if you pressed Fix." },
+  "magic.deno": { title: "Deno", code: true, type: "string", default: "", placeholder: "found automatically", description: "Runs `data.ts` for your windows. Empty finds one." },
+  "magic.autoFix": { title: "Fix broken windows automatically", type: "boolean", default: false, description: "Let the Magic agent try once, as if you pressed Fix." },
   "magic.showSteps": { title: "Show commands while building", type: "boolean", default: false, description: "Show the commands, files and URLs it looks at." },
 } as const satisfies Record<string, Def>;
 

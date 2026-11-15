@@ -425,7 +425,7 @@ function window(ctx: PolicyContext, id: unknown): void {
 
 function magicWidget(ctx: PolicyContext, id: unknown): void {
   window(ctx, id);
-  if (ctx.windows.list().find((x) => x.id === id)?.kind !== "magic") throw new RemoteDenied("not a Magic widget");
+  if (ctx.windows.list().find((x) => x.id === id)?.kind !== "magic") throw new RemoteDenied("not a Magic window");
 }
 
 /**

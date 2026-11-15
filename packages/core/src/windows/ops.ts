@@ -23,13 +23,13 @@ export class WindowOps {
     this.#core = core;
   }
 
-  /** A window of `p.kind` where the call belongs; a Magic window only for a widget in the library. */
+  /** A window of `p.kind` where the call belongs; a Magic window only for a window in New…. */
   open(p: Params<"window.open">): AppWindow {
     const { windows, magic, place, opened } = this.#core;
     const input = p.input ?? {};
     const at = [input.cwd, input.path].find((v): v is string => typeof v === "string");
     const widgetId = p.kind === "magic" && typeof input.widgetId === "string" ? input.widgetId : null;
-    if (widgetId && !magic.library().some((e) => e.id === widgetId)) throw new Error(`no such widget: ${widgetId}`);
+    if (widgetId && !magic.library().some((e) => e.id === widgetId)) throw new Error(`no such window: ${widgetId}`);
     const w = windows.open(p.kind, input, place(p, { path: at }), undefined, p.openerId ?? p.callerPaneId);
     if (widgetId) magic.opened(w.id);
     return opened(windows.others().find((x) => x.id === w.id) ?? w);
@@ -149,10 +149,10 @@ export class WindowOps {
       w = terminalWindow(pane);
     } else if (rec.window) {
       if (rec.kind === "magic") {
-        // It shows a widget from the library, which may have been deleted since.
+        // It shows a window from New…, which may have been deleted since.
         if (!this.#widgetKept(rec.window)) {
           closed.forget(rec.id);
-          throw new Error("That widget was deleted.");
+          throw new Error("That window was deleted.");
         }
         w = windows.open("magic", { widgetId: rec.window.state.widgetId }, workspace, rec.id);
         magic.opened(w.id);
@@ -169,7 +169,7 @@ export class WindowOps {
     return windows.list().find((x) => x.id === w.id) ?? w;
   }
 
-  /** A Magic window's widget is still in the library. */
+  /** A Magic window's window is still in New…. */
   #widgetKept(w: AppWindow): boolean {
     const id = w.state.widgetId;
     return typeof id === "string" && this.#core.magic.library().some((e) => e.id === id);
