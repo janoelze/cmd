@@ -2,6 +2,25 @@
 
 What changed in each cmd release, newest first. cmd shows the releases since your last update in What's New. Written at release time by the changelog skill (`.claude/skills/changelog/SKILL.md`).
 
+## 0.33.0 — 2026-11-20
+
+Plugins and themes: add windows, commands and colours to cmd.
+
+### New
+
+- **Plugins.** Plugins add windows, commands and settings to cmd. Manage and install them in Settings → Plugins, or make your own with `cmd plugin new`.
+- **Your own themes.** Install themes from the community or put your own in `~/.cmd/themes`, then pick one in the new theme gallery in Settings → Appearance.
+
+### Improved
+
+- New… is the one place to open any window, including the ones you made with Magic.
+- Timer and Now Playing are now included plugins, and your open timers and players stay where they were.
+- The command palette and New… show their shortcuts as small key caps.
+
+### Removed
+
+- The Library: open windows from New…, plugins from Settings → Plugins and themes from Settings → Appearance.
+
 ## 0.32.8 — 2026-11-09
 
 ### New
