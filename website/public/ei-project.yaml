@@ -1,0 +1,6 @@
+# This project's card on https://endtime-instruments.org/ (front page and sitemap.xml).
+# Read daily by ~/endtime-frontpage/generate.php on the server; deploy it with the project.
+title: "cmd"
+description: "A software workbench for macOS: terminals, agents, browser and editor side by side"
+kind: app
+year: 2026
