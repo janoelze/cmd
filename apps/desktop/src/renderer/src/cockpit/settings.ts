@@ -3,4 +3,4 @@
 
 import type { Section } from "../settings/layout.ts";
 
-export const cockpitSettings: Section = { title: "Cockpit", items: ["cockpit.hotkey"] };
+export const cockpitSettings: Section = { title: "Cockpit", items: ["cockpit.hotkey", "cockpit.wakeups", "cockpit.budget"] };

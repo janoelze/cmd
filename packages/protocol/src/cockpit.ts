@@ -4,7 +4,8 @@
 // cockpit.changed. The window itself is the app's (main/cockpit.ts): cockpit.toggle shows or
 // hides it, and COCKPIT_SETTINGS (taken into SETTINGS_SCHEMA) holds its system-wide hotkey.
 
-import type { AgentId, WindowId, WorkspaceId } from "./model.ts";
+import type { AgentId, AgentState, PaneId, WindowId, WorkspaceId } from "./model.ts";
+import type { DataQuery } from "./events.ts";
 import type { Def } from "./settings.ts";
 
 export const COCKPIT_SETTINGS = {
@@ -16,6 +17,26 @@ export const COCKPIT_SETTINGS = {
     code: true,
     description: "Shows and hides the Cockpit from any app.",
     details: "Keys as in `keybindings.json`, like `Ctrl+Alt+Space`. Empty: only ⇧⌘C while cmd is in front, since other apps use that one too.",
+  },
+  "cockpit.wakeups": {
+    title: "Wake-ups per hour",
+    type: "number",
+    default: 12,
+    min: 0,
+    max: 120,
+    unit: "per hour",
+    description: "How often monitors and news may start a turn of the Cockpit's on their own.",
+    details: "Past it, what they bring waits for the next hour or your next message. 0: monitors never start a turn.",
+  },
+  "cockpit.budget": {
+    title: "Tokens per day",
+    type: "number",
+    default: 2_000_000,
+    min: 0,
+    step: 100_000,
+    unit: "tokens",
+    description: "The most the Cockpit spends in a day before monitors stop waking it.",
+    details: "Counts every turn of the day, yours too; only wake-ups stop at it. Tokens, not dollars: on a plan there is no price.",
   },
 } as const satisfies Record<string, Def>;
 
@@ -139,8 +160,8 @@ export type CockpitItem =
       message?: string;
       overruled?: { at: number; direction: DecisionBasis | null };
     }
-  /** A monitor fired (docs/64, Monitors; phase 3): declared, nothing makes it yet. */
-  | { kind: "monitor-fire"; id: string; at: number; monitorId: string; text: string };
+  /** A monitor fired (`watch`): "Claude “Parser” is done → checking", what fired it, and the note it left itself. */
+  | { kind: "monitor-fire"; id: string; at: number; monitorId: string; text: string; fired?: string; note?: string; workspaceId?: WorkspaceId | null };
 
 export interface CockpitUsage {
   input: number;
@@ -188,15 +209,73 @@ export type CockpitEvent = {
   latency?: CockpitConversation["latency"];
   /** The direction in force, whole, when it changed. */
   direction?: DirectionEntry[];
+  /** The monitors and the wake-up budget, whole, when they changed. */
+  monitors?: CockpitMonitors;
 };
 
 /** `cmd cockpit`: show the Cockpit, or hide it when it's in front (the app's main process acts on it). Part of CoreEvent (rpc.ts). */
 export type CockpitToggleEvent = { type: "cockpit.toggle" };
 
+// ── monitors ─────────────────────────────────────────────
+
+/** What a monitor waits for (docs/64, Monitors). */
+export type MonitorTrigger =
+  /** A time: once `after` (ms from when it was set), or `every` (ms, at least 5 min). `workspaceId`: an `every` fires only when something happened there since (else always). */
+  | { kind: "timer"; after?: number; every?: number; workspaceId?: WorkspaceId | null }
+  /** Any agent (not only its own) reaching one of `states`; exiting always fires. */
+  | { kind: "agent"; agentId: AgentId; states: AgentState[] }
+  /** The command running in a terminal ends (OSC 133 D). */
+  | { kind: "command"; paneId: PaneId }
+  /** A terminal prints `text` (as pane.waitFor matches it). */
+  | { kind: "output"; paneId: PaneId; text: string }
+  /** A new event in the log answers `query` (as data.subscribe matches it); `failed`: commands that failed only. */
+  | { kind: "event"; query: DataQuery; failed?: boolean }
+  /** What the Cockpit started (agents, commands, servers) reports back; `paneId`: only that terminal's. */
+  | { kind: "reports"; paneId?: PaneId | null };
+
+export interface CockpitMonitor {
+  /** "m1", "m2"…: what `watch` cancels by; never reused. */
+  id: string;
+  trigger: MonitorTrigger;
+  /** What it waits for, in words: "Claude “Parser” done or needs input", "every 15 min in cmd-tours". */
+  label: string;
+  /** What to do when it fires, in the Cockpit's words: goes into the news with what fired it. */
+  note: string;
+  /** The workspace it is about, when one. */
+  workspaceId: WorkspaceId | null;
+  at: number;
+  /** It ends then (default a day after it was set). */
+  until: number;
+  /** Fires before it ends; null: until `until` (every). */
+  times: number | null;
+  fired: number;
+  lastFiredAt: number | null;
+  /** When a timer fires next; null: on what happens, not a time. */
+  next: number | null;
+}
+
+/** Why monitors don't wake the Cockpit now: the wake-ups of the hour, or the day's tokens, are used. */
+export type CockpitHold = { why: "wakeups" | "tokens"; until: number } | null;
+
+export interface CockpitMonitors {
+  monitors: CockpitMonitor[];
+  /** Turns monitors and news started in the last hour, and the setting's limit. */
+  wakeups: { used: number; limit: number };
+  /** Tokens the Cockpit used today, and the setting's limit. */
+  tokens: { used: number; limit: number };
+  hold: CockpitHold;
+  /** Fires waiting for a turn while held. */
+  waiting: number;
+}
+
 /** The Cockpit's RPC methods, part of `Methods` (rpc.ts). */
 export interface CockpitMethods {
   /** Show or hide the Cockpit's window (`cmd cockpit`): broadcasts cockpit.toggle, which the app's main process acts on. */
   "cockpit.toggle": { params: {}; result: null };
+  /** The monitors it set itself (`watch`) and the wake-up budget; changes arrive as cockpit.changed (monitors). */
+  "cockpit.monitors": { params: {}; result: CockpitMonitors };
+  /** Stop a monitor (the status column's ×). */
+  "cockpit.unwatch": { params: { id: string }; result: null };
   /** The conversation; changes arrive as cockpit.changed. */
   "cockpit.get": { params: {}; result: CockpitConversation };
   /**

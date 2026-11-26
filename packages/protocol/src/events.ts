@@ -89,10 +89,10 @@ export interface EventPayloads {
    */
   "operator.turn": { steps: number; denied: number; stopped: boolean; error: string | null; model: string | null; tokens: { in: number; out: number }; firstStepMs: number | null; ms: number | null; answer: string | null };
   /**
-   * A turn of the Cockpit (docs/64): from the person's request or the news that started it (the text) to its
+   * A turn of the Cockpit (docs/64): from the person's request or the news that started it (`woke`: news or a monitor, no request) to its
    * answer, a span, as operator.turn. Its tool calls are tool.call events with it as their parent.
    */
-  "cockpit.turn": { steps: number; denied: number; stopped: boolean; error: string | null; model: string | null; tokens: { in: number; out: number }; firstStepMs: number | null; ms: number | null; answer: string | null; conversation: string };
+  "cockpit.turn": { steps: number; denied: number; stopped: boolean; error: string | null; model: string | null; tokens: { in: number; out: number }; firstStepMs: number | null; ms: number | null; answer: string | null; conversation: string; woke?: boolean };
   /**
    * One tool call (docs/54), by an agent in a pane or in an Operator turn (its parent): what it did and why
    * (the text), the window it acted on, how it ended, whether the person was asked and what they said, and

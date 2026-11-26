@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ModelMessage } from "ai";
-import type { Agent, AgentId, CockpitAttachment, CockpitItem, DirectionEntry, DirectionKind, DirectionScope, Workspace, WorkspaceId } from "@cmd/protocol";
+import type { Agent, AgentId, CockpitAttachment, CockpitItem, DirectionEntry, DirectionKind, DirectionScope, DirectionUntil, Workspace, WorkspaceId } from "@cmd/protocol";
 import { AiNotConfigured } from "../ai/service.ts";
 import { isDeniedPath, remotePrivatePaths } from "../lib/paths-deny.ts";
 import { agentIn, str, windowOf, type Input, type ToolContext } from "../tools/kit.ts";
@@ -75,6 +75,33 @@ export async function applyDirect(i: Input, b: ToolContext, store: DirectionStor
   throw new Error("do is add, change or end");
 }
 
+/** What the person may change in the Direction sheet (cockpit.setDirection). */
+export interface DirectionEdit {
+  id?: string;
+  text?: string;
+  kind?: DirectionKind;
+  until?: DirectionUntil;
+  workspaceId?: WorkspaceId | null;
+  end?: boolean;
+  delete?: boolean;
+}
+
+/** The person's edit applied: the entry as it is now, null once deleted. Without id, a new one (global unless a workspace). */
+export function editDirection(store: DirectionStore, p: DirectionEdit, now: number, open: Workspace[]): DirectionEntry | null {
+  if (!p.id) {
+    const text = p.text?.trim();
+    if (!text) throw new Error("say what the direction is");
+    const ws = p.workspaceId ? open.find((w) => w.id === p.workspaceId) : null;
+    if (p.workspaceId && !ws) throw new Error("that workspace isn't open");
+    const kind = p.kind ?? (p.until ? "tactical" : "strategic");
+    return store.add({ text, scope: ws ? "workspace" : "global", workspaceId: ws?.id ?? null, about: ws?.name ?? null, kind, until: kind === "tactical" ? (p.until ?? "done") : null }, now);
+  }
+  if (!store.get(p.id)) throw new Error(`no direction ${p.id}`);
+  if (p.delete) return (store.delete(p.id), null);
+  if (p.end) return store.end(p.id, now) ?? store.get(p.id)!;
+  return store.update(p.id, { text: p.text?.trim() || undefined, kind: p.kind, until: p.until === undefined ? undefined : parseUntil(p.until) }, now)!;
+}
+
 // ── decide ───────────────────────────────────────────────
 
 export interface Decided {
@@ -125,6 +152,16 @@ export function checkAttachments(paths: readonly string[]): CockpitAttachment[] 
     if (!st.isFile()) throw new Error(`${abs} isn't a file`);
     return { path: abs, name: path.basename(abs), kind: attachmentKind(abs) };
   });
+}
+
+/** The person's requests and the answers to them, for naming the conversation. */
+export function turnsOf(items: CockpitItem[]): { prompt: string; final: string | null; at: number }[] {
+  const turns: { prompt: string; final: string | null; at: number }[] = [];
+  for (const i of items) {
+    if (i.kind === "user") turns.push({ prompt: i.text, final: null, at: i.at });
+    else if (i.kind === "text" && turns.length) turns.at(-1)!.final = i.text;
+  }
+  return turns;
 }
 
 // ── text ─────────────────────────────────────────────────

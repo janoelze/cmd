@@ -10,7 +10,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { approvalLabel, COCKPIT_TITLE } from "@cmd/protocol";
-import type { Agent, AgentId, AgentState, CockpitConversation, CockpitEvent, CockpitItem, CockpitPast, DirectionEntry, DirectionKind, DirectionUntil, Method, NewDataEvent, PaneId, Params, Result, ToolActivity, WindowId, Workspace, WorkspaceId } from "@cmd/protocol";
+import type { Agent, AgentId, AgentState, CockpitConversation, CockpitEvent, CockpitItem, CockpitPast, DirectionEntry, Method, NewDataEvent, PaneId, Params, Result, ToolActivity, WindowId, Workspace, WorkspaceId } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import type { AgentCall, AgentResult, AgentRun } from "../ai/backends.ts";
 import type { ToolOutput } from "../magic/tools.ts";
@@ -21,8 +21,9 @@ import { COCKPIT_TOOLS } from "../tools/cockpit.ts";
 import { TOOLS, type Approval, type Tool, type ToolContext } from "../tools/index.ts";
 import { scoped, spanning, type Input } from "../tools/kit.ts";
 import { briefDiff, briefLines, briefText, gather, keysOf } from "./brief.ts";
-import { DirectionStore, parseUntil } from "./direction.ts";
-import { applyDirect, checkAttachments, decisionItem, friendly, newsLine, plainLine, trimHistory, type Decided } from "./manage.ts";
+import { DirectionStore } from "./direction.ts";
+import { turnsOf, applyDirect, editDirection, type DirectionEdit, checkAttachments, decisionItem, friendly, newsLine, plainLine, trimHistory, type Decided } from "./manage.ts";
+import type { Fire } from "./monitors.ts";
 import { RULES_VERSION, systemPrompt, turnMessage } from "./prompt.ts";
 import { CockpitStore, conversationOf, savedOf, type Conversation, type Saved } from "./store.ts";
 
@@ -73,6 +74,14 @@ export interface CockpitDeps {
   agentGone?(id: AgentId): boolean;
   /** The time (tests move it). */
   now?(): number;
+  /** May news or a monitor start a turn on its own (the wake-up budget, monitors.ts)? Left out: always. */
+  wake?(): boolean;
+  /** A turn ended: its tokens count against the day's budget. */
+  spent?(s: { at: number; tokens: number; woke: boolean }): void;
+  /** What it started reported back: a `reports` monitor may take it as a fire (true: it did). */
+  report?(paneId: PaneId | null, line: string, text: string): boolean;
+  /** The `watch` tool (monitors.ts). */
+  watch?(i: Input, b: ToolContext): Promise<string>;
 }
 
 
@@ -123,7 +132,7 @@ export class CockpitService {
     if (was === undefined || was === a.state) return;
     if (a.state === "exited") c.agents.delete(a.id);
     else c.agents.set(a.id, a.state);
-    if (CockpitService.NEWS.includes(a.state)) this.#tell(newsLine(a), `${a.paneId ? c.refs.of(a.paneId) : "its terminal"} (${this.#wsName(a.workspaceId)}): ${agentLine(a)}`, a.workspaceId);
+    if (CockpitService.NEWS.includes(a.state)) this.#tell(newsLine(a), `${a.paneId ? c.refs.of(a.paneId) : "its terminal"} (${this.#wsName(a.workspaceId)}): ${agentLine(a)}`, a.workspaceId, a.paneId);
   }
 
   #commandEnded(paneId: PaneId, exitCode: number | null): void {
@@ -132,23 +141,49 @@ export class CockpitService {
     if (!cmd) return;
     c.commands.delete(paneId);
     const how = exitCode === null ? "ended" : exitCode === 0 ? "ended (status 0)" : `failed (status ${exitCode})`;
-    this.#tell(`${cmd.label} ${exitCode === 0 || exitCode === null ? "ended" : "failed"}.`, `${c.refs.of(paneId)}: ${cmd.label} ${how}. Read it for its output.`);
+    this.#tell(`${cmd.label} ${exitCode === 0 || exitCode === null ? "ended" : "failed"}.`, `${c.refs.of(paneId)}: ${cmd.label} ${how}. Read it for its output.`, null, paneId);
   }
 
   #serving(paneId: PaneId, url: string): void {
     const cmd = this.#c.commands.get(paneId);
     if (!cmd || cmd.url === url) return;
     cmd.url = url;
-    this.#tell(`${cmd.label} is up at ${url}.`, `${this.#c.refs.of(paneId)}: ${cmd.label} serves ${url} (it keeps running).`);
+    this.#tell(`${cmd.label} is up at ${url}.`, `${this.#c.refs.of(paneId)}: ${cmd.label} serves ${url} (it keeps running).`, null, paneId);
   }
 
-  /** News: a row in the chat (`line`, for people), the model's text, and a turn if none runs. */
-  #tell(line: string, text: string, workspaceId: WorkspaceId | null = null): void {
-    const c = this.#c;
+  /** News: a row in the chat (`line`, for people), the model's text, and a turn if none runs and the budget allows; a `reports` monitor may take it instead. */
+  #tell(line: string, text: string, workspaceId: WorkspaceId | null = null, paneId: PaneId | null = null): void {
+    if (this.#d.report?.(paneId, line, text)) return;
     this.#add({ kind: "event", id: randomUUID(), at: this.#now(), text: line, ...(workspaceId ? { workspaceId } : {}) });
-    c.news.push(text);
+    this.#c.news.push(text);
     this.#save();
-    if (!c.busy) void this.#turn();
+    this.#wakeTurn();
+  }
+
+  /** Monitors fired (monitors.ts; together: one turn): a row each, news with each one's note. */
+  fire(fires: Fire[]): void {
+    for (const f of fires) {
+      this.#add({ kind: "monitor-fire", id: randomUUID(), at: this.#now(), monitorId: f.monitor.id, text: `${f.fired} → ${f.monitor.note.length > 60 ? `${f.monitor.note.slice(0, 59)}…` : f.monitor.note}`, fired: f.fired, note: f.monitor.note, workspaceId: f.monitor.workspaceId });
+      this.#c.news.push(`Monitor ${f.monitor.id} (${f.monitor.label}) fired: ${f.detail}. Your note for it: ${f.monitor.note}`);
+    }
+    this.#save();
+    this.#wakeTurn();
+  }
+
+  /** Monitors hold their news (the budget): a row says so, once. */
+  held(text: string): void {
+    this.#add({ kind: "event", id: randomUUID(), at: this.#now(), text });
+    this.#save();
+  }
+
+  /** News waiting for a turn. */
+  waiting = (): number => this.#c.news.length;
+  /** A turn for the news waiting, when none runs and the budget allows (its wake-up counted). */
+  resume = (): void => this.#wakeTurn();
+
+  #wakeTurn(): void {
+    const c = this.#c;
+    if (!c.busy && !c.queue.length && c.news.length && (this.#d.wake?.() ?? true)) void this.#turn();
   }
 
   #wsName(id: WorkspaceId | null | undefined): string {
@@ -207,30 +242,11 @@ export class CockpitService {
     return ended ? this.direction.all() : this.direction.active();
   }
 
-  /** The person edits direction (the Direction sheet): words, kind, end, or delete; without id, adds one. */
-  setDirection(p: { id?: string; text?: string; kind?: DirectionKind; until?: DirectionUntil; workspaceId?: WorkspaceId | null; end?: boolean; delete?: boolean }): DirectionEntry | null {
-    if (!p.id) {
-      const text = p.text?.trim();
-      if (!text) throw new Error("say what the direction is");
-      const ws = p.workspaceId ? this.#d.workspaces().find((w) => w.id === p.workspaceId) : null;
-      if (p.workspaceId && !ws) throw new Error("that workspace isn't open");
-      const kind = p.kind ?? (p.until ? "tactical" : "strategic");
-      const e = this.direction.add({ text, scope: ws ? "workspace" : "global", workspaceId: ws?.id ?? null, about: ws?.name ?? null, kind, until: kind === "tactical" ? (p.until ?? "done") : null }, this.#now());
-      return this.#directionChanged(e), e;
-    }
-    if (!this.direction.get(p.id)) throw new Error(`no direction ${p.id}`);
-    if (p.delete) {
-      this.direction.delete(p.id);
-      this.#broadcastDirection();
-      return null;
-    }
-    if (p.end) {
-      const e = this.direction.end(p.id, this.#now()) ?? this.direction.get(p.id)!;
-      this.#directionChanged(e);
-      return e;
-    }
-    const e = this.direction.update(p.id, { text: p.text?.trim() || undefined, kind: p.kind, until: p.until === undefined ? undefined : parseUntil(p.until) }, this.#now())!;
-    this.#directionChanged(e);
+  /** The person edits direction (the Direction sheet): words, kind, end, or delete; without id, adds one (manage.ts). */
+  setDirection(p: DirectionEdit): DirectionEntry | null {
+    const e = editDirection(this.direction, p, this.#now(), this.#d.workspaces());
+    if (e) this.#directionChanged(e);
+    else this.#broadcastDirection();
     return e;
   }
 
@@ -259,12 +275,12 @@ export class CockpitService {
     let error: string | null = null;
     let stopped = false;
     let tokens = { in: 0, out: 0 };
-    this.#d.record?.({ ...turn, data: { steps: 0, denied: 0, stopped: false, error: null, model: null, tokens, firstStepMs: null, ms: null, answer: null, conversation: c.id }, content: request });
+    this.#d.record?.({ ...turn, data: { steps: 0, denied: 0, stopped: false, error: null, model: null, tokens, firstStepMs: null, ms: null, answer: null, conversation: c.id, woke: !asked.length }, content: request });
     try {
       const bench = this.#bench(abort.signal);
       if (!c.system || c.rules !== RULES_VERSION) (c.system = systemPrompt().text), (c.rules = RULES_VERSION);
       const status = await this.#status();
-      const open = new Set((await this.#safe(() => bench.call("window.list", {})))?.map((w) => w.id));
+      const open = new Set((await bench.call("window.list", {}).catch(() => null))?.map((w) => w.id));
       const selected = asked.map((a) => a.selected).filter((id): id is WindowId => !!id && open.has(id)).pop();
       const content = turnMessage({ asked: asked.map((a) => a.text).filter(Boolean), attachments: asked.flatMap((a) => a.attachments), selected: selected ? c.refs.of(selected) : null, direction: this.directions(), status, news });
       c.messages.push({ role: "user", content });
@@ -328,29 +344,28 @@ export class CockpitService {
       // An answer to news came while the person may be away (they asked the others themselves).
       else if (!stopped && answer && !asked.length) this.#d.notify?.({ title: c.name ?? COCKPIT_TITLE, body: plainLine(answer), urgent: false });
       const denied = done.filter((i) => i.kind === "tool" && i.state === "denied").length;
-      this.#d.record?.({ ...turn, until: this.#now(), data: { steps: done.length, denied, stopped, error, model: c.model, tokens, firstStepMs: firstStep, ms: this.#now() - t0, answer: answer?.slice(0, 2000) ?? null, conversation: c.id }, content: `${request}${answer ? `\n\n=== answer ===\n\n${answer}` : ""}` });
+      this.#d.record?.({ ...turn, until: this.#now(), data: { steps: done.length, denied, stopped, error, model: c.model, tokens, firstStepMs: firstStep, ms: this.#now() - t0, answer: answer?.slice(0, 2000) ?? null, conversation: c.id, woke: !asked.length }, content: `${request}${answer ? `\n\n=== answer ===\n\n${answer}` : ""}` });
       this.#save();
+      this.#d.spent?.({ at: t0, tokens: tokens.in + tokens.out, woke: false });
       this.#d.broadcast({ type: "cockpit.changed", busy: false, usage: c.usage, model: c.model, latency: c.latency });
     }
     if (!c.name && !stopped && !error) void this.#nameIt();
-    if (this.#c === c && (c.queue.length || c.news.length)) void this.#turn();
+    if (this.#c === c && c.queue.length) void this.#turn();
+    else if (this.#c === c) this.#wakeTurn();
   }
 
   /** The <status> for this turn: the brief in full the first time, then what changed. */
   async #status(): Promise<{ full: boolean; text: string | null }> {
     const c = this.#c;
-    const call = <M extends Method>(m: M, p: Params<M>) => this.#d.call(m, p) as Promise<Result<M>>;
-    const lines = briefLines(await gather(call, this.#d.workspaces()), this.#now());
+    const lines = await this.#brief();
     const status = c.seen ? { full: false, text: briefDiff(c.seen, lines) } : { full: true, text: briefText(lines) };
     c.seen = keysOf(lines);
     return status;
   }
 
   /** The global brief now (look without a workspace). */
-  async overview(): Promise<string> {
-    const call = <M extends Method>(m: M, p: Params<M>) => this.#d.call(m, p) as Promise<Result<M>>;
-    return briefText(briefLines(await gather(call, this.#d.workspaces()), this.#now()));
-  }
+  overview = async (): Promise<string> => briefText(await this.#brief());
+  #brief = async () => briefLines(await gather(<M extends Method>(m: M, p: Params<M>) => this.#d.call(m, p) as Promise<Result<M>>, this.#d.workspaces()), this.#now());
 
   /** One tool call: its row, its workspace, the person's approval when it needs one, the call, the result. */
   async #exec(tool: Tool, call: AgentCall, base: ToolContext, done: CockpitItem[], abort: AbortController, turnId: string): Promise<ToolOutput> {
@@ -441,6 +456,7 @@ export class CockpitService {
         overview: () => this.overview(),
         direct: (i, b) => this.#direct(i, b),
         decide: (d) => this.#decide(d),
+        watch: (i, b) => (this.#d.watch ? this.#d.watch(i, b) : Promise.reject(new Error("monitors aren't set up here"))),
       },
     };
   }
@@ -514,11 +530,7 @@ export class CockpitService {
   async #nameIt(): Promise<void> {
     const c = this.#c;
     if (!this.#d.name) return;
-    const turns: { prompt: string; final: string | null; at: number }[] = [];
-    for (const i of c.items) {
-      if (i.kind === "user") turns.push({ prompt: i.text, final: null, at: i.at });
-      else if (i.kind === "text" && turns.length) turns.at(-1)!.final = i.text;
-    }
+    const turns = turnsOf(c.items);
     if (!turns.length) return;
     const name = await this.#d.name(turns).catch(() => null);
     if (!name || c.name || this.#c !== c) return;
@@ -526,15 +538,6 @@ export class CockpitService {
     this.#save();
     this.#d.broadcast({ type: "cockpit.changed", name });
   }
-
-  async #safe<T>(fn: () => Promise<T>): Promise<T | null> {
-    try {
-      return await fn();
-    } catch {
-      return null;
-    }
-  }
-
 
   // ── items and storage ──────────────────────────────────
 

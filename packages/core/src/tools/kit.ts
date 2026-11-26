@@ -45,7 +45,7 @@ export interface ToolContext {
   attached?: ReadonlySet<string>;
 }
 
-/** What the tools get from the Cockpit (docs/64): the workspaces, the global brief, and its own tools' effects (direct, decide). */
+/** What the tools get from the Cockpit (docs/64): the workspaces, the global brief, and its own tools' effects (direct, decide, watch). */
 export interface CockpitBench {
   /** The open workspaces. */
   workspaces(): Workspace[];
@@ -55,6 +55,8 @@ export interface CockpitBench {
   direct(i: Input, b: ToolContext): Promise<string>;
   /** Record a decision row; what to tell the model. */
   decide(d: { text: string; agent: Agent | null; workspace: Workspace | null; direction: string | null; extrapolated: boolean; message: string | null }): string;
+  /** Set, cancel or list monitors (`watch`); what to tell the model. */
+  watch(i: Input, b: ToolContext): Promise<string>;
 }
 
 export interface Tool {
@@ -153,8 +155,8 @@ export function spanning(spec: ToolSpec): ToolSpec {
   return { ...spec, schema: { ...spec.schema, properties: { ...s.properties, workspace: workspaceInput } } };
 }
 
-/** The refs a call acts on, in its input (ref, refs, before, after). */
-const refsIn = (i: Input): unknown[] => [i.ref, ...(Array.isArray(i.refs) ? i.refs : []), i.before, i.after].filter((r) => typeof r === "string" && r.trim());
+/** The refs a call acts on, in its input (ref, refs, before, after; watch's ends and agent). */
+const refsIn = (i: Input): unknown[] => [i.ref, ...(Array.isArray(i.refs) ? i.refs : []), i.before, i.after, i.ends, typeof i.agent === "string" && /^w\d+$/.test(i.agent.trim()) ? i.agent : null].filter((r) => typeof r === "string" && r.trim());
 
 /**
  * The context for one call. Every caller but the Cockpit: as it is (its own workspace). The

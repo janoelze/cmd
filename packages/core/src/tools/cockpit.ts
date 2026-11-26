@@ -1,7 +1,8 @@
-// The tools only the Cockpit has (docs/64, The manager): `direct` keeps what the person says
+// The tools only the Cockpit has (docs/64, The manager): `watch` sets monitors that wake it
+// (monitors.ts), `direct` keeps what the person says
 // about where the work should go (direction), and `decide` records a decision it made on their
 // behalf, citing the direction it applied, and sends the agent its message (asking first, as
-// any message to an agent does). Both act through the Cockpit's own bench (ToolContext.cockpit):
+// any message to an agent does). All act through the Cockpit's own bench (ToolContext.cockpit):
 // any other caller is refused.
 
 import { agentLine } from "./board.ts";
@@ -87,4 +88,37 @@ const decideTool: Tool = {
   },
 };
 
-export const COCKPIT_TOOLS: Tool[] = [directTool, decideTool];
+const watchTool: Tool = {
+  acts: false,
+  calls: ["window.list", "pane.list", "agent.list"],
+  for: "cockpit",
+  spec: {
+    name: "watch",
+    explores: false,
+    description:
+      "Set a monitor instead of waiting or checking again: it wakes you with its `note` (what to do then) when it fires. One trigger: `after` or `every` minutes (every: at least 5; with `workspace`, only when something happened there), `agent` (its ref or name) reaching `states`, `ends` (a terminal's ref: its command ends), `prints` text in terminal `ref`, new events (`types`, `matching` words, `failed` commands; in `workspace`), or `reports` (what you started reports back). Ends after `times` (default 1; every: until `until`) or at `until` (minutes, default a day). `cancel` by `id`; `list`.",
+    schema: schema({
+      do: { type: "string", enum: ["create", "cancel", "list"], description: "Default create." },
+      note: { type: "string", description: "What to do when it fires, in your words." },
+      after: { type: "number", description: "Minutes from now." },
+      every: { type: "number", description: "Minutes between fires (at least 5)." },
+      agent: { type: "string", description: "The agent: its terminal's ref, or its name." },
+      states: { type: "array", items: { type: "string", enum: ["done", "needs_input", "failed", "idle", "working", "exited"] }, description: "Default done, needs_input, failed." },
+      ends: { ...ref, description: "A terminal: when its command ends." },
+      prints: { type: "string", description: "Text the terminal `ref` prints." },
+      ref: { ...ref, description: "prints: the terminal; reports: only what it reports." },
+      types: { type: "array", items: { type: "string" }, description: "Event types: command, git.commit, agent.turn, notification…" },
+      matching: { type: "string", description: "Words the event must have." },
+      failed: { type: "boolean", description: "Only commands that failed." },
+      reports: { type: "boolean" },
+      until: { type: "number", description: "Minutes from now it ends (default a day)." },
+      times: { type: "number" },
+      id: { type: "string", description: "cancel: the monitor (m1…)." },
+      workspace: workspaceInput,
+    }),
+  },
+  target: (i, b) => (typeof i.ends === "string" ? b.refs.id(i.ends) : null),
+  run: (i, b) => only(b).watch(i, b),
+};
+
+export const COCKPIT_TOOLS: Tool[] = [directTool, decideTool, watchTool];
