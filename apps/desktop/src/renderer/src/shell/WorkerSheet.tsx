@@ -166,7 +166,9 @@ export function WorkerView({ info }: { info: WorkerInfo }) {
     ["Started", info.started],
   ];
   // The prompt is shown above; the transcript's copy of it isn't repeated.
-  const steps = (info.entries ?? []).filter((e, i) => !(i === 0 && e.role === "user" && info.prompt && e.text.trim() === info.prompt.trim()));
+  // Nor is its answer, shown as the result.
+  const all = info.entries ?? [];
+  const steps = all.filter((e, i) => !(i === 0 && e.role === "user" && info.prompt && e.text.trim() === info.prompt.trim()) && !(i === all.length - 1 && e.role === "assistant" && info.result && e.text.trim() === info.result.trim()));
   return (
     <View inset>
       <Stack gap={4}>
@@ -197,8 +199,13 @@ export function WorkerView({ info }: { info: WorkerInfo }) {
             <Text tone="dim">{info.running ? "Nothing yet. Its steps show here as it works." : "No steps recorded."}</Text>
           ) : (
             <ChatLog>
-              {steps.map((e, i) => (
-                <Step key={i} entry={e} last={i === steps.length - 1} running={info.running} />
+              {/* Tool steps in a run sit together, as the Operator draws them. */}
+              {runs(steps).map((run) => (
+                <Stack key={run[0]!.i} gap={0}>
+                  {run.map(({ e, i }) => (
+                    <Step key={i} entry={e} last={i === steps.length - 1} running={info.running} />
+                  ))}
+                </Stack>
               ))}
               {info.stopped && <ChatNote>Stopped.</ChatNote>}
             </ChatLog>
@@ -219,6 +226,17 @@ function StateLine({ info }: { info: WorkerInfo }) {
       </Text>
     </Inline>
   );
+}
+
+/** Steps in groups: each message alone, consecutive tool steps together. */
+function runs(steps: TranscriptEntry[]): { e: TranscriptEntry; i: number }[][] {
+  const out: { e: TranscriptEntry; i: number }[][] = [];
+  steps.forEach((e, i) => {
+    const prev = out.at(-1);
+    if (e.role === "tool" && prev?.[0]!.e.role === "tool") prev.push({ e, i });
+    else out.push([{ e, i }]);
+  });
+  return out;
 }
 
 /** One step: a tool it used (quiet, "Read: src/a.ts"), what it said, or a message it got. */
