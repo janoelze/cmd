@@ -25,7 +25,7 @@ export const COCKPIT_SETTINGS = {
     min: 0,
     max: 120,
     unit: "per hour",
-    description: "How often monitors and news may start a turn of the Cockpit's on their own.",
+    description: "How often monitors and news may wake the Cockpit for a turn.",
     details: "Past it, what they bring waits for the next hour or your next message. 0: monitors never start a turn.",
   },
   "cockpit.budget": {
