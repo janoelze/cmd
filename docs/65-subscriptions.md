@@ -48,14 +48,23 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
   --tools ""                                  # no Bash, Edit, Read…: cmd's tools only
   --strict-mcp-config --mcp-config <{"mcpServers":{"cmd":{"command":"<CMD_CLI>","args":["mcp"],"env":{…caller token…}}}}> \
   --allowedTools "mcp__cmd__*" --disallowedTools Agent \
+  --setting-sources project                   # in cmd's own empty folder: none of the person's hooks or CLAUDE.md
   --permission-prompts none                   # cmd's tools ask in cmd themselves (approvals.ts)
 ```
 
-- **cwd** is a folder cmd owns (`<state dir>/ai/claude`), never a project: `-p` runs a folder's `.claude/settings.json` hooks and `.mcp.json` servers even untrusted. Whether `~/.claude/CLAUDE.md` and the person's hooks still load (`--setting-sources`, `--safe-mode`) is to be checked in the spike; the person's skills and memory leaking into cmd's prompt is a quality problem, not a safety one.
+- **cwd** is a folder cmd owns (`<state dir>/ai/claude`), never a project: `-p` runs a folder's `.claude/settings.json` hooks and `.mcp.json` servers even untrusted. With `--setting-sources project` in that empty folder, the person's hooks and CLAUDE.md stay out and sign-in still works (the spike above); `--bare` is never used, since it turns plan sign-in off.
 - **The caller.** `cmd mcp` today proves a pane's agent by `CMD_PANE_TOKEN` (docs/54, `tools/runner.ts`). A CLI backend gets a caller token of its own (`CMD_CALLER_TOKEN`, minted per run) that `tools.call` maps to the feature's caller (the Cockpit, a Magic build), so approvals, `TOOL_ACCESS`, acting marks and records are the same as with the API.
 - **Steps.** cmd learns every tool call where it runs (`tools.call`), so the chat's step cards don't depend on parsing the CLI's output; stream-json gives the text deltas, the turn boundaries and usage.
 - **History** is the CLI's session (it compacts by itself); cmd keeps only the items it shows and the session id. A conversation can't move between providers mid-way; switching starts a new one with a summary.
 - **Codex:** `codex app-server` (JSON-RPC over stdio, long-lived threads, what IDEs use; experimental) or `codex exec --json` with `resume`; `-c mcp_servers.cmd…` for the tools, `--sandbox read-only` and no shell tool. **Gemini:** `gemini -p --output-format stream-json`, MCP through its settings file in cmd's folder.
+
+### Which subscription
+
+The one the CLI is signed in to **in the home it runs with**; cmd decides the home, the CLI does the rest.
+
+- **The profile.** Claude keeps its sign-in in its config folder: `~/.claude`, or wherever `CLAUDE_CONFIG_DIR` points. People with several accounts keep a profile each (Jan's `claude` shell function picks one per folder, `~/.dotfiles/shell/claude-accounts.zsh`, a work profile in some projects). The core starts from the Dock without the shell's functions or variables, so left alone it always gets `~/.claude`. cmd already discovers the profiles (`agents/homes.ts`, for resuming sessions), so Settings → AI lists them with the account each is signed in to (`claude auth status` run with that home) and the person picks one: "Use the Claude plan in ~/.claude". Later, per workspace, as the shell does: cmd's AI for a work project on the work plan. The run gets the home as `CLAUDE_CONFIG_DIR`, the way resume commands already get a root's `env` (`search/sources.ts`).
+- **A key in the environment wins over the plan.** With `ANTHROPIC_API_KEY` set, Claude bills the key instead (Jan's wrapper blanks it for this reason: `ANTHROPIC_API_KEY= …`). cmd starts the CLI without it (and without `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock/Vertex switches), and checks every run's `init.apiKeySource`: anything but `"none"` stops the run with a message rather than quietly billing a key.
+- **Codex** is the same with `CODEX_HOME` (its ChatGPT sign-in, `codex login status`) and `OPENAI_API_KEY`; Gemini with its settings folder and `GEMINI_API_KEY`.
 
 ### One-shot calls (names, summaries, the journal, notifications)
 
@@ -74,7 +83,7 @@ A plan's limits are the same ones the person's own agents use: cmd's journal hit
 - protocol `ai.ts`: `AI_PROVIDERS` gains CLI providers with `kind: "key" | "cli"`; status says found / signed in / switched on / limited.
 - core `ai/cli/`: `claude.ts`, `codex.ts`, `gemini.ts` (spawning, stream parsing, one-shot calls), behind the `Backend` and `runAgent` shapes `backends.ts` has, so features don't know which provider they got.
 - `tools/runner.ts`: caller tokens for in-core features, not only panes.
-- Settings → AI: the CLIs found, the switch and its wording (copywriting skill), the per-feature table.
+- Settings → AI: the CLIs found, each profile with its account, the switch and its wording (copywriting skill), the per-feature table.
 
 ## Plan
 
