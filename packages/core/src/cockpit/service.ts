@@ -325,7 +325,8 @@ export class CockpitService {
       c.latency = { firstStepMs: firstStep, totalMs: this.#now() - t0 };
       const answer = c.items.slice(firstItem).flatMap((i) => (i.kind === "text" ? [i.text] : [])).join("\n\n").trim() || null;
       if (error) this.#d.notify?.({ title: `${c.name ?? COCKPIT_TITLE} stopped`, body: friendly(new Error(error)), urgent: false });
-      else if (!stopped && answer) this.#d.notify?.({ title: c.name ?? COCKPIT_TITLE, body: plainLine(answer), urgent: false });
+      // An answer to news came while the person may be away (they asked the others themselves).
+      else if (!stopped && answer && !asked.length) this.#d.notify?.({ title: c.name ?? COCKPIT_TITLE, body: plainLine(answer), urgent: false });
       const denied = done.filter((i) => i.kind === "tool" && i.state === "denied").length;
       this.#d.record?.({ ...turn, until: this.#now(), data: { steps: done.length, denied, stopped, error, model: c.model, tokens, firstStepMs: firstStep, ms: this.#now() - t0, answer: answer?.slice(0, 2000) ?? null, conversation: c.id }, content: `${request}${answer ? `\n\n=== answer ===\n\n${answer}` : ""}` });
       this.#save();
