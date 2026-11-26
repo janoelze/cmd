@@ -2976,6 +2976,18 @@ await scenario("cockpit", async () => {
   await cp.waitForSelector(".ui-list-section .ui-list-row");
   const names = await until(() => cp.locator(".ui-list-row-name").allTextContents(), (n) => n.includes("Home"), 5000);
   check(names.includes("Home"), `it lists the workspaces (${names.join(", ")})`);
+  // No AI model (the e2e core has no keys): the composer says so, and sending opens Settings → AI & Agents instead of failing.
+  if (!(await win.evaluate(() => window.cmd.call("ai.status", {}).then((a) => a.ready)))) {
+    await cp.waitForSelector(".ui-chat-composer .ui-callout");
+    const said = await cp.locator(".ui-chat-composer .ui-callout").textContent();
+    check(/needs an AI model/.test(said), `without AI the composer says how to set it up (${said})`);
+    const settings = app.waitForEvent("window", { timeout: 10_000 }).catch(() => null);
+    await cp.locator(".ui-chat-composer textarea").fill("where are we?");
+    await cp.locator(".ui-chat-composer textarea").press("Enter");
+    const sw = await settings;
+    check(!!sw && /settings\.html/.test(sw.url()) && (await shown()), "sending without AI opens Settings, the Cockpit stays");
+    if (sw) await sw.close().catch(() => {});
+  }
   await cp.locator(".ui-list-row", { has: cp.getByText("Home", { exact: true }) }).click();
   const front = await until(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.getTitle() ?? null), (t) => t && t !== "Cockpit", 5000);
   check(front && front !== "Cockpit" && (await shown()), `a click on a workspace brings its app window forward, the Cockpit stays (${front})`);
