@@ -75,6 +75,7 @@ export function WindowToolbar({
   className,
   floating,
   bottom,
+  titleBar,
 }: {
   children: ReactNode;
   /** Its accessible name ("Browser", "Filter events"). */
@@ -84,6 +85,11 @@ export function WindowToolbar({
   floating?: boolean;
   /** Under the content (a player's transport): its line on top. */
   bottom?: boolean;
+  /**
+   * The title bar of a window of its own that has no other (the Cockpit): as tall as a title
+   * band (--titlebar-h), the window drags by it, and its items start after the traffic lights.
+   */
+  titleBar?: boolean;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -134,7 +140,7 @@ export function WindowToolbar({
 
   return (
     <Registry.Provider value={registry}>
-      <div ref={bar} className={cls("ui-tb", className)} role="toolbar" aria-label={label} data-floating={floating || undefined} data-bottom={bottom || undefined}>
+      <div ref={bar} className={cls("ui-tb", className)} role="toolbar" aria-label={label} data-floating={floating || undefined} data-bottom={bottom || undefined} data-title-bar={titleBar || undefined}>
         {children}
         <button
           ref={more}

@@ -158,6 +158,7 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "actions.run": "never",
   "actions.stop": "never",
   "actions.pin": "never",
+  "cockpit.toggle": "never",
   "plugins.list": "never", // plugins are the Mac's: none reachable from a paired device (protocol plugins.ts)
   "plugins.setEnabled": "never",
   "plugins.reload": "never",
@@ -557,6 +558,7 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "search.status":
     case "core.startup": // this Mac's business (its sidebar footer)
     case "workspace.show":
+    case "cockpit.toggle": // to the Mac's app
     case "window.focus":
     case "remote.updated":
     case "remote.pairRequest":

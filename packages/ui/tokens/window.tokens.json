@@ -156,6 +156,14 @@
         "value": 40,
         "unit": "px"
       }
+    },
+    "lights": {
+      "$description": "Room for the traffic lights at the start of a window's own title bar (WindowToolbar titleBar, the Cockpit): its items start after it. 0 off macOS (the app's styles.css).",
+      "$type": "dimension",
+      "$value": {
+        "value": 72,
+        "unit": "px"
+      }
     }
   }
 }

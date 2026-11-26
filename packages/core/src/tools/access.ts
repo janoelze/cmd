@@ -138,6 +138,7 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "actions.run": "act", // a risky action is refused unless the person allowed it (actions/service.ts)
   "actions.stop": "act",
   "actions.pin": "never",
+  "cockpit.toggle": "never",
   "plugins.list": "read", // an agent may see which plugins are installed; installing and running them is the person's
   "plugins.setEnabled": "never",
   "plugins.reload": "never",

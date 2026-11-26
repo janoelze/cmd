@@ -1332,6 +1332,9 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
   box-shadow: inset 0 -1px 0 var(--window-edge);
 }
 .ui-tb[data-bottom] { overflow: visible; padding: 1px var(--toolbar-pad) 0; box-shadow: inset 0 1px 0 var(--window-edge); }
+/* A window's own title bar (WindowToolbar titleBar): the traffic lights' room first; the window drags by the bar, not its items. */
+.ui-tb[data-title-bar] { height: var(--titlebar-h); padding-left: calc(var(--titlebar-lights) + var(--toolbar-pad)); -webkit-app-region: drag; }
+.ui-tb[data-title-bar] > * { -webkit-app-region: no-drag; }
 .ui-tb[data-floating] { height: auto; padding: var(--space-1); border-radius: var(--radius-md); background: var(--toolbar-bg); box-shadow: 0 0 0 1px var(--window-edge), 0 4px 14px var(--shadow); }
 .ui-tb > *, .ui-tb-group > * { flex: none; }
 .ui-tb-group { display: flex; align-items: center; gap: 0; }

@@ -18,6 +18,7 @@ import type { PagesEvent, PagesMethods } from "./pages.ts";
 import type { ArrangeEvent, ArrangeMethods } from "./arrange.ts";
 import type { PluginsEvent, PluginsMethods } from "./plugins.ts";
 import type { ThemesEvent, ThemesMethods } from "./themes.ts";
+import type { CockpitShellEvent, CockpitShellMethods } from "./cockpit.ts";
 import type { RemoteMethods } from "./remote.ts";
 import type { CoreHello } from "./version.ts";
 
@@ -86,7 +87,7 @@ export interface Placement {
 }
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
-export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
+export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods, CockpitShellMethods {
   /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). The app says `client: "app"` (plugins' rpc Caller). */
   "core.hello": { params: { client?: "app" }; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */
@@ -503,6 +504,7 @@ export type CoreEvent =
   | PagesEvent
   | ArrangeEvent
   | PluginsEvent | ThemesEvent
+  | CockpitShellEvent
   /** A watched file or folder changed on disk (see fs.watch). */
   | { type: "fs.changed"; path: string }
   /**

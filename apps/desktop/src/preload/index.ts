@@ -301,6 +301,27 @@ const api = {
     ipcRenderer.on("workspace-show", h);
     return () => ipcRenderer.off("workspace-show", h);
   },
+  /** The Cockpit (main/cockpit.ts, docs/64): show it, or hide it when it's in front. */
+  toggleCockpit: () => ipcRenderer.send("cockpit-toggle"),
+  /** The Cockpit's page: hide its window (Esc). */
+  hideCockpit: () => ipcRenderer.send("cockpit-hide"),
+  cockpitShown: (): Promise<boolean> => ipcRenderer.invoke("cockpit-shown"),
+  /** The Cockpit was shown or hidden (the top bar's button, View → Show Cockpit). */
+  onCockpitShown(fn: (shown: boolean) => void): () => void {
+    const h = (_e: unknown, shown: boolean) => fn(!!shown);
+    ipcRenderer.on("cockpit-shown", h);
+    return () => ipcRenderer.off("cockpit-shown", h);
+  },
+  /** The Cockpit's page: it was just shown, the cursor goes to its composer. */
+  onCockpitFocus(fn: () => void): () => void {
+    const h = () => fn();
+    ipcRenderer.on("cockpit-focus", h);
+    return () => ipcRenderer.off("cockpit-focus", h);
+  },
+  /** From the Cockpit: bring a workspace's app window forward, `select` a window there (the Cockpit stays). */
+  cockpitShowWorkspace: (workspaceId: string, select?: string) => ipcRenderer.send("cockpit-show-workspace", workspaceId, select),
+  /** A pasted picture's bytes, saved under the state dir (<state dir>/cockpit/attachments): its path. */
+  saveCockpitAttachment: (data: Uint8Array, name: string): Promise<string> => ipcRenderer.invoke("cockpit-attachment", data, name),
   /** Native folder picker; null when cancelled. */
   chooseFolder: (): Promise<string | null> => ipcRenderer.invoke("choose-folder"),
   /** Native save panel (untitled text windows), starting at `defaultPath`; null when cancelled. */

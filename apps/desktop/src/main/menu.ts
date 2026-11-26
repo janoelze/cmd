@@ -38,6 +38,8 @@ export function applyMenuState(state: MenuState): void {
 interface UtilityWindows {
   openSettings: (page?: string) => void;
   checkForUpdates: () => void;
+  /** The Cockpit is the app's, not a window's: ⇧⌘C works wherever cmd is in front (main/cockpit.ts). */
+  toggleCockpit: () => void;
   /** Settings (or the Workbench). */
   isUtility: (w: BrowserWindow | null) => boolean;
   appWindows: () => BrowserWindow[];
@@ -53,6 +55,7 @@ export function commandSender(createWindow: () => BrowserWindow | null, s: Utili
     if (id === "app.remoteAccess") return s.openSettings("remote");
     if (id === "app.pairDevice") return s.openSettings("remote/pair");
     if (id === "app.checkUpdates") return s.checkForUpdates();
+    if (id === "cockpit.toggle") return s.toggleCockpit();
     const focused = BrowserWindow.getFocusedWindow();
     if (s.isUtility(focused)) {
       if (id === "file.close" || id === "file.closeWindow") return focused!.close();

@@ -42,6 +42,7 @@ usage: cmd <command> [options]
   read <agent|pane> [--lines N]       plain-text tail of the terminal
   wait <agent…> [--until done,needs_input] [--any] [--timeout SECS]
   kill <agent> [--tree]
+  cockpit                             show or hide the Cockpit (⇧⌘C in cmd)
   notify <message…> [--title T] [--global]
                                       a notification; inside cmd it comes from (and marks) this pane
   events [--output]                   stream core events as NDJSON
@@ -75,7 +76,7 @@ ${REMOTE_HELP}
 env: ${ENV.socket} (default ${defaultSocketPath()})
 exit: 0 done, 1 failed, 2 bad usage (or a core of another version), 3 not found, 4 turned off, 5 not allowed, 6 the core doesn't have it`;
 
-const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "window", "widget", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "help"]);
+const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "cockpit", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "window", "widget", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "help"]);
 
 /**
  * `cmd .`, `cmd ~/src/x`, `cmd ../y`: a folder to open as a workspace. A command name
@@ -256,6 +257,12 @@ async function run({ client, closed }: Connection): Promise<number> {
         callerPaneId: opt["no-parent"] ? undefined : callerPaneId,
       });
       return out(opt.json ? agent : agent.id);
+    }
+    case "cockpit": {
+      // `cmd cockpit "…"`: sending it a message comes with its conversation (docs/64, phase 2).
+      if (pos.length) return fail("talking to the Cockpit from here comes later; `cmd cockpit` shows and hides it");
+      await client.call("cockpit.toggle", {});
+      return 0;
     }
     case "notify": {
       const body = pos.join(" ");

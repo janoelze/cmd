@@ -13,7 +13,6 @@
 
 import type { PaneId } from "@cmd/protocol";
 import { cmd } from "./bridge.ts";
-import { openPath } from "./actions.ts";
 import { parseUriList } from "../windows/terminal/paste.ts";
 import type { OpenFrom } from "../../../shared/ipc.ts";
 
@@ -86,9 +85,10 @@ export function dropOpens(items: DropItems): { target: string; from: OpenFrom }[
 /** Over the board, or a window that has no target of its own: open dropped files and links. */
 const openTarget: DropTarget = {
   over: (d) => (d.files || d.urls ? "copy" : null),
-  drop: (items) => {
+  // Loaded when needed: pages without the app's store (the Cockpit) install the router too.
+  drop: (items) => void import("./actions.ts").then(({ openPath }) => {
     for (const o of dropOpens(items)) void openPath(o.target, o.from);
-  },
+  }),
 };
 
 /** The window under the pointer, and the target that takes this drag there. */

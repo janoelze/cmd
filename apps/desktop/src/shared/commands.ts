@@ -100,6 +100,8 @@ export const COMMANDS = spec([
 
   { id: "view.palette", label: "Command Palette…", keys: ["Cmd+K"], menu: "View/palette" },
   { id: "view.search", label: "Search…", keys: ["Shift+Cmd+F"], menu: "View/palette" },
+  // The Cockpit (docs/64): main toggles it whichever window is in front (main/cockpit.ts); checked while it shows.
+  { id: "cockpit.toggle", label: "Show Cockpit", keys: ["Shift+Cmd+C"], checkable: "checkbox", menu: "View/palette" },
   { id: "view.focus", label: "Focus", keys: ["Alt+Cmd+1"], checkable: "radio", menu: "View/layout" },
   { id: "view.grid", label: "Grid", keys: ["Alt+Cmd+2"], checkable: "radio", menu: "View/layout" },
   { id: "view.strip", label: "Strip", keys: ["Alt+Cmd+3"], checkable: "radio", menu: "View/layout" },

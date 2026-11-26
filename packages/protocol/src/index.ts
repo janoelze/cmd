@@ -24,6 +24,7 @@ export * from "./relay.ts";
 export * from "./summary.ts";
 export * from "./names.ts";
 export * from "./actions.ts";
+export * from "./cockpit.ts";
 export * from "./quick.ts";
 export * from "./operator.ts";
 export * from "./tools.ts";

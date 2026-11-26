@@ -12,6 +12,7 @@ import { setDocks, setMode, setStripWidth } from "../board/view.ts";
 import { requestCanvas } from "../board/WindowsView.tsx";
 import { getState } from "../../lib/store.ts";
 import { registerCommands, type Command, type CommandContext } from "./registry.ts";
+import { cockpitShown } from "../../cockpit/shown.ts";
 
 const mode = (m: ViewMode): Command => ({ run: () => setMode(m), checked: (c) => c.board.mode === m });
 
@@ -55,6 +56,8 @@ registerCommands({
   "view.sidebar": { run: () => toggleSide("left"), checked: (c) => shown(c, "left") },
   "view.rightSidebar": { when: (c) => !!c.board.docks.right.id, run: () => toggleSide("right"), checked: (c) => shown(c, "right") },
   "view.sidebars": { run: () => toggleSidebars(), checked: (c) => anySideShown(c.board.docks) },
+  // Main toggles it from the menu itself (main/menu.ts); this is the palette's and the top bar's way.
+  "cockpit.toggle": { run: () => cmd.toggleCockpit(), checked: () => cockpitShown() },
   "window.dockLeft": { when: (c) => !!c.selected && c.side !== "left", run: (c) => setDocks((d) => dock(d, c.selected!, "left")) },
   "window.dockRight": { when: (c) => !!c.selected && c.side !== "right", run: (c) => setDocks((d) => dock(d, c.selected!, "right")) },
   "window.undock": { when: (c) => !!c.side, run: (c) => setDocks((d) => undock(d, c.selected!)) },

@@ -23,6 +23,7 @@ import { buildInstance, readFlavor } from "./flavor.ts";
 import { appMetrics } from "./metrics.ts";
 import { savedAppearance, setAppearance, themeQuery, type Appearance } from "./appearance.ts";
 import { isSettings, isUtility, openUtility, utilityWindow } from "./utility.ts";
+import { startCockpit, toggleCockpit } from "./cockpit.ts";
 import { setDockIcon, startDockIcon } from "./dock-icon.ts";
 import { WorkspaceWindows, type Bounds } from "./workspaces.ts";
 import { handleCertificates } from "./certificates.ts";
@@ -701,7 +702,7 @@ ipcMain.on("renderer-error", (e, r: { kind: string; message: string; stack: stri
   if (rendererErrors.has(key)) return;
   rendererErrors.add(key);
   const from = BrowserWindow.fromWebContents(e.sender);
-  const page = isSettings(from) ? "settings" : from && from === utilityWindow("workbench") ? "workbench" : "app";
+  const page = isSettings(from) ? "settings" : from && from === utilityWindow("workbench") ? "workbench" : isUtility(from) ? "cockpit" : "app";
   recordCrash("renderer", r.kind, r.message, r.stack, { page });
 });
 /** Settings → Updates & About: the app's side of the diagnostics (core.info is the core's). */
@@ -850,11 +851,11 @@ app.whenReady().then(async () => {
   ensureCore()
     .finally(coreChecked)
     .then(coreUp, (err: Error) => (bootDone(), log.error("the core did not start", err), void coreFailed(coreUp)));
-  followCrashReports(socketPath), followPresence(socketPath);
+  followCrashReports(socketPath), followPresence(socketPath), startCockpit({ socketPath, enabled: !workbenchOnly, showWorkspace: (id, select) => workspaces.show(id, { select }, appWindows()[0] ?? null) });
   servePlugins(socketPath);
   // Its bundle (about 570 KB) is parsed on this thread; its first check is 30 s away anyway.
   setTimeout(() => void startUpdater(), 5000);
-  const send = commandSender(() => (workbenchOnly ? null : workspaces.reopen()), { openSettings, checkForUpdates, isUtility, appWindows });
+  const send = commandSender(() => (workbenchOnly ? null : workspaces.reopen()), { openSettings, checkForUpdates, toggleCockpit: () => !workbenchOnly && toggleCockpit(), isUtility, appWindows });
   refreshMenu = () => buildMenu(send, recordingShortcut ? {} : keybindings.bindings, (root) => workspaces.openRecent(root));
   refreshMenu();
   watchKeybindings((next) => {

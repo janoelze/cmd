@@ -1,6 +1,7 @@
 // A conversation with an agent that acts (a model with tools): requests, answers, steps in every state,
-// a step waiting for approval, a note when a turn was stopped.
-import { ChatApproval, ChatComposer, ChatLog, ChatMessage, ChatNote, ChatStep } from "./chat.tsx";
+// a step waiting for approval, a note when a turn was stopped, decisions made for the person and
+// the direction they followed, and files going with a message.
+import { ChatApproval, ChatAttachment, ChatAttachments, ChatComposer, ChatDecision, ChatLog, ChatMessage, ChatNote, ChatStep } from "./chat.tsx";
 import { AiField } from "./ai.tsx";
 import { Stack } from "./frame.tsx";
 import { CodeBlock } from "./layout.tsx";
@@ -99,3 +100,47 @@ export const Composer = () => (
     </ChatComposer>
   </div>
 );
+
+/** Decisions made for the person: direction noted, one that follows it, one extrapolated from it, one the person changed since. */
+export const Decisions = () => (
+  <div style={frame}>
+    <Stack gap={0}>
+      <ChatDecision icon="compass" title="Noted as direction: flaky e2e tests get skipped and logged" time="14:06" />
+      <ChatDecision title="Told Parser: skip shard 2, note it in the PR" basis="skip flaky tests for now" target="cmd-tours › Parser" onTarget={() => {}} time="14:06" />
+      <ChatDecision title="Told Docs to skip flaky.test.ts too" basis="skip flaky tests for now" extrapolated target="cmd-cockpit › Docs" onTarget={() => {}} time="14:31" />
+      <ChatDecision title="Told Window to merge" basis="Docs can merge when tests pass" overruled time="14:40" />
+    </Stack>
+  </div>
+);
+
+/** Files going with a message: in the composer before sending (× takes one off), and under the message once sent. */
+export const Attachments = () => (
+  <div style={frame}>
+    <Stack gap={3}>
+      <ChatMessage
+        from="person"
+        attachments={
+          <ChatAttachments>
+            <ChatAttachment name="error.png" icon="image" thumb={SHOT} onOpen={() => {}} />
+            <ChatAttachment name="spec.pdf" icon="file-pdf" onOpen={() => {}} />
+          </ChatAttachments>
+        }
+      >
+        This is what the parser shows; the spec says otherwise.
+      </ChatMessage>
+      <ChatComposer>
+        <ChatAttachments>
+          <ChatAttachment name="Screenshot 2026-11-26 at 14.02.11.png" icon="image" thumb={SHOT} onRemove={() => {}} />
+          <ChatAttachment name="notes.md" icon="file-text" onRemove={() => {}} />
+        </ChatAttachments>
+        <AiField value="" onChange={() => {}} onSubmit={() => {}} placeholder="Ask, or give direction…" aria-label="Ask" />
+      </ChatComposer>
+      <ChatComposer dropping>
+        <AiField value="" onChange={() => {}} onSubmit={() => {}} placeholder="Drop to attach" aria-label="Ask" />
+      </ChatComposer>
+    </Stack>
+  </div>
+);
+
+/** A stand-in screenshot. */
+const SHOT = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#2b3a55"/><rect x="5" y="8" width="30" height="4" fill="#e06c75"/><rect x="5" y="16" width="22" height="3" fill="#abb2bf"/><rect x="5" y="23" width="26" height="3" fill="#abb2bf"/></svg>')}`;

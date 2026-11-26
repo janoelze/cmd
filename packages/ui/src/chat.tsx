@@ -8,10 +8,12 @@
 //   ChatApproval  a step waiting for the person: what it wants to do in words and exactly,
 //                 Allow / Deny / Deny and Say Why
 //   ChatLog       the column they stand in
-//   ChatComposer  the prompt's place under the conversation, lined like a toolbar
+//   ChatDecision  something decided or noted on the person's behalf, with what it relied on
+//   ChatComposer  the prompt's place under the conversation, lined like a toolbar; takes drops
+//   ChatAttachment a file going with a message (in the composer, or under a sent one)
 //   useStickToEnd a scroller that follows new content unless the person scrolled up
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type ReactNode, type RefObject } from "react";
 import { Button, IconButton, LinkButton } from "./button.tsx";
 import { TextField } from "./fields.tsx";
 import { Inline, Stack, Text } from "./frame.tsx";
@@ -24,14 +26,15 @@ const cls = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).j
 /**
  * A message: the person's request, or what the agent says (`streaming`: a caret while it grows).
  * Children may be rendered Markdown. Its text is selectable; `copy` is what Copy under it puts on
- * the clipboard (the Markdown as written), shown on hover.
+ * the clipboard (the Markdown as written), shown on hover. `attachments` (ChatAttachments) go under it.
  */
-export function ChatMessage({ from, streaming, copy, children }: { from: "person" | "agent"; streaming?: boolean; copy?: string; children: ReactNode }) {
+export function ChatMessage({ from, streaming, copy, attachments, children }: { from: "person" | "agent"; streaming?: boolean; copy?: string; /** What went with it (ChatAttachments), under it. */ attachments?: ReactNode; children: ReactNode }) {
   return (
     <div className="ui-chat-msg-row" data-from={from}>
       <div className="ui-chat-msg" data-from={from} data-streaming={streaming || undefined}>
         {children}
       </div>
+      {attachments}
       {copy && !streaming && <CopyButton text={copy} />}
     </div>
   );
@@ -145,9 +148,65 @@ export function ChatLog({ children }: { children: ReactNode }) {
   return <div className="ui-chat-log">{children}</div>;
 }
 
-/** Under the conversation: the prompt and what goes with it, on the toolbar's colour with its line on top. */
-export function ChatComposer({ children }: { children: ReactNode }) {
-  return <div className="ui-chat-composer">{children}</div>;
+/**
+ * Under the conversation: the prompt and what goes with it (ChatAttachments above the field), on
+ * the toolbar's colour with its line on top. `dropping`: files are held over it, it would take
+ * them (an accent edge); `onPaste`: what is pasted anywhere in it, before the field has it.
+ */
+export function ChatComposer({ dropping, onPaste, children }: { dropping?: boolean; onPaste?: (e: ClipboardEvent<HTMLDivElement>) => void; children: ReactNode }) {
+  return (
+    <div className="ui-chat-composer" data-dropping={dropping || undefined} onPaste={onPaste}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Something the agent decided or took note of for the person (the Cockpit's direction and decision
+ * rows): `title` says what, in a line like a step's but in the conversation's own colour, `icon` at
+ * its start (a check by default). `basis`: the person's words it relied on, quoted on a line under it,
+ * "Following …", or "Extrapolated from …" when it only nearly covered the case (`extrapolated`).
+ * `overruled`: the person corrected it since (struck through). `target` and `time` as a step's.
+ */
+export function ChatDecision({ icon = "check", title, basis, extrapolated, overruled, target, onTarget, time }: { icon?: IconName; title: ReactNode; basis?: ReactNode; extrapolated?: boolean; overruled?: boolean; target?: ReactNode; onTarget?: () => void; time?: ReactNode }) {
+  return (
+    <div className="ui-chat-decision" data-extrapolated={extrapolated || undefined} data-overruled={overruled || undefined}>
+      <div className="ui-chat-step-row">
+        <span className="ui-chat-step-icon">{iconNode(icon, ICON.small)}</span>
+        <span className="ui-chat-step-title">{title}</span>
+        {target != null && (
+          <button type="button" className="ui-chat-step-target" onClick={() => onTarget?.()} disabled={!onTarget}>
+            {target}
+          </button>
+        )}
+        {time != null && <span className="ui-chat-step-time">{time}</span>}
+      </div>
+      {basis != null && (
+        <div className="ui-chat-decision-basis">
+          {extrapolated ? "Extrapolated from" : "Following"} <q>{basis}</q>
+          {overruled && " · you changed this since"}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A file going with a message: its picture or its kind's icon, its name, × to take it off (`onRemove`, in the composer); a click opens it (`onOpen`). */
+export function ChatAttachment({ name, icon = "file", thumb, onOpen, onRemove }: { name: string; icon?: IconName; thumb?: string | null; onOpen?: () => void; onRemove?: () => void }) {
+  return (
+    <span className="ui-chat-attachment" data-tip={name}>
+      <button type="button" className="ui-chat-attachment-open" onClick={onOpen} disabled={!onOpen}>
+        {thumb ? <img className="ui-chat-attachment-thumb" src={thumb} alt="" draggable={false} /> : <span className="ui-chat-attachment-icon">{iconNode(icon, ICON.small)}</span>}
+        <span className="ui-chat-attachment-name">{name}</span>
+      </button>
+      {onRemove && <IconButton size="sm" icon="x" label={`Remove ${name}`} onClick={onRemove} />}
+    </span>
+  );
+}
+
+/** A message's attachments in a row that wraps: in the composer above the field, or under the person's message they went with. */
+export function ChatAttachments({ children }: { children: ReactNode }) {
+  return <div className="ui-chat-attachments">{children}</div>;
 }
 
 /** A quiet line in the conversation: Stopped, an error, how long a turn took. */
