@@ -8,7 +8,8 @@ import { Button, ButtonGroup } from "./button.tsx";
 import { Segmented } from "./choice.tsx";
 import { TextField } from "./fields.tsx";
 import { CodeBlock } from "./layout.tsx";
-import { Dialog, Menu } from "./overlay.tsx";
+import { Dialog } from "./overlay.tsx";
+import { Menu } from "./menu.tsx";
 import type { IconLike } from "./icon.tsx";
 
 /** How long a Return right after the sheet appears is ignored: an Enter already being typed into a terminal mustn't approve unread. */

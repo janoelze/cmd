@@ -2681,10 +2681,10 @@ await scenario("workspaces", async () => {
   check(again.created === false && again.workspace.id === sp.id, "opening the folder again returns the same workspace");
   await win.locator(".workspace-trigger").click();
   await win.locator(".workspace-menu").waitFor();
-  const workspaceItems = () => countOf(".workspace-menu .workspace-item:not(.workspace-item-open)");
+  const workspaceItems = () => countOf(".workspace-menu .workspace-item:not(.workspace-item-open, .workspace-item-close)");
   const listed = await until(workspaceItems, (n) => n === 2, 5000);
   check(listed === 2, `the switcher's menu lists both workspaces (${listed})`);
-  const rows = await win.locator(".workspace-menu .workspace-item:not(.workspace-item-open)").allTextContents();
+  const rows = await win.locator(".workspace-menu .workspace-item:not(.workspace-item-open, .workspace-item-close)").allTextContents();
   check(rows[0]?.includes("Home") && rows[1]?.includes("proj"), `the switcher's menu keeps the switcher's order, not recency (${rows.join(" | ")})`);
   await shot(win, "8-workspace-menu.png");
   await win.keyboard.press("Escape");
@@ -2708,15 +2708,45 @@ await scenario("workspaces", async () => {
   await win.locator(".workspace-trigger").click();
   await win.locator(".workspace-menu").waitFor();
   const left = await until(workspaceItems, (n) => n === 1, 5000);
-  const recentRow = await until(() => win.locator(".workspace-menu .workspace-recent").allTextContents(), (r) => r.some((t) => t.includes("proj")), 5000);
-  await shot(win, "8-workspace-recent.png");
   check(still === 0 && left === 1, `closing a workspace ends its terminals and leaves the switcher (${still} terminals, ${left} Workspaces)`);
-  check(recentRow.some((t) => t.includes("proj")), `a closed workspace shows under Recent in the switcher's menu (${recentRow.join(" | ")})`);
-  // Recent reopens it here.
-  await win.locator(".workspace-menu .workspace-recent", { hasText: "proj" }).click();
+  check((await countOf(".workspace-menu .workspace-item-close")) === 0, "Home's switcher menu has no Close entry");
+  // A row's actions (its ⋯): a menu of their own; Home's has no Close.
+  await win.locator(".workspace-menu .workspace-item[aria-checked=true]").hover();
+  await win.locator(".workspace-menu .workspace-item[aria-checked=true] .ui-menu-more").click();
+  await win.locator(".workspace-actions").waitFor();
+  const acts = await win.locator(".workspace-actions .ui-menu-item").allTextContents();
+  check(acts.some((t) => t.startsWith("Rename")) && acts.some((t) => t.startsWith("Copy Path")) && !acts.some((t) => t.startsWith("Close")) && !acts.includes("Show"),
+    `the shown workspace's ⋯ opens its actions, without Show or Close for Home (${acts.join(" | ")})`);
+  await win.keyboard.press("Escape");
+  await gone(".workspace-actions");
+  // → on the highlighted row opens them too (once the menu has the focus: it takes it on the next frame).
+  await win.locator(".workspace-trigger").click();
+  await until(() => win.evaluate(() => !!document.activeElement?.closest(".workspace-menu")), (x) => x);
+  await win.keyboard.press("ArrowRight");
+  await win.locator(".workspace-actions").waitFor();
+  await win.keyboard.press("Escape");
+  await gone(".workspace-actions");
+  // Closed workspaces are reopened from ⌘O (Recent), not the switcher.
+  await menu("file.openWorkspace");
+  const recentRow = () => win.locator(".palette-list li[role=option]", { has: win.locator('.palette-label:text-is("proj")') });
+  check((await until(() => recentRow().count(), (n) => n === 1, 5000)) === 1, "a closed workspace shows under Recent in ⌘O");
+  await shot(win, "8-workspace-recent.png");
+  await recentRow().click();
   check((await until(chip, (c) => c === "proj")) === "proj", "choosing a recent workspace reopens and shows it");
+  // The switcher offers to close the shown workspace; closed, Remove from Recent forgets it.
+  await win.locator(".workspace-trigger").click();
+  const closeRow = await until(() => win.locator(".workspace-menu .workspace-item-close").allTextContents(), (t) => t.length === 1, 5000);
+  check(closeRow[0]?.includes("proj"), `the switcher's menu closes the shown workspace (${closeRow.join(" | ")})`);
+  await win.keyboard.press("Escape");
   await win.evaluate((id) => window.cmd.call("workspace.close", { id }), sp.id);
   await until(chip, (c) => c === "Home");
+  await menu("file.openWorkspace");
+  await until(() => recentRow().count(), (n) => n === 1, 5000);
+  await recentRow().click({ button: "right" });
+  await win.locator(".ui-menu-item", { hasText: "Remove from Recent" }).click();
+  const forgotten = await until(() => win.evaluate((id) => window.cmd.call("workspace.list", { closed: true }).then((l) => l.some((x) => x.id === id)), sp.id), (x) => x === false, 5000);
+  check(!forgotten && (await until(() => recentRow().count(), (n) => n === 0, 5000)) === 0, "Remove from Recent forgets a closed workspace and drops its row");
+  await win.keyboard.press("Escape");
 });
 
 // `cmd …` from this checkout, talking to this run's core (not the pane's this runs in).

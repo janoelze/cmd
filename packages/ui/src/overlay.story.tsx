@@ -7,7 +7,8 @@ import { Checkbox, Segmented, Select } from "./choice.tsx";
 import { SearchField, TextArea } from "./fields.tsx";
 import { FeatureList, KeyValue, Prose, SectionHeading, SheetHeader } from "./layout.tsx";
 import { Badge, PageDots } from "./status.tsx";
-import { ConfirmDialog, Dialog, Menu, Popover, Presence, Toast, Toaster, toast } from "./overlay.tsx";
+import { ConfirmDialog, Dialog, Popover, Presence, Toast, Toaster, toast } from "./overlay.tsx";
+import { Menu } from "./menu.tsx";
 import { StatusDot } from "./status.tsx";
 
 const WORKSPACES = { work: "Work", home: "Home", side: "Side project", long: "fl-studio-canonical-store-migration" } as const;
@@ -41,7 +42,7 @@ export const Workspaces = () => {
   );
 };
 
-/** One line per item: the current row tinted instead of a checkmark, details beside the labels, accessories before shortcuts; as wide as its widest item up to maxWidth, then the detail gives way. */
+/** One line per item: the current row tinted instead of a checkmark, details beside the labels, accessories before shortcuts, a ⋯ on the highlighted row (onMore; also → and a right-click); as wide as its widest item up to maxWidth, then the detail gives way. */
 export const Inline = () => {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(true);
@@ -61,10 +62,10 @@ export const Inline = () => {
         width="content"
         maxWidth={400}
         items={[
-          { label: "Work", detail: "~/src/work", icon: "terminal-window", checked: ws === "work", shortcut: "⌃1", onSelect: () => setWs("work") },
-          { label: "Home", detail: "~", icon: "house", checked: ws === "home", accessory: <StatusDot state="needs" size="sm" />, shortcut: "⌃2", onSelect: () => setWs("home") },
-          { label: "Side project", detail: "~/src/side-project", icon: "sparkle", checked: ws === "side", accessory: <StatusDot state="unseen" size="sm" />, shortcut: "⌃3", onSelect: () => setWs("side") },
-          { label: "fl-studio-canonical-store-migration", detail: "~/src/fl-studio-canonical-store-migration · worktree of fl-studio-store", icon: "folder", checked: ws === "long", shortcut: "⌃4", onSelect: () => setWs("long") },
+          { label: "Work", detail: "~/src/work", icon: "terminal-window", checked: ws === "work", shortcut: "⌃1", onSelect: () => setWs("work"), onMore: () => toast(`${WORKSPACES.work} actions`) },
+          { label: "Home", detail: "~", icon: "house", checked: ws === "home", accessory: <StatusDot state="needs" size="sm" />, shortcut: "⌃2", onSelect: () => setWs("home"), onMore: () => toast(`${WORKSPACES.home} actions`) },
+          { label: "Side project", detail: "~/src/side-project", icon: "sparkle", checked: ws === "side", accessory: <StatusDot state="unseen" size="sm" />, shortcut: "⌃3", onSelect: () => setWs("side"), onMore: () => toast(`${WORKSPACES.side} actions`) },
+          { label: "fl-studio-canonical-store-migration", detail: "~/src/fl-studio-canonical-store-migration · worktree of fl-studio-store", icon: "folder", checked: ws === "long", shortcut: "⌃4", onSelect: () => setWs("long"), onMore: () => toast(`${WORKSPACES.long} actions`) },
           null,
           { label: "Open Workspace…", icon: "plus", shortcut: "⌘O", onSelect: () => toast("Open Workspace") },
         ]}

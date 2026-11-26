@@ -164,6 +164,7 @@ export const COMMANDS = spec([
   { id: "workspace.rename", label: "Rename Workspace…", menu: "Workspace/edit" },
   { id: "workspace.icon", label: "Change Workspace Icon…", menu: "Workspace/edit" },
   { id: "workspace.reveal", label: "Show Workspace Folder in Finder", menu: "Workspace/edit" },
+  { id: "workspace.copyPath", label: "Copy Workspace Path", menu: "Workspace/edit" },
   { id: "workspace.close", label: "Close Workspace…", menu: "Workspace/close" },
   // Ctrl+1–9 like Arc's spaces; ⌘1–9 stay for sessions. The menu shows them under the open
   // workspaces' names (MenuState.lists), hidden where there is none.

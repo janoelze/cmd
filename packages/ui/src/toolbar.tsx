@@ -26,7 +26,7 @@ import {
   type ReactNode,
 } from "react";
 import { ICON, iconNode, type IconLike, type IconName } from "./icon.tsx";
-import { Menu, type MenuItemProps } from "./overlay.tsx";
+import { Menu, type MenuItemProps } from "./menu.tsx";
 
 const cls = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(" ");
 

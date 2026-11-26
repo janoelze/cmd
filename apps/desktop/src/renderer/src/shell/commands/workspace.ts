@@ -2,6 +2,7 @@
 // before), moving a window to another, renaming, its icon and folder, closing.
 
 import type { WorkspaceId } from "@cmd/protocol";
+import { copy } from "../../lib/actions.ts";
 import { cmd } from "../../lib/bridge.ts";
 import { getState, onState } from "../../lib/store.ts";
 import { openSheet } from "../sheets.ts";
@@ -38,6 +39,7 @@ registerCommands({
   "workspace.rename": { when: (c) => !!c.workspace, run: (c) => openSheet({ kind: "picker", picker: { kind: "rename", workspace: c.workspace! } }) },
   "workspace.icon": { when: (c) => !!c.workspace, run: (c) => openSheet({ kind: "picker", picker: { kind: "icon", workspace: c.workspace! } }) },
   "workspace.reveal": { when: (c) => !!c.workspace, run: (c) => cmd.openPath(c.workspace!.root, { from: "user" }) },
+  "workspace.copyPath": { when: (c) => !!c.workspace, run: (c) => copy(c.workspace!.root) },
   "workspace.close": { when: (c) => !!c.workspace && !c.workspace.home, run: (c) => void closeWorkspace(c.workspace!).catch(() => {}) },
   "workspace.select1": nth(1),
   "workspace.select2": nth(2),

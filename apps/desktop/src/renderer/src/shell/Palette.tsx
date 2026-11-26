@@ -335,6 +335,7 @@ export function Palette({
                     </div>
                   )}
                 </div>
+                {it.actions && <IconButton className="palette-more" icon="dots-three" size="sm" label="More" tabIndex={-1} onClick={(e) => (e.stopPropagation(), openActions(i))} />}
                 </>
               ) : (
                 <>
