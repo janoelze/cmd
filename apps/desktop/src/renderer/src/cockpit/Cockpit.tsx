@@ -83,8 +83,7 @@ export interface CockpitProps {
   now: number;
   /** The composer takes messages (phase 2): until then it's shown, disabled. */
   canSend?: boolean;
-  /** The composer's draft and attachments, when its owner keeps them (stories); otherwise its own. */
-  draft?: string;
+  /** What goes with the next message (dropped or pasted files). */
   attachments: Attachment[];
   /** Files are held over the conversation, which would take them. */
   dropping?: boolean;
@@ -147,8 +146,7 @@ function NarrowStatus(p: CockpitProps) {
 }
 
 function ConversationPane(p: CockpitProps) {
-  const [own, setOwn] = useState("");
-  const draft = p.draft ?? own;
+  const [draft, setDraft] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const body = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -157,7 +155,7 @@ function ConversationPane(p: CockpitProps) {
     if (p.focusKey) field.current?.focus();
   }, [p.focusKey]);
   const send = (text: string) => {
-    setOwn("");
+    setDraft("");
     setHistory((h) => [text, ...h.filter((x) => x !== text)].slice(0, 50));
     toEnd();
     p.onSend?.(text, p.attachments);
@@ -167,39 +165,39 @@ function ConversationPane(p: CockpitProps) {
     // data-pane: the drop router's target (CockpitPage registers it); display: contents leaves the layout to the Stack.
     <div data-pane="cockpit" style={{ display: "contents" }}>
       <Stack gap={0} grow>
-      <View
-        inset
-        bodyRef={body}
-        state={
-          !p.items
-            ? { kind: "loading" }
-            : empty
-              ? { kind: "empty", icon: "gauge", title: "Every workspace at a glance", text: p.canSend ? "Ask where things stand, or say where the work should go. The Cockpit keeps the agents moving that way." : "Talking to the Cockpit comes next. Until then, the column beside this shows what every workspace and agent is doing." }
-              : null
-        }
-      >
-        {p.items && <Conversation {...p} items={p.items} busy={!!p.busy} />}
-      </View>
-      <ChatComposer dropping={p.dropping} onPaste={p.onPaste}>
-        {p.attachments.length > 0 && (
-          <ChatAttachments>
-            {p.attachments.map((a) => (
-              <ChatAttachment key={a.path} name={a.name} icon={KIND_ICON[a.kind]} thumb={a.kind === "image" ? p.thumb?.(a) : null} onRemove={p.onRemoveAttachment && (() => p.onRemoveAttachment!(a))} />
-            ))}
-          </ChatAttachments>
-        )}
-        <AiField
-          ref={field}
-          value={draft}
-          onChange={setOwn}
-          onSubmit={send}
-          state={p.busy ? "thinking" : "idle"}
-          history={history}
-          disabled={!p.canSend}
-          placeholder={p.canSend ? "Ask, or give direction…" : "The Cockpit's conversation arrives next"}
-          aria-label="Ask the Cockpit"
-        />
-      </ChatComposer>
+        <View
+          inset
+          bodyRef={body}
+          state={
+            !p.items
+              ? { kind: "loading" }
+              : empty
+                ? { kind: "empty", icon: "gauge", title: "Every workspace at a glance", text: p.canSend ? "Ask where things stand, or say where the work should go. The Cockpit keeps the agents moving that way." : "Talking to the Cockpit comes next. Until then, the column beside this shows what every workspace and agent is doing." }
+                : null
+          }
+        >
+          {p.items && <Conversation {...p} items={p.items} busy={!!p.busy} />}
+        </View>
+        <ChatComposer dropping={p.dropping} onPaste={p.onPaste}>
+          {p.attachments.length > 0 && (
+            <ChatAttachments>
+              {p.attachments.map((a) => (
+                <ChatAttachment key={a.path} name={a.name} icon={KIND_ICON[a.kind]} thumb={a.kind === "image" ? p.thumb?.(a) : null} onRemove={p.onRemoveAttachment && (() => p.onRemoveAttachment!(a))} />
+              ))}
+            </ChatAttachments>
+          )}
+          <AiField
+            ref={field}
+            value={draft}
+            onChange={setDraft}
+            onSubmit={send}
+            state={p.busy ? "thinking" : "idle"}
+            history={history}
+            disabled={!p.canSend}
+            placeholder={p.canSend ? "Ask, or give direction…" : "The Cockpit's conversation arrives next"}
+            aria-label="Ask the Cockpit"
+          />
+        </ChatComposer>
       </Stack>
     </div>
   );
