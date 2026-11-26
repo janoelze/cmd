@@ -5,8 +5,8 @@
 
 import type { Agent, AgentKind, WorkspaceId } from "./model.ts";
 
-/** Who gave an agent its name: the person, its worktree's branch, a model. */
-export type NameSource = "user" | "worktree" | "model";
+/** Who gave an agent its name: the person, its worktree's branch, a model, or whoever launched it (a Claude worker's description, docs/66). */
+export type NameSource = "user" | "worktree" | "model" | "spawn";
 
 /**
  * The language cmd writes in: names, notification wording, the journal,

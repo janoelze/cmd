@@ -53,7 +53,7 @@ export class AgentNaming {
   /** An agent changed: a prompt arrived while it has no name, or a turn ended: maybe name it. */
   updated(a: Agent): void {
     const t = a.turn;
-    if (!t || a.depth > 0 || a.nameBy === "user" || a.nameBy === "worktree") return;
+    if (!t || a.depth > 0 || a.nameBy === "user" || a.nameBy === "worktree" || a.nameBy === "spawn") return;
     const moment: Moment | null = t.endedAt !== null ? "end" : !a.name && !t.auto && t.prompt?.trim() ? "prompt" : null;
     const key = `${t.index} ${moment}`;
     if (!moment || this.#seen.get(a.id) === key || (moment === "prompt" && this.#seen.get(a.id) === `${t.index} end`)) return;
@@ -79,7 +79,7 @@ export class AgentNaming {
   async #name(id: AgentId, t: AgentTurn, moment: Moment): Promise<void> {
     // As it is now: an earlier question may have named it, or the person did meanwhile.
     const a = this.#o.agents().find((x) => x.id === id);
-    if (!a || a.nameBy === "user" || a.nameBy === "worktree") return;
+    if (!a || a.nameBy === "user" || a.nameBy === "worktree" || a.nameBy === "spawn") return;
     // This session's turns only: after a /clear the agent works on something new, and gets a name for it.
     const session = t.sessionId;
     const past = this.#o.turns(id).filter((x) => x.sessionId === session && x.index < t.index);

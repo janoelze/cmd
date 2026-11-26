@@ -120,6 +120,17 @@ function toolOf(p: Payload, end: boolean, failed: boolean): ActivityTool | undef
     const paths = [str(input.file_path), str(input.notebook_path), str(input.path), str(input.absolute_path)].filter((x): x is string => !!x);
     if (paths.length) tool.paths = [...new Set([...(tool.paths ?? []), ...paths])];
   }
+  // Claude's Agent tool (Task before 2.1): what the worker is asked to do (docs/66).
+  if (name === "Agent" || name === "Task") {
+    const launch: NonNullable<ActivityTool["launch"]> = {};
+    const prompt = str(input.prompt);
+    if (str(input.description)) launch.description = cap(line1(str(input.description)!), 200);
+    if (prompt) launch.prompt = cap(prompt, MAX_STRING);
+    if (str(input.subagent_type)) launch.agentType = str(input.subagent_type);
+    if (str(input.model)) launch.model = str(input.model);
+    if (input.run_in_background === true) launch.background = true;
+    tool.launch = launch;
+  }
   if (end) {
     const r = obj(p.tool_response);
     // Codex answers with text; apply_patch's starts with its exit code. Its shell calls don't say (a failed patch sends no PostToolUse at all).
@@ -189,6 +200,8 @@ export function normalize(r: RawEvent, id = 0): ActivityEvent {
   if (turnId) ev.turnId = turnId;
   const sub = str(p.agent_id);
   if (sub) ev.subagent = sub;
+  const subType = sub ? str(p.agent_type) : undefined;
+  if (subType) ev.subagentType = subType;
   const text = textOf(kind, p);
   if (text) ev.text = text;
   if (kind === "prompt" && text && AUTO_PROMPT.test(text)) ev.auto = true;

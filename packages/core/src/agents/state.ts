@@ -11,8 +11,8 @@ export interface StateChange {
   lastMessage?: string;
   native?: { claudeSessionId?: string; codexThreadId?: string; transcriptPath?: string };
   cwd?: string;
-  /** In-process subagent lifecycle (Claude SubagentStart/Stop). */
-  subagent?: { op: "start" | "stop"; id: string; type?: string; lastMessage?: string };
+  /** In-process subagent lifecycle (Claude SubagentStart/Stop, a worker's StopFailure: `text` its error). */
+  subagent?: { op: "start" | "stop" | "fail"; id: string; type?: string; lastMessage?: string; text?: string };
 }
 
 type Payload = Record<string, unknown>;

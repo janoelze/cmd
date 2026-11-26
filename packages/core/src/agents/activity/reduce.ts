@@ -88,8 +88,9 @@ export class ActivityReducer {
   #next: number;
   /** Tool calls started and not ended: id (or name) → start time, and → tool name. */
   #open = new Map<string, number>();
-  /** When the open turn's last question was asked. */
+  /** When the open turn's last question was asked, and by which subagent (null: the agent itself). */
   #askAt = 0;
+  #askBy: string | null = null;
   /** Subagents announced by subagent.start and not stopped yet. */
   #subagents = new Set<string>();
   #openNames = new Map<string, string>();
@@ -221,6 +222,17 @@ export class ActivityReducer {
         break;
       }
       case "fail": {
+        // A worker failed (an API error mid-run), not this agent: its turn goes on (docs/66, phase 0).
+        if (ev.subagent) {
+          r.change.subagent = { op: "fail", id: ev.subagent, ...(ev.subagentType ? { type: ev.subagentType } : {}), text: ev.text ?? "Request failed" };
+          // Its question (up in this agent's terminal) went with it.
+          if (this.open && this.turn!.outcome === "waiting" && this.#askBy === ev.subagent) {
+            this.turn!.outcome = "working";
+            r.turn = this.turn!;
+            this.#state(r, { state: "working", detail: null }, `${cause} (its subagent's question went with it)`);
+          }
+          break;
+        }
         const t = this.#ensureTurn(r, ev);
         t.error = ev.text ?? "Request failed";
         this.#close(r, ev.at, "failed");
@@ -239,8 +251,9 @@ export class ActivityReducer {
         if (ev.subagent) r.change.subagent = { op: "start", id: ev.subagent, type: ev.text };
         break;
       case "subagent.stop":
-        // One that never started is a helper of the agent's own (Claude's next-prompt suggestions, recaps): a note on the turn, not a child.
-        if (ev.subagent && !this.#subagents.has(ev.subagent)) {
+        // One that never started and has no type is a helper of the agent's own (Claude's next-prompt suggestions, recaps):
+        // a note on the turn, not a child. A typed one started before this reducer did (a core restart mid-run).
+        if (ev.subagent && !this.#subagents.has(ev.subagent) && !ev.subagentType) {
           if (ev.text && this.turn) {
             this.turn.notes = [...this.turn.notes, ev.text.length > MAX_TEXT ? ev.text.slice(0, MAX_TEXT - 1) + "…" : ev.text].slice(-MAX_FOLLOWUPS);
             r.turn = this.turn;
@@ -304,6 +317,7 @@ export class ActivityReducer {
     t.ask = { message, ...(ev.tool ? { tool: ev.tool.name } : {}), ...(ev.tool?.command || ev.tool?.paths?.[0] ? { input: ev.tool.command ?? ev.tool.paths![0] } : {}) };
     t.outcome = "waiting";
     this.#askAt = ev.at;
+    this.#askBy = ev.subagent ?? null;
     r.turn = t;
     this.#state(r, { state: "needs_input", detail: line1(message) }, cause);
   }
@@ -361,8 +375,8 @@ export class ActivityReducer {
   }
 }
 
-/** Events that show a turn was still going (not a new prompt or session). */
-const reopens = (ev: ActivityEvent) => ev.kind === "tool.start" || ev.kind === "tool.end" || ev.kind === "ask" || ev.kind === "stop" || ev.kind === "fail" || ev.kind === "compact";
+/** Events that show a turn was still going (not a new prompt or session); a worker's failure says nothing about its host's. */
+const reopens = (ev: ActivityEvent) => ev.kind === "tool.start" || ev.kind === "tool.end" || ev.kind === "ask" || ev.kind === "stop" || (ev.kind === "fail" && !ev.subagent) || ev.kind === "compact";
 
 export function addFile(t: AgentTurn, path: string, change: string, via: "git" | "fs" | "tool"): void {
   const f = t.files.find((x) => x.path === path);

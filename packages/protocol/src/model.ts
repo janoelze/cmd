@@ -215,7 +215,16 @@ export interface Agent {
   parentId: AgentId | null;
   rootId: AgentId;
   depth: number;
-  spawn: { source: SpawnSource; operationId?: string; prompt?: string };
+  spawn: {
+    source: SpawnSource;
+    operationId?: string;
+    prompt?: string;
+    /** A Claude worker (docs/66): its subagent type, model, whether it runs in the background, and the Agent call that launched it. */
+    agentType?: string;
+    model?: string;
+    background?: boolean;
+    toolUseId?: string;
+  };
 
   native: {
     claudeSessionId?: string;

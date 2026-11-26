@@ -60,6 +60,8 @@ export interface ActivityTool {
   /** tool.end: false when the call failed or was denied. */
   ok?: boolean;
   durationMs?: number;
+  /** A call that launches a subagent (Claude's Agent tool): what it asked for (docs/66). */
+  launch?: { description?: string; prompt?: string; agentType?: string; model?: string; background?: boolean };
 }
 
 export interface ActivityEvent {
@@ -81,6 +83,8 @@ export interface ActivityEvent {
   turnId?: string;
   /** Fired inside a subagent: its id. */
   subagent?: string;
+  /** Fired inside a subagent: its type ("general-purpose"); none for the agent's own helpers (docs/66). */
+  subagentType?: string;
   /** Prompt, final message, question, error or anomaly, by kind. */
   text?: string;
   /** prompt: sent by the agent itself, not typed (a finished background task reporting back). */

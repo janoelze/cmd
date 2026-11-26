@@ -14,7 +14,7 @@
   "files over 600 lines in tools/tours": 0,
   "lines in packages/core/src/kernel/core.ts": 460,
   "lines in packages/core/src/actions/sources.ts": 692,
-  "lines in packages/core/src/agents/tracker.ts": 937,
+  "lines in packages/core/src/agents/tracker.ts": 920,
   "lines in packages/core/src/data/store.ts": 658,
   "lines in packages/core/src/magic/service.ts": 936,
   "lines in packages/core/src/terminals/panes.ts": 854,
