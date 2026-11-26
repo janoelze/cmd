@@ -124,7 +124,7 @@ const keysOf = (v: unknown): string[] => {
 };
 
 /** A terminal as people say it: the agent in it, else the folder it's in. */
-async function terminalName(b: ToolContext, w: AppWindow, agent: Agent | null): Promise<string> {
+export async function terminalName(b: ToolContext, w: AppWindow, agent: Agent | null): Promise<string> {
   if (agent) return `${agent.kind === "claude" ? "Claude" : agent.kind === "codex" ? "Codex" : agent.kind}${agent.name ? ` “${agent.name}”` : ""}`;
   const pane = (await b.call("pane.list", {})).find((p) => p.id === w.id);
   const dir = pane ? path.relative(b.workspace().root, pane.cwd) || path.basename(pane.cwd) : null;

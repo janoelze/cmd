@@ -9,6 +9,7 @@ import { defaultSocketPath, type Connection } from "@cmd/protocol/node";
 import { connectWaiting } from "./boot.ts";
 import { AGENTS_HELP, agentsCommand, pickAgent } from "./agents.ts";
 import { JOURNAL_HELP, journalCommand } from "./journal.ts";
+import { COCKPIT_HELP, cockpitCommand } from "./cockpit.ts";
 import { DATA_HELP, dataCommand } from "./data.ts";
 import { STATS_HELP, statsCommand } from "./stats.ts";
 import { REMOTE_HELP, remoteCommand } from "./remote.ts";
@@ -42,7 +43,6 @@ usage: cmd <command> [options]
   read <agent|pane> [--lines N]       plain-text tail of the terminal
   wait <agent…> [--until done,needs_input] [--any] [--timeout SECS]
   kill <agent> [--tree]
-  cockpit                             show or hide the Cockpit (⇧⌘C in cmd)
   notify <message…> [--title T] [--global]
                                       a notification; inside cmd it comes from (and marks) this pane
   events [--output]                   stream core events as NDJSON
@@ -67,6 +67,7 @@ ${STATS_HELP}
   window new|check|run|preview [dir]  build and check a window folder (cmd window --help)
 ${PLUGINS_HELP}
 ${THEMES_HELP}
+${COCKPIT_HELP}
   settings [get KEY | set KEY VALUE | reset KEY | path] [--json]
                                       list or change settings (applies live)
   settings secret KEY [--clear]       store an API key from stdin (pbpaste | cmd settings secret
@@ -76,7 +77,7 @@ ${REMOTE_HELP}
 env: ${ENV.socket} (default ${defaultSocketPath()})
 exit: 0 done, 1 failed, 2 bad usage (or a core of another version), 3 not found, 4 turned off, 5 not allowed, 6 the core doesn't have it`;
 
-const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "cockpit", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "window", "widget", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "help"]);
+const COMMANDS = new Set(["mcp", "tools", "tool", "ls", "identify", "new", "spawn", "send", "read", "wait", "kill", "notify", "events", "hook", "hooks", "agents", "journal", "data", "stats", "open", "window", "widget", "actions", "quick", "search", "resume", "settings", "workspace", "remote", "plugin", "theme", "cockpit", "help"]);
 
 /**
  * `cmd .`, `cmd ~/src/x`, `cmd ../y`: a folder to open as a workspace. A command name
@@ -128,6 +129,7 @@ const { values: opt, positionals: pos } = parseArgs({
     clear: { type: "boolean" }, yes: { type: "boolean" },
     refresh: { type: "boolean" },
     sha256: { type: "string" }, // cmd theme install URL
+    attach: { type: "string", multiple: true }, // cmd cockpit say
     scope: { type: "string" },
     raw: { type: "boolean" },
     follow: { type: "boolean", short: "f" },
@@ -224,6 +226,8 @@ async function run({ client, closed }: Connection): Promise<number> {
       return pluginsCommand(client, pos, opt);
     case "theme": // themes (protocol themes.ts)
       return themesCommand(client, pos, opt);
+    case "cockpit": // the Cockpit (protocol cockpit.ts)
+      return cockpitCommand(client, pos, opt);
     case "identify": {
       const paneId = process.env[ENV.paneId];
       if (!paneId) return fail("not inside a cmd pane");
@@ -257,12 +261,6 @@ async function run({ client, closed }: Connection): Promise<number> {
         callerPaneId: opt["no-parent"] ? undefined : callerPaneId,
       });
       return out(opt.json ? agent : agent.id);
-    }
-    case "cockpit": {
-      // `cmd cockpit "…"`: sending it a message comes with its conversation (docs/64, phase 2).
-      if (pos.length) return fail("talking to the Cockpit from here comes later; `cmd cockpit` shows and hides it");
-      await client.call("cockpit.toggle", {});
-      return 0;
     }
     case "notify": {
       const body = pos.join(" ");
