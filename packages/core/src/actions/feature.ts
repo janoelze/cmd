@@ -30,7 +30,7 @@ export function createActions(core: Pick<CoreContext, "panes" | "store" | "data"
         return d.command && d.cwd ? [{ command: d.command, cwd: d.cwd, at: e.at, exitCode: d.exitCode ?? null }] : [];
       });
     },
-    ai: { object: (o) => core.ai.object(o), ready: () => core.ai.status().ready },
+    ai: { object: (o) => core.ai.object(o), ready: () => core.ai.ready("actions.describe") },
     describeOn: () => core.settings.settings["actions.describe"],
     roots: () => core.windows.list().flatMap((w) => (w.kind === "actions" ? [actionsRoot(core, w.state.path as string | undefined, w.workspaceId)] : [])),
     agentsIn: (top) => core.agents.list().filter((a) => a.git?.top === top && a.state !== "exited").length,

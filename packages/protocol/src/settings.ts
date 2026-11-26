@@ -6,7 +6,9 @@
 // settings when they act, or subscribe to the keys they cache (SettingsService.bind
 // in the core, the settings.updated event in the UI).
 
-import { ACTIONS_SETTINGS } from "./actions.ts"; import { COCKPIT_SETTINGS } from "./cockpit.ts";
+import { ACTIONS_SETTINGS } from "./actions.ts";
+import { AI_PLAN_SETTINGS } from "./ai.ts";
+import { COCKPIT_SETTINGS } from "./cockpit.ts";
 import { PERMISSION_SETTINGS } from "./tools.ts";
 import { PLUGINS_SETTINGS } from "./plugins.ts";
 import { currentKey, SETTINGS_MIGRATIONS, type SettingsMigration } from "./settings-migrations.ts";
@@ -462,6 +464,7 @@ export const SETTINGS_SCHEMA = {
     default: "auto",
     description: "For quick, cheap tasks like summaries.",
   },
+  ...AI_PLAN_SETTINGS,
   "updates.mode": {
     title: "Updates",
     type: "enum",
@@ -496,10 +499,7 @@ export const SETTINGS_SCHEMA = {
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMA;
 
-export const APPLIES_LABEL: Record<SettingApplies, string> = {
-  newTerminals: "new terminals only",
-  firstLaunch: "first launch only",
-};
+export const APPLIES_LABEL: Record<SettingApplies, string> = { newTerminals: "new terminals only", firstLaunch: "first launch only" };
 
 /** A new settings.json. */
 export const SETTINGS_TEMPLATE = `// cmd settings. Keys and defaults: \`cmd settings\` or ⌘, in the app.

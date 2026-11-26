@@ -108,7 +108,7 @@ export class AgentNaming {
 /** Agent naming (`core.naming`) over the core's AI, settings and agents. */
 export function createNaming(core: Pick<CoreContext, "ai" | "settings" | "agents">): AgentNaming {
   return new AgentNaming({
-    ai: { object: (o) => core.ai.object(o), ready: () => core.ai.status().ready },
+    ai: { object: (o) => core.ai.object(o), ready: () => core.ai.ready("session.name") },
     settings: () => core.settings.settings,
     agents: () => core.agents.list(),
     turns: (id) => core.agents.activity.turns(id, 40),

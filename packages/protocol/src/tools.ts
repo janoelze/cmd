@@ -94,6 +94,12 @@ export interface ToolCaller {
   paneId?: PaneId | null;
   token?: string | null;
   pids?: number[];
+  /**
+   * A run of cmd's own AI on an agent CLI (docs/65): the token the core minted for that run
+   * ($CMD_CALLER_TOKEN in the `cmd mcp` it starts). The run's tools are listed and called
+   * instead of the panes' ones.
+   */
+  run?: string | null;
 }
 
 export type ToolCallState = "running" | "waiting" | "done" | "failed" | "denied";
@@ -131,7 +137,7 @@ export interface ToolsMethods {
    */
   "tools.list": { params: ToolCaller; result: { paneId: PaneId | null; tools: ToolInfo[]; instructions: string } };
   /** Runs a tool for a caller, checked against the access table; waits for the person's approval when it must. */
-  "tools.call": { params: ToolCaller & { name: string; input: Record<string, unknown> }; result: { output: string; isError: boolean } };
+  "tools.call": { params: ToolCaller & { name: string; input: Record<string, unknown> }; result: { output: string; isError: boolean; images?: string[] } };
   /** Tool calls waiting for the person now (the app asks again after it reconnects). */
   "approvals.waiting": { params: {}; result: ToolActivity[] };
   /**

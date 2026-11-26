@@ -291,7 +291,7 @@ export function createNotifications(core: Pick<CoreContext, "panes" | "agents" |
 
 /** An agent notification's body, by the fast model; null without AI. */
 async function writeNotice(core: Pick<CoreContext, "ai" | "naming">, a: Agent, kind: NoticeKind, signal: AbortSignal): Promise<string | null> {
-  if (!core.ai.status().ready) return null;
+  if (!core.ai.ready(`notify.${kind}`)) return null;
   const ctx = buildContext({ purpose: `notify.${kind}`, budget: 6000, parts: [{ name: "turn", text: JSON.stringify(noticeContext(a, kind)) }] });
   // A name being decided for this turn goes in the title (the notifier reads it when sending): written meanwhile, within the notifier's wait.
   // The notifier hears the agent's update before the namer does: after a tick, both have.

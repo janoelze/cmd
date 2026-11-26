@@ -93,6 +93,7 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "ai.status": "never",
   "ai.connect": "never",
   "ai.models": "never",
+  "ai.plans.check": "never",
   "window.open": "control",
   "window.update": "control",
   "window.types": "view",

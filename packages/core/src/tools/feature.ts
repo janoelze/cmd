@@ -57,8 +57,9 @@ export const toolsFeature = {
   id: "tools",
   prefixes: ["tools", "approvals"],
   handlers: (core: CoreContext): HandlerSlice<keyof ToolsMethods> => ({
-    "tools.list": (p) => toolsOf(core).runner.list(p),
-    "tools.call": (p) => toolsOf(core).runner.call(p),
+    // A plan's run (docs/65) gets its own tools, whatever pane its `cmd mcp` runs under.
+    "tools.list": (p) => (p.run ? core.ai.bridge.list(p.run) : toolsOf(core).runner.list(p)),
+    "tools.call": (p) => (p.run ? core.ai.bridge.call(p.run, p.name, p.input) : toolsOf(core).runner.call(p)),
     "approvals.waiting": () => toolsOf(core).waiting(),
     "approvals.answer": (p) => (toolsOf(core).approvals.answer(p.workspaceId, p.itemId, { allow: p.allow, reason: p.reason, scope: p.scope }), null),
     "approvals.list": (p) => toolsOf(core).approvals.list(p.workspaceId),

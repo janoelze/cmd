@@ -15,6 +15,7 @@ import { AgentSetup, writeAgentHooks } from "../agents/setup.ts";
 import { createAgents, watchAgents, type AgentTracker } from "../agents/tracker.ts";
 import type { Backend } from "../ai/backends.ts";
 import { createAi, type AiService } from "../ai/service.ts";
+import type { PlanOptions } from "../ai/cli/plans.ts";
 import { removeOldBackups } from "../data/migrations.ts";
 import { recordNames, recordNotifications, recordWorkspaces, recordWindows } from "../data/recorders.ts";
 import { DataService } from "../data/service.ts";
@@ -110,6 +111,8 @@ export interface CoreOptions extends Pick<ServerOptions, "socketCheckMs" | "onHo
   magicBackend?: (settings: Settings) => Backend;
   /** Tests: a provider's model list (default: its /v1/models). */
   aiListModels?: (provider: AiProvider, apiKey: string) => Promise<AiModel[]>;
+  /** Tests: the plans (docs/65) without a state dir, or with a fake `claude` (find) and cmd's MCP server (mcp). */
+  aiPlan?: Partial<Omit<PlanOptions, "root">>;
   /** Where usage stats go (usage.ts); none: not counted (tests, development builds). */
   usageUrl?: string | null;
   /** Signs usage batches (the app's, per version); none: sent unsigned, which the server takes from old versions only. */
@@ -229,7 +232,9 @@ export class Core {
     this.closed = createClosed(ctx);
     this.windowOps.watchWindows();
     this.secrets = createSecrets(ctx, opts.secretsPath ?? null, opts.devKeys);
-    this.ai = createAi(ctx, { stateDir: state, listModels: opts.aiListModels });
+    // A plan's runs (docs/65) reach cmd's tools through this core's own `cmd mcp`.
+    const plan = state || opts.aiPlan ? { mcp: () => (hooks?.bin ? { command: path.join(hooks.bin, "cmd"), args: ["mcp"] } : null), socketPath: path.isAbsolute(opts.socketPath) ? opts.socketPath : null, ...opts.aiPlan } : undefined;
+    this.ai = createAi(ctx, { stateDir: state, listModels: opts.aiListModels, plan });
     if (state) this.ai.start();
     this.naming = createNaming(ctx);
     this.summaries = createSummaries(ctx, state ? path.join(state, "summaries") : null);

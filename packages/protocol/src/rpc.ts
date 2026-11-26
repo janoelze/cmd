@@ -247,6 +247,8 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
   "ai.connect": { params: { provider: string; key: string | null }; result: AiStatus };
   /** The models a provider offers to the user's stored key, newest first (fails without a key); refresh: ask again. */
   "ai.models": { params: { provider: string; refresh?: boolean }; result: AiModel[] };
+  /** Look for the agent CLIs again and ask whom they're signed in to (docs/65). */
+  "ai.plans.check": { params: {}; result: AiStatus };
 
   /**
    * Open a window of a registered type. `input` is the type's create input:

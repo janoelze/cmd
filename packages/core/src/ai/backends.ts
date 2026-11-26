@@ -1,7 +1,8 @@
 // Model calls through the Vercel AI SDK, for a provider, model and key the
 // AiService chose (service.ts): an agent loop (Backend.run, Magic), one text
 // completion, or one object matching a JSON schema. Nothing is discovered: no
-// environment variables, no CLI logins. In an agent loop the tools execute
+// environment variables, no CLI logins (a plan's calls go through cli/claude.ts,
+// in the same shapes). In an agent loop the tools execute
 // in-process through `exec` (magic/tools.ts), so the policy, the sandbox and
 // the budget are the same for every provider.
 
@@ -17,6 +18,8 @@ export interface Usage {
   cacheRead: number;
   cacheWrite: number;
   costUSD?: number;
+  /** A plan's run (docs/65): what the CLI says it would cost at list price; nothing is billed. */
+  estimateUSD?: number;
 }
 
 export interface BackendRun {
@@ -154,7 +157,10 @@ export interface AgentRun {
   onText: (delta: string) => void;
   /** A model step starts: text after this belongs to a new message. */
   onStep: () => void;
-  /** A stable key for the conversation (the Cockpit's id), for a backend that keeps a session of its own (an agent CLI); the AI SDK ignores it. */
+  /**
+   * The conversation's id, stable across its runs. On a plan (an agent CLI, docs/65) the CLI keeps
+   * the history in its own session and gets only the newest message; key providers ignore it.
+   */
   session?: string;
 }
 

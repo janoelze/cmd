@@ -73,6 +73,7 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "ai.status": "never",
   "ai.connect": "never",
   "ai.models": "never",
+  "ai.plans.check": "never",
   "window.open": "act",
   "window.update": "act", // open with a ref: a browser to another URL, a file browser to another folder
   "window.types": "read",

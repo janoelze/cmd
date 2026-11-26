@@ -2,7 +2,8 @@
 // runs one, and `cmd mcp` serves them as an MCP server over stdio, the one an agent's config
 // starts. All three read the core's registry (tools.list, tools.call) and define no tool of their
 // own. The caller is this process's pane: CMD_PANE_ID and CMD_PANE_TOKEN when the agent passed
-// them on, else the core finds the pane from this process's ancestors (read-only then).
+// them on, else the core finds the pane from this process's ancestors (read-only then); or, with
+// CMD_CALLER_TOKEN, a run of cmd's own AI on a plan, which gets that run's tools (docs/65).
 
 import { execFileSync } from "node:child_process";
 import { ENV, type ToolCaller, type ToolInfo } from "@cmd/protocol";
@@ -30,6 +31,8 @@ function ancestors(): number[] {
 
 function caller(): ToolCaller {
   const env = process.env;
+  // A run of cmd's own AI on a plan (docs/65) is its own caller: its token, no pane to look for.
+  if (env.CMD_CALLER_TOKEN) return { run: env.CMD_CALLER_TOKEN };
   return { paneId: env[ENV.paneId] || null, token: env.CMD_PANE_TOKEN || null, pids: ancestors() };
 }
 
@@ -132,7 +135,8 @@ async function mcp(): Promise<number> {
         const name = String(m.params?.name ?? "");
         const input = (m.params?.arguments ?? {}) as Record<string, unknown>;
         const r = await ask((c) => c.client.call("tools.call", { ...who, name, input }), { output: "cmd isn't reachable from here: its tools work in cmd's terminals.", isError: true });
-        return { content: [{ type: "text", text: r.output }], isError: r.isError };
+        // Screenshots (a Magic preview) go along as images.
+        return { content: [{ type: "text", text: r.output }, ...(r.images ?? []).map((data) => ({ type: "image", data, mimeType: "image/png" }))], isError: r.isError };
       }
       default:
         throw Object.assign(new Error(`no method ${m.method}`), { code: -32601 });

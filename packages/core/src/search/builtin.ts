@@ -1,7 +1,9 @@
 // Built-in transcript sources (Claude Code, Codex, Qwen Code, Copilot CLI). They
 // use the same registry API another agent's source would.
 
+import fs from "node:fs";
 import path from "node:path";
+import { PLAN_MARK } from "../ai/cli/claude.ts";
 import { shq } from "../terminals/shell.ts";
 import { parseClaude, parseCodex, parseCopilot, parseQwen, type Obj } from "./parser.ts";
 import { realDir, type LocateContext, type TranscriptRoot, type TranscriptSource, type TranscriptSources } from "./sources.ts";
@@ -41,7 +43,11 @@ export const claudeSource: TranscriptSource = {
   // Qwen's records look alike but carry Gemini-style message.parts.
   sniff: (head) =>
     head.some((o) => (typeof o.sessionId === "string" && isObj(o.message) && "content" in o.message) || o.type === "summary" || o.type === "ai-title"),
-  parse: parseClaude,
+  // cmd's own AI on the Claude plan (docs/65) runs in a folder of its own: its sessions aren't the person's.
+  parse: (text, file) => {
+    const doc = parseClaude(text, file);
+    return doc?.cwd && fs.existsSync(path.join(doc.cwd, PLAN_MARK)) ? null : doc;
+  },
   forks: true,
   resume: (id, fork, settings) => `${settings["agents.claude.command"]} --resume ${shq(id)}${fork ? " --fork-session" : ""}`,
 };
