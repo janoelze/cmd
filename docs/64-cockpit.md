@@ -1,6 +1,8 @@
 # Cockpit
 
-**Status:** proposal: not built. Replaces the Operator (docs/51) once phase 2 lands.
+**Status:** partly built: phases 1 and 2 (2026-11-26): the window, the status column, `cmd cockpit`, the conversation in the core with direction and decisions, attachments, and the Operator retired. Monitors (phase 3) and shepherding (phase 4) not yet.
+
+> Built (branch `cockpit`): `main/cockpit.ts` (a panel, floating, on every Space, hidden on close, frame in `<state dir>/cockpit.json`), `cockpit.html` and `renderer/src/cockpit/` (its own small bundle: the page, a mirror of workspaces, agents, terminals and windows, the conversation store), `cockpit.toggle` on ⇧⌘C (View → Show Cockpit; main toggles it itself, so it works from any of cmd's windows), the top bar's gauge button (pressed while shown, a spinner while it works, the attention tone while an approval waits or it said something while hidden), `cockpit.hotkey` (Settings → AI & Agents → Cockpit, `globalShortcut`, re-registered live), `cmd cockpit` (no arguments: show or hide; text: a message; `say`, `log`, `stop`, `new`, `history`, `open`, `direction …`). The conversation: core `cockpit/` (service, direction, decisions, brief, prompt, store; tools with a workspace per call), protocol `cockpit.ts`; the page sends with attachments, Stop (Esc in the composer while it works; Esc otherwise hides the window), approvals, New Conversation, Past Conversations, Direction (a sheet to reword, end or delete entries), Remembered Approvals. The Operator is gone (PROTOCOL 3): at startup the Cockpit moves its conversations into its past ones, named with their workspace, and closes Operator windows still on the board. Differences from the design below: the header shows the conversation's tokens, not dollars (there is no price table, and on a plan there is no price); the Monitors section is drawn but empty until phase 3. Stories: `cockpit/cockpit` in the UI Workbench (a busy morning, attachments, a drop, first run, no AI, the Direction sheet, narrow).
 
 Date: 2026-11-26. From Jan: "a cmd-global window with an AI conversation that is able to look at all my workspaces and windows and deeply understand what's going on. It can set itself monitors to reactivate on timers, events or tool completions and is able to interact with the sessions to keep them pushing forward. It's a window that floats above all and is persistent, just gets toggled. It shows a conversation on the left and workspace status by activity in a compact form on the right." And: "It should feel like talking to the manager."
 
@@ -82,6 +84,10 @@ Missing: a floating window and a system-wide hotkey (main has neither `alwaysOnT
   - **Workspaces** by `byActivity`: icon, name, branch where it differs from the folder name, the needs-you / unseen dot, time since anything happened. Under each, its agents in a line each (name, state and for how long, "working · 12m", "needs you"), running commands and servers. Workspaces with nothing running fold to one line.
   - A click on a workspace, agent or window brings its app window forward and selects it (`window.select`; main shows the workspace's window). The Cockpit stays where it is.
 - Built from the kit and `window-design` (View, Split, List); the right column is a `List` with sections, not a bespoke control.
+
+### Attachments
+
+Files go with a message as their **paths**: the Cockpit passes paths on to agents, which read the files themselves. Files dropped on the conversation (from Finder or any of cmd's windows: the drop router, docs/22, with the conversation as a drop target) and files pasted into the composer become chips above the field (a thumbnail for pictures, the kind's icon otherwise, × to take one off). A pasted picture that has no file (a screenshot on the clipboard) is saved under `<state dir>/cockpit/attachments/` first and sent as that path. `cockpit.send` takes `attachments: string[]`; each must exist, be a file and not be private. Sent messages show their attachments as chips; a click opens one.
 
 ### The manager: how it talks and decides
 
