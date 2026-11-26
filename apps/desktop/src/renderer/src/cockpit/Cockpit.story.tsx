@@ -1,14 +1,14 @@
 // The Cockpit's window (docs/64) with stand-in conversations and workspaces: a busy morning
 // (a standup, the person's direction, decisions made on it and one extrapolated, a monitor
 // firing, steps in workspaces, an approval), files going with messages, the first run, no AI
-// set up, the Direction sheet, and the window narrow, where the workspaces take the
+// set up, the Direction sheet, monitors waiting on the wake-up budget, and the window narrow, where the workspaces take the
 // conversation's place behind a button. Items are the core's (protocol CockpitItem).
 
 import { Window, WindowBody, WindowFrame } from "@cmd/ui";
 import { useState, type ReactNode } from "react";
 import { Cockpit, type CockpitProps } from "./Cockpit.tsx";
-import type { CockpitItem, DirectionEntry } from "@cmd/protocol";
-import type { Attachment, CockpitMonitor, StatusWorkspace } from "./model.ts";
+import type { CockpitItem, CockpitMonitors, DirectionEntry } from "@cmd/protocol";
+import { monitorsHeld, monitorsOf, type Attachment, type CockpitMonitor, type StatusWorkspace } from "./model.ts";
 import { DirectionSheet } from "./DirectionSheet.tsx";
 
 const NOW = Date.now();
@@ -117,6 +117,26 @@ function Toggling(p: CockpitProps) {
 export const BusyMorning = () => (
   <Frame>
     <Cockpit {...base} busy />
+  </Frame>
+);
+
+/** The core's monitors as cockpit.monitors gives them, on hold: this hour's wake-ups are used, two fires wait. */
+const HELD: CockpitMonitors = {
+  monitors: [
+    { id: "m4", trigger: { kind: "agent", agentId: "a1", states: ["done", "needs_input", "failed"] }, label: "Claude “Parser” done or needs input or failed", note: "if tests pass, tell Docs to merge", workspaceId: "w1", at: ago(30), until: NOW + 23 * 60 * MIN, times: 1, fired: 0, lastFiredAt: null, next: null },
+    { id: "m5", trigger: { kind: "timer", every: 15 * MIN, workspaceId: "w2" }, label: "Every 15 min in cmd-cockpit, when something happened", note: "standup if anything changed", workspaceId: "w2", at: ago(60), until: NOW + 20 * 60 * MIN, times: null, fired: 3, lastFiredAt: ago(6), next: NOW + 9 * MIN },
+    { id: "m6", trigger: { kind: "event", query: { types: ["command"], workspaceId: "w1" }, failed: true }, label: "A failed command in cmd-tours", note: "send the failure to whoever ran it", workspaceId: "w1", at: ago(45), until: NOW + 23 * 60 * MIN, times: null, fired: 1, lastFiredAt: ago(12), next: null },
+  ],
+  wakeups: { used: 12, limit: 12 },
+  tokens: { used: 640_000, limit: 2_000_000 },
+  hold: { why: "wakeups", until: NOW + 18 * MIN },
+  waiting: 2,
+};
+
+/** Monitors on hold: every wake-up of the hour is used, so what fires waits (the Monitors section says until when); × stops one. */
+export const MonitorsOnHold = () => (
+  <Frame>
+    <Cockpit {...base} monitors={monitorsOf(HELD)} monitorsHeld={monitorsHeld(HELD, NOW)} />
   </Frame>
 );
 
