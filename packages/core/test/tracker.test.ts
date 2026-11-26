@@ -91,23 +91,22 @@ describe("hooks", () => {
     expect(agents.list()).toEqual([]);
   });
 
-  it("retires finished subagents when the host's turn ends", async () => {
+  it("keeps finished subagents after the host's turn ends (docs/66)", async () => {
     const pane = panes.create();
     const host = agents.ingestHook(pane.id, "claude", "UserPromptSubmit", {})!;
     agents.ingestHook(pane.id, "claude", "SubagentStart", { agent_id: "sub1", agent_type: "Explore" });
     agents.ingestHook(pane.id, "claude", "SubagentStart", { agent_id: "sub2", agent_type: "Plan" });
-    agents.ingestHook(pane.id, "claude", "SubagentStop", { agent_id: "sub1", last_assistant_message: "found it" });
-    // Still part of the turn: the tree shows 1 of 2 done.
+    agents.ingestHook(pane.id, "claude", "SubagentStop", { agent_id: "sub1", agent_type: "Explore", last_assistant_message: "found it" });
     expect(agents.list().filter((a) => a.parentId === host.id).map((a) => a.state).sort()).toEqual(["done", "working"]);
 
     agents.ingestHook(pane.id, "claude", "Stop", { last_assistant_message: "all good" });
-    const left = agents.list().filter((a) => a.parentId === host.id);
-    expect(left.map((a) => a.name)).toEqual(["Plan"]); // the one still working stays
     expect(agents.get(host.id)).toMatchObject({ state: "done" });
-
-    // A background subagent reporting after the host went idle: already told through the host's prompt.
-    agents.ingestHook(pane.id, "claude", "SubagentStop", { agent_id: "sub2", last_assistant_message: "planned" });
-    expect(agents.list().map((a) => a.id)).toEqual([host.id]);
+    // A background subagent reporting after the host went idle stays, done, with its answer.
+    agents.ingestHook(pane.id, "claude", "SubagentStop", { agent_id: "sub2", agent_type: "Plan", last_assistant_message: "planned" });
+    expect(agents.list().filter((a) => a.parentId === host.id).map((a) => [a.name, a.state, a.lastMessage])).toEqual([
+      ["Explore", "done", "found it"],
+      ["Plan", "done", "planned"],
+    ]);
   });
 
   it("sweeps finished subagents an idle host left behind", async () => {

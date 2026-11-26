@@ -91,6 +91,13 @@ export interface ActivityEvent {
   auto?: boolean;
   /** stop: work the agent left running in the background (subagents, shells), by description. */
   background?: string[];
+  /** stop: the subagents among it (Claude's background_tasks of type "subagent"), docs/66. */
+  workers?: { id: string; description?: string; agentType?: string }[];
+  /**
+   * prompt: a subagent's task notification (Claude's `<task-notification>` prompt, docs/66): which
+   * worker ended or was resumed, how, and what it answered. Still an auto prompt that opens a turn.
+   */
+  notify?: { id: string; status: "completed" | "failed" | "killed" | "resumed"; toolUseId?: string; summary?: string; result?: string };
   tool?: ActivityTool;
   cwd?: string;
   transcriptPath?: string;

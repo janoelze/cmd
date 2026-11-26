@@ -205,9 +205,13 @@ export function normalize(r: RawEvent, id = 0): ActivityEvent {
   const text = textOf(kind, p);
   if (text) ev.text = text;
   if (kind === "prompt" && text && AUTO_PROMPT.test(text)) ev.auto = true;
+  const notify = kind === "prompt" && !sub && text ? taskNotification(text) : null;
+  if (notify) ev.notify = notify;
   if (kind === "stop" && !sub && Array.isArray(p.background_tasks)) {
     const running = p.background_tasks.map(obj).filter((t) => t && (t.status === undefined || t.status === "running"));
     if (running.length) ev.background = running.map((t) => str(t!.description) ?? str(t!.type) ?? "task");
+    const workers = running.filter((t) => t!.type === "subagent" && str(t!.id));
+    if (workers.length) ev.workers = workers.map((t) => ({ id: str(t!.id)!, ...(str(t!.description) ? { description: str(t!.description) } : {}), ...(str(t!.agent_type) ? { agentType: str(t!.agent_type) } : {}) }));
   }
   if (kind === "tool.start" || kind === "tool.end" || kind === "ask") {
     const tool = toolOf(p, kind === "tool.end", hookEventName(r.agent, name) === "PostToolUseFailure") ?? (kind === "ask" ? askedTool(p) : undefined);
@@ -222,6 +226,28 @@ export function normalize(r: RawEvent, id = 0): ActivityEvent {
   const home = r.agent ? str(r.env?.[HOME_ENV[r.agent] ?? ""]) : undefined;
   if (home) ev.home = home;
   return ev;
+}
+
+/** Claude's subagent ids ("a" and 16 hex digits); its shell tasks' look like "b1x2…" and say "Background command". */
+const WORKER_ID = /^a[0-9a-f]{16}$/;
+
+/**
+ * A subagent's `<task-notification>` (docs/66): its id, how it ended (or that it was
+ * resumed: a summary without a status), its summary and result. Null for anything
+ * else, including a shell or monitor task's.
+ */
+export function taskNotification(text: string): NonNullable<ActivityEvent["notify"]> | null {
+  if (!text.trimStart().startsWith("<task-notification>")) return null;
+  const tag = (t: string) => new RegExp(`<${t}>([\\s\\S]*?)(?:</${t}>|$)`).exec(text)?.[1]?.trim() || undefined;
+  const id = tag("task-id");
+  const summary = tag("summary");
+  if (!id || !(WORKER_ID.test(id) || summary?.startsWith('Agent "'))) return null;
+  const said = tag("status");
+  const status = said === "completed" || said === "failed" || said === "killed" ? said : !said && summary && /\bwas resumed\b/.test(summary) ? "resumed" : null;
+  if (!status) return null;
+  const result = tag("result");
+  const toolUseId = tag("tool-use-id");
+  return { id, status, ...(toolUseId ? { toolUseId } : {}), ...(summary ? { summary } : {}), ...(result ? { result: cap(result, MAX_STRING) } : {}) };
 }
 
 /** Longest string kept in a stored payload; tool output can be megabytes. */

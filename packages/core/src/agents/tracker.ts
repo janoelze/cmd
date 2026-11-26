@@ -37,9 +37,6 @@ import { Workers } from "./workers.ts";
 
 const log = logger("agents");
 
-/** How long a finished subagent stays in the tree once its host is idle (the sweep in tick()). */
-const SUBAGENT_DONE_TTL_MS = 5 * 60_000;
-
 export interface TrackerOptions {
   store?: Store | null;
   settings?: () => Settings;
@@ -53,7 +50,7 @@ export interface TrackerOptions {
   activity?: ActivityView;
   /** Snapshot the work tree with git at each turn's start and end (files changed). */
   git?: boolean;
-  /** How long a finished subagent stays once its host is idle (default 5 min). */
+  /** How long a finished worker stays when nobody looks at it (default 30 min, workers.ts). */
   subagentDoneTtlMs?: number;
   /** When a worker's meta file is tried (workers.ts). */
   workerMetaDelays?: number[];
@@ -100,7 +97,6 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
   /** Per agent whose events arrive through the spool: state and turns. */
   #reducers = new Map<AgentId, ActivityReducer>();
   #git: boolean;
-  #subagentDoneTtlMs: number;
   /** "Before" snapshots of open turns (or a folder watch outside git), by agent id + turn index. */
   #snaps = new Map<string, { git: Promise<GitSnapshot | null>; watch: TurnWatch | null }>();
   /** Claude's subagents: names, launchers, meta files (docs/66). */
@@ -116,9 +112,8 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     this.#sources = o.sources ?? registerBuiltinSources(new TranscriptSources());
     this.activity = o.activity ?? new ActivityView(new DataService({ file: null, recordedBy: "test", settings: () => DEFAULTS }), new ViewsStore(null));
     this.#git = o.git ?? false;
-    this.#subagentDoneTtlMs = o.subagentDoneTtlMs ?? SUBAGENT_DONE_TTL_MS;
-    const ops = { agents: () => this.#agents.values(), get: (id: AgentId) => this.#agents.get(id), remove: (id: AgentId) => this.#remove(id) };
-    this.workers = new Workers({ ...ops, create: (c) => this.#create({ ...c, paneId: null, source: "claude-subagent" }), update: (a, ch, f) => this.#update(a, ch, f) }, { metaDelays: o.workerMetaDelays });
+    const ops = { agents: () => this.#agents.values(), get: (id: AgentId) => this.#agents.get(id), remove: (id: AgentId) => this.#remove(id), saveTurn: (t: AgentTurn, last: number | undefined, cwd: string) => this.activity.saveTurn(t, last, cwd) };
+    this.workers = new Workers({ ...ops, create: (c) => this.#create({ ...c, paneId: null, source: "claude-subagent" }), update: (a, ch, f) => this.#update(a, ch, f), reducer: (a) => this.#reducers.get(a.id) ?? this.#reducerFor(a) }, { metaDelays: o.workerMetaDelays, doneTtlMs: o.subagentDoneTtlMs });
     if (this.#statusRoot) {
       const w = new StatusWatcher(this.#statusRoot);
       w.on("changed", (paneId) => this.applyStatus(paneId));
@@ -241,7 +236,7 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
 
   /** Every 2 s: spooled events FSEvents didn't report, and agents that went quiet mid-turn. */
   tick(now = Date.now()): void {
-    this.#sweepSubagents(now);
+    this.workers.sweep(now);
     for (const a of [...this.#agents.values()]) {
       if (!a.paneId) continue;
       this.applyStatus(a.paneId);
@@ -340,7 +335,7 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     if (ev.sessionId) change.native = { ...nativeSession(agent.kind, ev.sessionId), ...change.native };
     // Replayed events (claimed late, or after a restart) don't start subagents or snapshots again.
     if (live) this.workers.observe(agent, ev);
-    if (change.subagent && live) this.workers.apply(agent, change.subagent, red.open, ev);
+    if (change.subagent?.op === "start" && live) this.workers.start(agent, change.subagent.id, change.subagent.type ?? "subagent", ev);
     delete change.subagent;
     if (r.exited) {
       // SessionEnd: the agent is gone unless its process is still there (/clear starts a new session).
@@ -360,17 +355,19 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
       this.activity.saveTurn(r.turn, ev.id, agent.cwd);
       fields.turn = structuredClone(r.turn);
     }
-    // A subagent's calls say where it works, not where its host does: an isolated
-    // subagent's worktree neither moves nor names the host (docs/35).
+    // A subagent's calls are its own (its reducer), and say where it works, not where its host
+    // does: an isolated subagent's worktree neither moves nor names the host (docs/35).
     if (ev.subagent) {
       const child = this.workers.find(ev.subagent);
       if (child) {
+        this.workers.reduce(child, ev);
         const at = this.#placeAfter(child, ev);
         this.#update(child, ev.cwd ? { cwd: ev.cwd } : {}, at === undefined ? {} : { git: at });
       }
     } else {
       const git = this.#placeAfter(agent, ev);
       if (git !== undefined) fields.git = git;
+      if (ev.notify) this.workers.notify(ev);
     }
     const named = ev.subagent ? null : this.#worktreeName(agent, ev);
     if (named) Object.assign(fields, { name: named.name, nameBy: named.nameBy, nameWas: named.nameWas, namedAt: named.namedAt });
@@ -379,7 +376,6 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     this.#update(agent, change, fields);
     if (named) this.emit("named", { ...agent }, { name: named.name, by: "worktree", was: named.nameWas ?? null, reason: `works in ${named.reason}` });
     // The turn is over: the subagents that worked for it have said their piece.
-    if (r.closed) this.#retireSubagents(agent);
     if (live && this.#git) {
       if (r.opened) this.#snapStart(agent, r.opened);
       if (r.closed) void this.#snapEnd(agent, red, r.closed);
@@ -519,29 +515,8 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     return this.#agents.has(agent.id) ? this.get(agent.id) : null;
   }
 
-  // Subagents (Claude's Agent tool) are virtual children of their host (workers.ts): kept while its
-  // turn runs, retired once it is over (#retireSubagents) or by the sweep (#sweepSubagents).
-
-  /** Drop a host's finished virtual children (those done since `before`, if given). */
-  #retireSubagents(host: Agent, before = Infinity): void {
-    for (const c of this.#children(host.id)) {
-      if (!c.paneId && c.state === "done" && c.stateSince <= before) this.#remove(c.id);
-    }
-  }
-
-  /** Finished subagents of idle hosts, older than the TTL (a host whose turn never closed, a stop that came while the core was away). */
-  #sweepSubagents(now: number): void {
-    const hosts = new Set<AgentId>();
-    for (const a of this.#agents.values()) {
-      if (!a.paneId && a.parentId && a.state === "done" && now - a.stateSince >= this.#subagentDoneTtlMs) hosts.add(a.parentId);
-    }
-    for (const id of hosts) {
-      const host = this.#agents.get(id);
-      if (!host) continue;
-      const busy = this.#reducers.get(id)?.open ?? host.state === "working";
-      if (!busy) this.#retireSubagents(host, now - this.#subagentDoneTtlMs);
-    }
-  }
+  // Subagents (Claude's Agent tool) are virtual children of their host with reducers of their own (workers.ts):
+  // finished ones stay until seen and the host moved on, or a TTL passed (Workers.sweep, every tick).
 
   // ── host API ───────────────────────────────────────────────
 
@@ -831,6 +806,7 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     // A worker's workers run in the same process: they go with it.
     for (const c of this.#children(id)) if (!c.paneId) this.#remove(c.id);
     this.#reducers.delete(id);
+    this.workers.forget(id);
     for (const [key, snap] of this.#snaps) {
       if (!key.startsWith(`${id}:`)) continue;
       snap.watch?.stop();

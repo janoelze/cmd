@@ -155,7 +155,8 @@ export class NotificationCenter extends EventEmitter<{ notification: [AppNotific
   #onAgent(a: Agent): void {
     const prev = this.#agentStates.get(a.id);
     this.#agentStates.set(a.id, a.state);
-    const needy = a.state === "needs_input" && prev !== "needs_input";
+    // A worker's question is up in its host's terminal, and the host says so (docs/66).
+    const needy = a.state === "needs_input" && prev !== "needs_input" && !(a.parentId && !a.paneId);
     const finished = a.state === "done" && (prev === "working" || prev === "needs_input");
     const stopped = a.state === "failed" && prev !== "failed";
     if (!needy && !finished && !stopped) return;

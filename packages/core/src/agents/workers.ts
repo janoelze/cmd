@@ -5,13 +5,17 @@
 // prompt, model; the event just before its SubagentStart), and the meta file
 // Claude writes beside the worker's transcript (read off the core's thread,
 // retried briefly: it is written the same instant). The tracker owns the agents
-// and lends this the operations it needs (WorkerOps).
+// and lends this the operations it needs (WorkerOps). Each worker has a reducer of
+// its own over the events that carry its agent_id (its detail, turns, asks), ends
+// with its SubagentStop or, authoritatively, the task notification its host gets,
+// and stays in the tree until it was seen and the host moved on, or a TTL passed.
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { ActivityEvent, ActivityTool, Agent, AgentId, AgentKind, NameSource } from "@cmd/protocol";
+import type { ActivityEvent, ActivityTool, Agent, AgentId, AgentKind, AgentState, AgentTurn, NameSource } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import type { StateChange } from "./state.ts";
+import type { ActivityReducer, Reduction } from "./activity/reduce.ts";
 
 const log = logger("workers");
 
@@ -21,6 +25,13 @@ export const META_RETRIES = [0, 150, 400, 800, 1500];
 const LAUNCH_WINDOW_MS = 30_000;
 /** Agent calls remembered (for a meta file that names one a moment later). */
 const MAX_LAUNCHES = 200;
+/** How long a finished worker stays in the tree when nobody looks at it. */
+export const WORKER_DONE_TTL_MS = 30 * 60_000;
+/** The states a worker ends in: it stays in the tree, finished, until retired. */
+export const FINISHED: ReadonlySet<AgentState> = new Set(["done", "failed", "exited"]);
+
+/** Whether a stored worker comes back with its host (restore.ts): a running one, or one finished less than the TTL ago. */
+export const workerOutlives = (a: Pick<Agent, "state" | "stateSince">, now: number, ttl = WORKER_DONE_TTL_MS) => !FINISHED.has(a.state) || now - a.stateSince < ttl;
 
 /** The meta file Claude Code writes for a worker (`agent-<id>.meta.json`): the fields cmd reads. */
 export interface WorkerMeta {
@@ -54,6 +65,9 @@ export interface WorkerOps {
   create(o: { kind: AgentKind; parentId: AgentId; name: string; nameBy: NameSource | null; cwd: string; prompt?: string }): Agent;
   update(agent: Agent, change: StateChange, fields?: Partial<Agent>): void;
   remove(id: AgentId): void;
+  /** The agent's reducer, made (resumed from its last saved turn) on first use. */
+  reducer(agent: Agent): ActivityReducer;
+  saveTurn(t: AgentTurn, lastEvent: number | undefined, cwd: string): void;
 }
 
 /** A session's folder of worker files: `<transcript minus .jsonl>/subagents`. */
@@ -90,10 +104,14 @@ export class Workers {
   #metaRead = new Set<string>();
   /** Meta reads in flight (tests wait on them). */
   #reading = new Set<Promise<void>>();
+  /** Per host, when the person last prompted it: its finished workers that were seen before can go. */
+  #prompted = new Map<AgentId, number>();
+  #ttl: number;
 
-  constructor(ops: WorkerOps, o: { metaDelays?: number[] } = {}) {
+  constructor(ops: WorkerOps, o: { metaDelays?: number[]; doneTtlMs?: number } = {}) {
     this.#ops = ops;
     this.#delays = o.metaDelays ?? META_RETRIES;
+    this.#ttl = o.doneTtlMs ?? WORKER_DONE_TTL_MS;
   }
 
   /** The worker with this Claude agent id. */
@@ -110,7 +128,9 @@ export class Workers {
   /**
    * Every live event of a host: an Agent call is remembered for the worker it is
    * about to start; an event from a worker cmd doesn't know (it started before
-   * this core did) makes it, from its meta file. Claude's own helpers send no type.
+   * this core did) makes it, from its meta file, and so does a running subagent
+   * the host's Stop lists (background_tasks). Claude's own helpers send no type.
+   * A prompt the person typed lets the finished workers they saw go.
    */
   observe(host: Agent, ev: ActivityEvent): void {
     if (ev.kind === "tool.start" && ev.tool?.launch) {
@@ -121,24 +141,116 @@ export class Workers {
     if (ev.subagent && ev.subagentType && ev.kind !== "subagent.start" && ev.kind !== "subagent.stop" && !this.find(ev.subagent)) {
       this.#make(host, ev.subagent, ev.subagentType, ev, null);
     }
+    for (const w of (!ev.subagent && ev.workers) || []) {
+      const known = this.find(w.id);
+      if (!known) this.#make(host, w.id, w.agentType ?? "subagent", ev, w.description ? { description: w.description } : null);
+      else if (!known.nameBy && w.description) this.#ops.update(known, {}, { name: w.description, nameBy: "spawn" });
+    }
+    if (ev.kind === "prompt" && !ev.auto && !ev.subagent) {
+      this.#prompted.set(host.rootId, Date.now());
+      this.sweep(Date.now());
+    }
+  }
+
+  /** A SubagentStart: a worker cmd doesn't know yet is made, named after the Agent call that launched it. A known one is resumed (reduce). */
+  start(host: Agent, id: string, type: string, ev: ActivityEvent): void {
+    if (!this.find(id)) this.#make(host, id, type, ev, this.#claim(host, id, ev.at));
   }
 
   /**
-   * A worker's lifecycle event, from the host's reducer. `hostBusy`: the host's
-   * turn is open. A start for a worker cmd knows is a resume: the same child works again.
+   * One of a worker's own events (it carries its agent_id) into its reducer: its
+   * detail, asks, turns (saved under its id) and end. Its start opens a turn with
+   * its prompt (a resume, a new one); its stop or failure ends it, unless something
+   * ended it already. Replayed events too, past its saved turn: only workers that
+   * exist get them, so a replay makes none.
    */
-  apply(host: Agent, s: NonNullable<StateChange["subagent"]>, hostBusy: boolean, ev: ActivityEvent): void {
-    const child = this.find(s.id);
-    if (s.op === "start") {
-      if (child) this.#ops.update(child, { state: "working", detail: null });
-      else this.#make(host, s.id, s.type ?? "subagent", ev, this.#claim(host, s.id, ev.at));
-    } else if (s.op === "fail") {
-      if (child) this.#ops.update(child, { state: "failed", detail: line1(s.text ?? "Request failed"), lastMessage: s.text ?? "Request failed" });
-    } else if (child) {
-      // One that finishes after its host went idle (a background task) reported back through the host's prompt already.
-      if (!hostBusy) this.#ops.remove(child.id);
-      else this.#ops.update(child, { state: "done", detail: null, lastMessage: s.lastMessage });
+  reduce(child: Agent, ev: ActivityEvent): void {
+    const red = this.#ops.reducer(child);
+    if (ev.id <= red.replayedTo) return;
+    const { subagent: _s, subagentType: _t, transcriptPath: _p, ...rest } = ev;
+    const own: ActivityEvent = rest;
+    if (ev.kind === "subagent.start") {
+      if (red.open) return;
+      Object.assign(own, { kind: "prompt", auto: false, text: child.spawn.prompt });
+      if (!own.text) delete own.text;
+    } else if (ev.kind === "subagent.stop" || ev.kind === "fail") {
+      if (FINISHED.has(child.state)) return;
+      if (ev.kind === "subagent.stop") own.kind = "stop";
     }
+    this.#take(child, red, red.apply(own), own);
+  }
+
+  /**
+   * A worker's task notification (the host's prompt): the word on how it ended,
+   * over anything before it; or that the person resumed it.
+   */
+  notify(ev: ActivityEvent): void {
+    const n = ev.notify;
+    const child = n && this.find(n.id);
+    if (!n || !child) return;
+    const red = this.#ops.reducer(child);
+    if (ev.id <= red.replayedTo) return;
+    const base: ActivityEvent = { id: ev.id, at: ev.at, agentId: null, paneId: ev.paneId, agent: ev.agent, source: "hook", name: ev.name, kind: "other" };
+    let own: ActivityEvent | null = null;
+    let after: StateChange;
+    if (n.status === "completed") {
+      if (red.open) own = { ...base, kind: "stop", ...(n.result ? { text: n.result } : {}) };
+      after = { state: "done", detail: null, ...(n.result ? { lastMessage: n.result } : {}) };
+    } else if (n.status === "failed") {
+      const text = n.result ?? n.summary ?? "Failed";
+      if (red.open) own = { ...base, kind: "fail", text };
+      after = { state: "failed", detail: line1(text), lastMessage: text };
+    } else if (n.status === "killed") {
+      if (red.open) own = { ...base, kind: "idle" }; // closes its turn as interrupted
+      after = { state: "exited", detail: "Stopped", ...(n.result ? { lastMessage: n.result } : {}) };
+    } else {
+      if (!red.open) own = { ...base, kind: "prompt", auto: true };
+      after = { state: "working", detail: null };
+    }
+    if (own) this.#take(child, red, red.apply(own), own);
+    this.#ops.update(child, after, { stateCause: `task notification: ${n.status}` });
+  }
+
+  /** What a worker's reducer made of an event, onto the worker. */
+  #take(child: Agent, red: ActivityReducer, r: Reduction, ev: ActivityEvent): void {
+    const { subagent: _s, cwd: _c, native: _n, ...change } = r.change;
+    // Between tools a worker says nothing more (an answered question isn't its detail any longer).
+    if (ev.kind === "tool.end" && change.state === "working") change.detail = null;
+    if (ev.kind === "fail") change.lastMessage = ev.text ?? "Request failed";
+    const fields: Partial<Agent> = {};
+    if (r.lastPrompt) fields.lastPrompt = r.lastPrompt;
+    if (r.cause && change.state) fields.stateCause = r.cause;
+    if (red.model && red.model !== child.model) fields.model = red.model;
+    if (r.closed && r.closed !== r.turn) this.#ops.saveTurn(r.closed, ev.id, child.cwd);
+    if (r.turn) {
+      this.#ops.saveTurn(r.turn, ev.id, child.cwd);
+      fields.turn = structuredClone(r.turn);
+    }
+    this.#ops.update(child, change, fields);
+  }
+
+  /**
+   * Finished workers that can go: seen since they finished and their host
+   * prompted since, or finished longer than the TTL ago. At every depth; a
+   * retired worker's running workers move up to its parent.
+   */
+  sweep(now: number): void {
+    for (const a of [...this.#ops.agents()]) {
+      if (a.paneId || !a.parentId || !FINISHED.has(a.state) || !this.#ops.get(a.id)) continue;
+      const seen = a.seenAt !== null && a.seenAt >= a.stateSince && (this.#prompted.get(a.rootId) ?? 0) >= a.stateSince;
+      if (seen || now - a.stateSince >= this.#ttl) this.#retire(a);
+    }
+  }
+
+  #retire(a: Agent): void {
+    const up = a.parentId ? this.#ops.get(a.parentId) : undefined;
+    if (up) for (const c of [...this.#ops.agents()]) if (c.parentId === a.id && !c.paneId) this.#relink(c, up);
+    this.#ops.remove(a.id);
+  }
+
+  /** A host is gone: what was kept for it. */
+  forget(id: AgentId): void {
+    this.#prompted.delete(id);
   }
 
   /** The latest Agent call of this host no worker claimed yet: the one that launched `id` (they arrive in pairs). */
@@ -149,7 +261,7 @@ export class Workers {
     return l;
   }
 
-  #make(host: Agent, id: string, type: string, ev: ActivityEvent, launch: Launch | null): Agent {
+  #make(host: Agent, id: string, type: string, ev: ActivityEvent, launch: Partial<Launch> | null): Agent {
     const parent = (launch?.launcher && this.find(launch.launcher)) || host;
     const child = this.#ops.create({
       kind: host.kind,
@@ -222,7 +334,7 @@ export class Workers {
 
 const line1 = (s: string) => (s.split(/\r?\n/).find((l) => l.trim()) ?? s).trim();
 
-function spawnOf(l: Launch | null): Partial<Agent["spawn"]> {
+function spawnOf(l: Partial<Launch> | null): Partial<Agent["spawn"]> {
   if (!l) return {};
   return {
     ...(l.agentType ? { agentType: l.agentType } : {}),
