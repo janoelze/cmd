@@ -36,7 +36,7 @@ export function cockpitOf(core: CoreContext): CockpitService {
       // A terminal's window is its pane: its tool calls are found with the terminal's other events too.
       record: (e) => core.data.record(e.windowId && core.panes.get(e.windowId) ? { ...e, paneId: e.windowId } : e),
       name: async (turns) => {
-        if (!core.ai.status().ready) return null;
+        if (!core.ai.ready("cockpit.name")) return null;
         const input = nameInput({ current: null, turns: turns.map((t) => ({ at: t.at, prompt: t.prompt, files: [], final: t.final })), others: [], project: null });
         const r = await core.ai.object<NamerAnswer>({ tier: "fast", purpose: "cockpit.name", background: true, system: nameSystem(), prompt: input, schema: NAME_SCHEMA as unknown as Record<string, unknown>, effort: "minimal", maxOutputTokens: 300, temperature: 0 });
         const checked = checkName(r.value.name, [], null);
