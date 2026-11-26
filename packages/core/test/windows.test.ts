@@ -10,6 +10,7 @@ import {
   normalizeUrl,
   parseYouTube,
   parseOverrides,
+  withOverride,
   readText,
   resolvePaths,
   registerBuiltins,
@@ -94,6 +95,29 @@ describe("window type registry", () => {
     expect(parseOverrides(" .md: browser , log:text")).toEqual({ md: "browser", log: "text" });
     expect(kindFor(path.join(dir, "notes.md"), { md: "browser" })).toBe("browser");
     expect(kindFor(path.join(dir, "notes.md"), { md: "text" })).toBe("text");
+  });
+
+  it("lists every type that can open a file, the default first (Open With)", () => {
+    const kinds = (input: string, overrides: Record<string, string> = {}) => types.candidates(targetFor(input)!, overrides).map((t) => t.kind);
+    const html = file("site.html", "<p>hi</p>");
+    expect(kinds(html)).toEqual(["browser", "text"]);
+    expect(kinds(html, { html: "text" })).toEqual(["text", "browser"]);
+    expect(kinds(file("logo.svg", "<svg/>"))).toEqual(["image", "browser", "text"]);
+    expect(kinds(path.join(dir, "notes.md"))).toEqual(["markdown", "text"]);
+    expect(kinds(file("app2.bin", Buffer.from([1, 0])))).toEqual([]);
+    expect(withOverride("md: browser, log: text", "html", "text")).toBe("md: browser, log: text, html: text");
+    expect(withOverride("md: browser, log: text", "md", null)).toBe("log: text");
+  });
+
+  it("opens a file in the type asked for, and says what can open it", () => {
+    const html = file("page2.html", "<p>hi</p>");
+    const { wins } = make(builtins(), {}, path.join(dir, "openers.sqlite"));
+    expect(wins.openTarget(html, workspace, null, "text")).toMatchObject({ kind: "text", state: { path: html } });
+    expect(() => wins.openTarget(html, workspace, null, "pdf")).toThrow();
+    expect(wins.openers(html)).toMatchObject({ ext: "html", override: null, openers: [{ kind: "browser" }, { kind: "text" }] });
+    expect(wins.openers(dir)).toMatchObject({ ext: null, openers: [{ kind: "files" }] });
+    const { wins: overridden } = make(builtins(), { html: "text" }, path.join(dir, "openers2.sqlite"));
+    expect(overridden.openers(html)).toMatchObject({ override: "text", openers: [{ kind: "text" }, { kind: "browser" }] });
   });
 
   it("takes new types the way a plugin would: a more specific rule wins", () => {

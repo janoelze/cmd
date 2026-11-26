@@ -31,6 +31,7 @@ import type { AppWindow, FileEntry, GitFile, GitFileState, GitStatus } from "@cm
 import { cmd } from "../../lib/bridge.ts";
 import { copy, newTerminalIn, openPath, selectPane } from "../../lib/actions.ts";
 import { showContextMenu, type MenuEntry } from "../../lib/context.ts";
+import { openWithEntries } from "../../lib/open-with.ts";
 import { formatBytes, homeOf, shortPath, windowsUsing } from "../../lib/model.ts";
 import { getState, onFsChanged, usePersisted, useStoreValue } from "../../lib/store.ts";
 import { registerDropTarget } from "../../lib/drops.ts";
@@ -547,17 +548,14 @@ export function FilesView({ win, focused }: { win: AppWindow; focused: boolean }
     }
   };
 
-  const entryMenu = (e: FileEntry) =>
+  const entryMenu = async (e: FileEntry) =>
     void showContextMenu([
       ...(e.kind === "dir"
         ? [
             { label: isOpen(e.path) ? "Collapse" : "Expand", run: () => toggle(e) },
             { label: "Open as Root", run: () => setRoot(e.path) },
           ]
-        : [
-            { label: "Open", run: () => openFile(e) },
-            { label: "Open with Default App", run: () => cmd.openPath(e.path, { from: "user" }) },
-          ]),
+        : [{ label: "Open", run: () => openFile(e) }, ...(await openWithEntries(e.path, win.workspaceId))]),
       { label: "Show in Finder", run: () => cmd.revealPath(e.path) },
       { label: isBookmarked(e.path) ? "Remove from Bookmarks" : "Add to Bookmarks", run: () => toggleBookmark(e.path, e.kind === "dir") },
       "-",
@@ -698,7 +696,7 @@ export function FilesView({ win, focused }: { win: AppWindow; focused: boolean }
               onContextMenu={(ev) => {
                 ev.preventDefault();
                 setSel(e.path);
-                entryMenu(e);
+                void entryMenu(e);
               }}
             />
           );

@@ -59,12 +59,13 @@ export function targetFor(input: string): OpenTarget | null {
   }
   if (!st.isDirectory() && !st.isFile()) return null;
   if (st.isDirectory() && isPackage(abs)) return null;
+  let text: boolean | undefined;
   return {
     type: "path",
     path: abs,
     isDir: st.isDirectory(),
     ext: extOf(abs),
-    looksText: () => looksLikeText(abs, st.size),
+    looksText: () => (text ??= looksLikeText(abs, st.size)),
   };
 }
 

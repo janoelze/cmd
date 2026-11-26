@@ -88,6 +88,8 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "window.closed": "never",
   "window.reopen": "act",
   "window.openTarget": "act",
+  "window.openers": "never",
+  "window.setOpener": "never", // a setting
   "window.move": "act",
   "window.list": "read",
   "window.follow": "never",

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import type { AppWindow, FileEntry, Pane, Workspace, WorkspaceId, WindowId } from "@cmd/protocol";
+import type { AppWindow, FileEntry, Pane, Workspace, WorkspaceId, WindowId, WindowOpeners } from "@cmd/protocol";
 import type { PaneManager } from "../terminals/panes.ts";
 import type { Store } from "../kernel/store.ts";
 import { expandHome } from "./builtin.ts";
@@ -85,13 +85,29 @@ export class WindowManager extends EventEmitter<{ updated: [AppWindow]; removed:
     return { ...w };
   }
 
-  /** Open a path or URL in the window type that suits it; null = not ours (use the default app). */
-  openTarget(input: string, workspace: Workspace, openerId?: WindowId | null): AppWindow | null {
+  /**
+   * Open a path or URL in the window type that suits it; null = not ours (use the default app).
+   * `kind`: in that type instead (Open With), which must be one that can open it.
+   */
+  openTarget(input: string, workspace: Workspace, openerId?: WindowId | null, kind?: string): AppWindow | null {
     const target = targetFor(input);
     if (!target) return null;
-    const type = this.types.resolve(target, this.#overrides());
+    const types = this.types.candidates(target, this.#overrides());
+    const type = kind === undefined ? types[0] : types.find((t) => t.kind === kind);
+    if (kind !== undefined && !type) throw new Error(`${kind} can't open ${input}`);
     if (!type) return null;
     return this.open(type.kind, type.fromTarget ? type.fromTarget(target) : {}, workspace, undefined, openerId);
+  }
+
+  /** What can open a path or URL (Open With): the default first; `ext` and its `override` for a file with an extension. */
+  openers(input: string): WindowOpeners {
+    const target = targetFor(input);
+    if (!target) return { ext: null, override: null, openers: [] };
+    const overrides = this.#overrides();
+    const ext = target.type === "path" && !target.isDir && path.basename(target.path).includes(".") ? target.ext : null;
+    const openers = this.types.candidates(target, overrides).map((t) => ({ kind: t.kind, title: t.title, icon: t.icon, ...(t.iconUrl ? { iconUrl: t.iconUrl } : {}) }));
+    const override = ext && openers.some((o) => o.kind === overrides[ext]) ? overrides[ext]! : null;
+    return { ext, override, openers };
   }
 
   /** Move a non-terminal window (terminals move with their pane, see Core). */
