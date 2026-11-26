@@ -64,7 +64,10 @@ The one the CLI is signed in to **in the home it runs with**; cmd decides the ho
 
 - **The default home only.** Claude keeps its sign-in in its config folder: `~/.claude` unless `CLAUDE_CONFIG_DIR` points elsewhere. cmd always runs it with `~/.claude` (it sets nothing, and removes a `CLAUDE_CONFIG_DIR` the core may have inherited), so it uses the account the person signed in to with a plain `claude login`. Settings → AI shows that account (`claude auth status`). Several profiles (a home per account, picked per folder, as Jan's shell does) are a quirk of one setup, not something to build for (decided 2026-11-26): no profile picker.
 - **A key in the environment wins over the plan.** With `ANTHROPIC_API_KEY` set, Claude bills the key instead (Jan's wrapper blanks it for this reason: `ANTHROPIC_API_KEY= …`). cmd starts the CLI without it (and without `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock/Vertex switches), and checks every run's `init.apiKeySource`: anything but `"none"` stops the run with a message rather than quietly billing a key.
-- **Codex** is the same with its default home `~/.codex` (its ChatGPT sign-in, `codex login status`; `CODEX_HOME` removed) and `OPENAI_API_KEY`; Gemini with its settings folder and `GEMINI_API_KEY`.
+- **Codex and Gemini the same way**, each in its default home with its own sign-in, keys removed and checked:
+  - **Codex**: `~/.codex` (`CODEX_HOME` removed), its ChatGPT sign-in (`codex login status`); without `OPENAI_API_KEY` and `CODEX_API_KEY`. A run that reports API-key auth instead of ChatGPT stops with a message.
+  - **Gemini**: `~/.gemini` (`GEMINI_CLI_HOME` removed), its Google sign-in; without `GEMINI_API_KEY`, `GOOGLE_API_KEY` and the Vertex switches (`GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_CLOUD_PROJECT`). Checked the same way once the spike shows where its stream says how it signed in.
+  - No profile picker for either.
 
 ### One-shot calls (names, summaries, the journal, notifications)
 
