@@ -154,6 +154,8 @@ export interface AgentRun {
   onText: (delta: string) => void;
   /** A model step starts: text after this belongs to a new message. */
   onStep: () => void;
+  /** A stable key for the conversation (the Cockpit's id), for a backend that keeps a session of its own (an agent CLI); the AI SDK ignores it. */
+  session?: string;
 }
 
 export interface AgentResult {

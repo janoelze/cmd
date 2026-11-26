@@ -17,7 +17,8 @@ const lookTool: Tool = {
       "See the workspace's board: every window with its ref (w1, w2…), kind, title, which is selected, what each terminal runs or which agent is in it and what that agent is doing. Call it first in a task and again after changing the board; refs stay the same for the whole conversation.",
     schema: schema({}),
   },
-  run: async (_i, b) => look(await board(b), b.refs),
+  // The Cockpit without a workspace: every workspace in a line or two (docs/64, Seeing everything).
+  run: async (_i, b) => (b.unscoped && b.cockpit ? b.cockpit.overview() : look(await board(b), b.refs)),
 };
 
 const readTool: Tool = {
@@ -65,7 +66,7 @@ const readTool: Tool = {
 };
 
 async function readPath(b: ToolContext, abs: string, r?: string): Promise<string> {
-  const label = `${r ? r + " " : ""}${path.relative(b.workspace().root, abs) || "."}`;
+  const label = `${r ? r + " " : ""}${b.unscoped ? abs : path.relative(b.workspace().root, abs) || "."}`;
   try {
     const f = await b.call("fs.read", { path: abs });
     if (f.binary) return `${label} is a binary file (${f.size} bytes).`;
@@ -90,12 +91,12 @@ const searchTool: Tool = {
   async run(i, b) {
     const text = String(i.query ?? "");
     const limit = num(i.limit, 15, 40);
-    const ws = b.workspace();
     const mark = (s: string | null) => (s ?? "").replace(/[\x01\x02]/g, "");
     if (i.in === "sessions") {
       const hits = await b.call("search.query", { text, limit });
       return untrusted("search sessions", hits.map((h) => `${h.agent} "${h.title}"${h.branch ? ` on ${h.branch}` : ""}${h.updatedAt ? ` · ${new Date(h.updatedAt).toISOString().slice(0, 16)}` : ""}\n  ${mark(h.snippet).slice(0, 240)}`).join("\n") || "Nothing found.");
     }
+    const ws = b.workspace();
     if (i.in === "files") {
       const r = await b.call("search.files", { text, workspaceId: ws.id, limit });
       return untrusted("search files", r.hits.map((h) => `${path.relative(ws.root, h.path)}${h.line ? `:${h.line}  ${mark(h.text).trim().slice(0, 200)}` : ""}`).join("\n") || "Nothing found.");
@@ -127,8 +128,9 @@ const eventsTool: Tool = {
     }),
   },
   async run(i, b) {
-    const ws = b.workspace();
-    const where = (i.everywhere ?? ws.home) ? {} : { workspaceId: ws.id };
+    // The Cockpit without a workspace: every workspace.
+    const ws = b.unscoped ? null : b.workspace();
+    const where = !ws || (i.everywhere ?? ws.home) ? {} : { workspaceId: ws.id };
     const hours = num(i.hours, 8, 168);
     const at: [number, number] = [Date.now() - hours * 3600_000, Date.now() + 1];
     const types = Array.isArray(i.types) ? i.types.filter((t): t is string => typeof t === "string") : undefined;
