@@ -16,14 +16,15 @@ import type { AgentCall, AgentResult, AgentRun } from "../ai/backends.ts";
 import type { ToolOutput } from "../magic/tools.ts";
 import { TOOL_ACCESS } from "../tools/access.ts";
 import type { Approvals } from "../tools/approvals.ts";
-import { agentLine, clip } from "../tools/board.ts";
+import { clip } from "../tools/board.ts";
 import { COCKPIT_TOOLS } from "../tools/cockpit.ts";
 import { TOOLS, type Approval, type Tool, type ToolContext } from "../tools/index.ts";
 import { scoped, spanning, type Input } from "../tools/kit.ts";
 import { briefDiff, briefLines, briefText, gather, keysOf } from "./brief.ts";
 import { DirectionStore } from "./direction.ts";
-import { turnsOf, applyDirect, editDirection, type DirectionEdit, checkAttachments, decisionItem, friendly, newsLine, plainLine, trimHistory, type Decided } from "./manage.ts";
+import { turnsOf, applyDirect, editDirection, type DirectionEdit, checkAttachments, decisionItem, friendly, plainLine, trimHistory, type Decided } from "./manage.ts";
 import type { Fire } from "./monitors.ts";
+import { agentNews, commandNews, servingNews, type News } from "./news.ts";
 import { RULES_VERSION, systemPrompt, turnMessage } from "./prompt.ts";
 import { CockpitStore, conversationOf, savedOf, type Conversation, type Saved } from "./store.ts";
 
@@ -101,8 +102,8 @@ export class CockpitService {
     this.direction = new DirectionStore(d.db);
     this.#c = conversationOf(this.#store.load());
     d.onAgent?.((a) => this.#agentChanged(a));
-    d.onCommandEnd?.((paneId, exitCode) => this.#commandEnded(paneId, exitCode));
-    d.onServing?.((paneId, url) => this.#serving(paneId, url));
+    d.onCommandEnd?.((paneId, exitCode) => this.#tell(commandNews(this.#c, paneId, exitCode)));
+    d.onServing?.((paneId, url) => this.#tell(servingNews(this.#c, paneId, url)));
   }
 
   #now(): number {
@@ -123,36 +124,15 @@ export class CockpitService {
     this.#save();
   }
 
-  static readonly NEWS: readonly AgentState[] = ["done", "needs_input", "failed", "exited"];
-
   #agentChanged(a: Agent): void {
     if (a.state === "exited") this.#ended(this.direction.expire(this.#now(), (id) => id === a.id));
-    const c = this.#c;
-    const was = c.agents.get(a.id);
-    if (was === undefined || was === a.state) return;
-    if (a.state === "exited") c.agents.delete(a.id);
-    else c.agents.set(a.id, a.state);
-    if (CockpitService.NEWS.includes(a.state)) this.#tell(newsLine(a), `${a.paneId ? c.refs.of(a.paneId) : "its terminal"} (${this.#wsName(a.workspaceId)}): ${agentLine(a)}`, a.workspaceId, a.paneId);
-  }
-
-  #commandEnded(paneId: PaneId, exitCode: number | null): void {
-    const c = this.#c;
-    const cmd = c.commands.get(paneId);
-    if (!cmd) return;
-    c.commands.delete(paneId);
-    const how = exitCode === null ? "ended" : exitCode === 0 ? "ended (status 0)" : `failed (status ${exitCode})`;
-    this.#tell(`${cmd.label} ${exitCode === 0 || exitCode === null ? "ended" : "failed"}.`, `${c.refs.of(paneId)}: ${cmd.label} ${how}. Read it for its output.`, null, paneId);
-  }
-
-  #serving(paneId: PaneId, url: string): void {
-    const cmd = this.#c.commands.get(paneId);
-    if (!cmd || cmd.url === url) return;
-    cmd.url = url;
-    this.#tell(`${cmd.label} is up at ${url}.`, `${this.#c.refs.of(paneId)}: ${cmd.label} serves ${url} (it keeps running).`, null, paneId);
+    this.#tell(agentNews(this.#c, a, (id) => this.#wsName(id)));
   }
 
   /** News: a row in the chat (`line`, for people), the model's text, and a turn if none runs and the budget allows; a `reports` monitor may take it instead. */
-  #tell(line: string, text: string, workspaceId: WorkspaceId | null = null, paneId: PaneId | null = null): void {
+  #tell(n: News | null): void {
+    if (!n) return;
+    const { line, text, workspaceId, paneId } = n;
     if (this.#d.report?.(paneId, line, text)) return;
     this.#add({ kind: "event", id: randomUUID(), at: this.#now(), text: line, ...(workspaceId ? { workspaceId } : {}) });
     this.#c.news.push(text);
