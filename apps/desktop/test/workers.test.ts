@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bucketOf, needsAttention, type Agent, type Pane } from "@cmd/protocol";
-import { buildRows, fieldsOf, workersOf, workersText, workerStatus, type SidebarRow } from "../src/renderer/src/lib/model.ts";
+import { bucketOf, needsAttention, workersRunning, type Agent, type Pane } from "@cmd/protocol";
+import { buildRows, fieldsOf, wantsYou, workersOf, workersText, workerStatus, type SidebarRow } from "../src/renderer/src/lib/model.ts";
 import type { State } from "../src/renderer/src/lib/store.ts";
 
 // Claude's workers in the Navigator (docs/66): named by their launch, typed, saying what they
@@ -91,5 +91,30 @@ describe("a host with workers", () => {
     const rows = buildRows(state([pane("p", { agentId: "host" })], [agent("host", { paneId: "p" }), worker("w1"), worker("w2", { parentId: "w1" })]));
     expect(rows[0]!.children.map((c) => c.key)).toEqual(["w1"]);
     expect(rows[0]!.children[0]!.children.map((c) => c.key)).toEqual(["w2"]);
+  });
+});
+
+describe("a host's attention while its workers run (bucketOf with every agent)", () => {
+  const host = agent("host", { paneId: "p", state: "done", stateSince: 5, seenAt: null });
+  const nested = worker("w2", { parentId: "w1", state: "working" });
+
+  it("isn't done-unseen while any worker of it, at any depth, still runs", () => {
+    expect(bucketOf(host, [host, worker("w1", { state: "done" }), nested])).toBe("rest");
+    expect(needsAttention(host, [host, worker("w1", { state: "needs_input" })])).toBe(false);
+    // Without the others, or once they are through, it is.
+    expect(bucketOf(host)).toBe("unseen");
+    expect(bucketOf(host, [host, worker("w1", { state: "done" }), worker("w2", { parentId: "w1", state: "failed" })])).toBe("unseen");
+  });
+
+  it("counts only its own workers", () => {
+    const other = worker("x", { parentId: "other", rootId: "other" });
+    expect(workersRunning(host, [host, other])).toBe(0);
+    expect(workersRunning(host, [host, worker("w1"), nested])).toBe(2);
+  });
+
+  it("sorts and marks in the Navigator as working, not unseen", () => {
+    const rows = buildRows(state([pane("p", { agentId: "host" })], [host, worker("w1", { state: "done" }), nested]));
+    expect(wantsYou(rows[0]!)).toBe(false);
+    expect(fieldsOf(rows[0]!, undefined, 0)).toMatchObject({ light: "working", status: { text: "Done · 1 of 2 workers running" } });
   });
 });

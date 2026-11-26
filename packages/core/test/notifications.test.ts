@@ -213,3 +213,36 @@ describe("agent notifications with AI wording", () => {
     expect(off.sent[0]!.body).toMatch(/^I fixed the bug/);
   });
 });
+
+describe("a host with workers (docs/66)", () => {
+  it("isn't done while its workers run; a worker's end is no notification; the turn that reads it is", async () => {
+    const f = fakeFactory();
+    const panes = new PaneManager(f.factory, { socketPath: "/tmp/t.sock", pollMs: 0 });
+    const agents = new AgentTracker(panes, { workerMetaDelays: [] });
+    const sent: AppNotification[] = [];
+    const center = new NotificationCenter(panes, agents, () => ({ ...DEFAULT_SETTINGS, "notifications.ai": false }));
+    center.on("notification", (n) => sent.push(n));
+    const pane = panes.create().id;
+    const hook = (event: string, p: Record<string, unknown> = {}) => agents.ingestHook(pane, "claude", event, { session_id: "s", hook_event_name: event, ...p });
+    const long = <T>(fn: () => T) => {
+      const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 60_000);
+      try {
+        return fn();
+      } finally {
+        now.mockRestore();
+      }
+    };
+    long(() => hook("UserPromptSubmit", { prompt: "fan out" }));
+    hook("PreToolUse", { tool_name: "Agent", tool_use_id: "t1", tool_input: { description: "Run the tests", prompt: "Run them.", run_in_background: true } });
+    hook("SubagentStart", { agent_id: "a1", agent_type: "general-purpose" });
+    hook("Stop", { last_assistant_message: "Started a worker.", background_tasks: [{ id: "a1", type: "subagent", status: "running", description: "Run the tests", agent_type: "general-purpose" }] });
+    const host = agents.list().find((a) => a.paneId === pane)!;
+    expect(host.state).toBe("done");
+    hook("SubagentStop", { agent_id: "a1", agent_type: "general-purpose", last_assistant_message: "All green." });
+    expect(sent).toEqual([]);
+    // Claude reads the result in a turn of its own, and that one is done.
+    long(() => hook("UserPromptSubmit", { prompt: '<task-notification><task-id>a1</task-id><status>completed</status><summary>Agent "Run the tests" finished</summary><result>All green.</result></task-notification>' }));
+    hook("Stop", { last_assistant_message: "The tests pass." });
+    expect(sent).toMatchObject([{ source: "agent-done", title: expect.stringMatching(/ · done$/) }]);
+  });
+});

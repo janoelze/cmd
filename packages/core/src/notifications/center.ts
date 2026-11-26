@@ -18,7 +18,7 @@ import { EventEmitter } from "node:events";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import type { Agent, AppNotification, Attention, Pane, PaneId, Settings, WorkspaceId, WindowId } from "@cmd/protocol";
+import { isWorker, workersRunning, type Agent, type AppNotification, type Attention, type Pane, type PaneId, type Settings, type WorkspaceId, type WindowId } from "@cmd/protocol";
 import type { OscEvent } from "../terminals/osc.ts";
 import type { PaneManager } from "../terminals/panes.ts";
 import type { AgentTracker } from "../agents/tracker.ts";
@@ -157,8 +157,10 @@ export class NotificationCenter extends EventEmitter<{ notification: [AppNotific
     this.#agentStates.set(a.id, a.state);
     // A worker's question is up in its host's terminal, and the host says so (docs/66).
     const needy = a.state === "needs_input" && prev !== "needs_input" && !(a.parentId && !a.paneId);
-    const finished = a.state === "done" && (prev === "working" || prev === "needs_input");
-    const stopped = a.state === "failed" && prev !== "failed";
+    // A worker's end is its host's news, and a host isn't done while its workers run: the turn
+    // where it reads their results ends in a Done of its own (docs/66).
+    const finished = a.state === "done" && (prev === "working" || prev === "needs_input") && !isWorker(a) && !workersRunning(a, this.#agents.list());
+    const stopped = a.state === "failed" && prev !== "failed" && !isWorker(a);
     if (!needy && !finished && !stopped) return;
     const cfg = this.#settings();
     if ((needy && !cfg["notifications.needsInput"]) || (!needy && !cfg["notifications.done"])) return;

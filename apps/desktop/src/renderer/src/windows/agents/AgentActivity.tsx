@@ -7,7 +7,7 @@
 
 import { Button, type DotState, ICON, IconButton, List, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Stack, Text, View, type IconName } from "@cmd/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { bucketOf, isWorker, type Agent } from "@cmd/protocol";
+import { bucketOf, isWorker, workersRunning, type Agent } from "@cmd/protocol";
 import { newAgent, selectPane } from "../../lib/actions.ts";
 import { cmd } from "../../lib/bridge.ts";
 import { fieldsOf, whereOf, type SidebarRow } from "../../lib/model.ts";
@@ -20,10 +20,11 @@ import { shortAgo } from "../../components/SidebarRows.tsx";
 
 /** Waiting for you, then working, then the rest; most recent first within each. */
 const RANK = { needs: 0, working: 1, unseen: 2, rest: 3 } as const;
-function rank(a: Agent): number {
-  const b = bucketOf(a);
+function rank(a: Agent, agents: Agent[]): number {
+  const b = bucketOf(a, agents);
   if (b === "needs") return RANK.needs;
-  if (a.state === "working" || a.state === "starting") return RANK.working;
+  // A host done while its workers run works on (docs/66).
+  if (a.state === "working" || a.state === "starting" || workersRunning(a, agents)) return RANK.working;
   return b === "unseen" ? RANK.unseen : RANK.rest;
 }
 
@@ -46,7 +47,7 @@ export function AgentActivity({ win }: WindowViewProps) {
       if (a.parentId && ids.has(a.parentId)) children.set(a.parentId, [...(children.get(a.parentId) ?? []), a]);
       else roots.push(a);
     }
-    const order = (x: Agent, y: Agent) => rank(x) - rank(y) || y.stateSince - x.stateSince;
+    const order = (x: Agent, y: Agent) => rank(x, shown) - rank(y, shown) || y.stateSince - x.stateSince;
     roots.sort(order);
     for (const list of children.values()) list.sort(order);
     return { roots, children };

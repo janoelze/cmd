@@ -4,7 +4,7 @@
 // never what's on a screen.
 
 import { useEffect, useState } from "react";
-import { bucketOf, type Agent, type CoreEvent, type Pane, type Result, type Workspace } from "@cmd/protocol";
+import { bucketOf, workersRunning, type Agent, type CoreEvent, type Pane, type Result, type Workspace } from "@cmd/protocol";
 import type { Connection } from "./connection.ts";
 import { setMacTheme } from "./theme.ts";
 import type { Light } from "./ui.tsx";
@@ -90,7 +90,8 @@ export function itemOf(m: Model, pane: Pane): Item {
   let light: Light = "idle";
   let group: Group = "rest";
   if (a?.state === "needs_input" || (!a && pane.attention)) (light = "needs"), (group = "needs");
-  else if (a && (a.state === "working" || a.state === "starting")) (light = "working"), (group = "working");
+  // A host done while its workers run isn't done yet (docs/66).
+  else if (a && (a.state === "working" || a.state === "starting" || workersRunning(a, m.agents.values()))) (light = "working"), (group = "working");
   else if (a && bucketOf(a) === "unseen") (light = "unseen"), (group = "done");
   else if (a?.state === "done") light = "done";
   else if (!a && running) (light = "working"), (group = "working");

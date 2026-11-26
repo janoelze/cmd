@@ -1,6 +1,6 @@
 // View-model helpers: sidebar rows, agent trees, labels.
 
-import { bucketOf, isWorker, kindLabel, needsAttention, placeAgainst, type Agent, type AppWindow, type Attention, type MagicStatus, type Pane, type GitPlace, type PaneId, type Workspace, type WorkspaceId } from "@cmd/protocol";
+import { bucketOf, isActive, isWorker, kindLabel, needsAttention, placeAgainst, type Agent, type AppWindow, type Attention, type MagicStatus, type Pane, type GitPlace, type PaneId, type Workspace, type WorkspaceId } from "@cmd/protocol";
 import type { DotState, IconName } from "@cmd/ui";
 import type { State } from "./store.ts";
 import { typeFor, viewFor } from "../windows/registry.ts";
@@ -47,8 +47,10 @@ export function inWorkspace(s: State, workspaceId: WorkspaceId = s.workspaceId):
 export function workspaceAttention(s: State): Map<WorkspaceId, "needs" | "unseen"> {
   const out = new Map<WorkspaceId, "needs" | "unseen">();
   const mark = (id: WorkspaceId, v: "needs" | "unseen") => out.get(id) !== "needs" && out.set(id, v);
-  for (const a of s.agents.values()) {
-    if (needsAttention(a)) mark(a.workspaceId, bucketOf(a) === "needs" ? "needs" : "unseen");
+  const all = [...s.agents.values()];
+  for (const a of all) {
+    const b = bucketOf(a, all);
+    if (b !== "rest") mark(a.workspaceId, b);
   }
   for (const p of s.panes.values()) if (p.attention && !p.agentId) mark(p.workspaceId, p.attention.urgent ? "needs" : "unseen");
   for (const w of s.windows.values()) {
@@ -107,6 +109,8 @@ export function buildRows(s: State): SidebarRow[] {
 
 function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRow[] {
   const agents = [...s.agents.values()];
+  // A host done while its workers run isn't done yet (docs/66).
+  const bucket = (a: Agent | null) => bucketOf(a, agents);
   const childrenOf = new Map<string, Agent[]>();
   for (const a of agents) if (a.parentId && s.agents.has(a.parentId)) {
     childrenOf.set(a.parentId, [...(childrenOf.get(a.parentId) ?? []), a]);
@@ -118,7 +122,7 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
       : [];
     let urgent = agent;
     for (const c of children) {
-      if (c.urgent && (!urgent || RANK[bucketOf(c.urgent)] < RANK[bucketOf(urgent)])) urgent = c.urgent;
+      if (c.urgent && (!urgent || RANK[bucket(c.urgent)] < RANK[bucket(urgent)])) urgent = c.urgent;
     }
     return intern({ key: agent?.id ?? pane!.id, pane, win: null, agent, children, urgent });
   };
@@ -147,8 +151,8 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
     const ga = isGlanceable(a.win);
     const gb = isGlanceable(b.win);
     if (ga !== gb) return ga ? 1 : -1;
-    const ba = RANK[bucketOf(a.urgent)];
-    const bb = RANK[bucketOf(b.urgent)];
+    const ba = RANK[bucket(a.urgent)];
+    const bb = RANK[bucket(b.urgent)];
     if (ba !== bb) return ba - bb;
     if (ba === RANK.rest) return activity(b) - activity(a);
     return a.urgent!.stateSince - b.urgent!.stateSince;
@@ -177,7 +181,12 @@ export function needsYou(r: SidebarRow): boolean {
 
 /** Has news you haven't seen: an agent's, a terminal's or another window's attention marker. */
 export function wantsYou(r: SidebarRow): boolean {
-  return !!r.pane && ((!!r.agent && needsAttention(r.agent)) || (!r.agent && !!r.pane.attention)) || !!windowAttention(r.win);
+  return !!r.pane && ((!!r.agent && needsAttention(r.agent, treeOf(r))) || (!r.agent && !!r.pane.attention)) || !!windowAttention(r.win);
+}
+
+/** The agents in a row's subtree, its own included. */
+function treeOf(r: SidebarRow): Agent[] {
+  return [...(r.agent ? [r.agent] : []), ...r.children.flatMap(treeOf)];
 }
 
 /**
@@ -353,17 +362,16 @@ function agentStatus(a: Agent, now: number): { text: string; key: string } {
   return { text, key: a.state };
 }
 
-/** Still at it: starting, working or asking. */
-export const isActive = (a: Agent) => a.state === "starting" || a.state === "working" || a.state === "needs_input";
+export { isActive };
 
-/** A host's workers (docs/66), its child rows that are: how many there are and how many still run. */
+/** A host's workers (docs/66) among its rows below it, nested ones too: how many there are and how many still run. */
 export function workersOf(children: SidebarRow[]): { running: number; total: number } {
   let running = 0;
   let total = 0;
-  for (const c of children) {
-    if (!c.agent || !isWorker(c.agent)) continue;
+  for (const a of children.flatMap(treeOf)) {
+    if (!isWorker(a)) continue;
     total++;
-    if (isActive(c.agent)) running++;
+    if (isActive(a)) running++;
   }
   return { running, total };
 }

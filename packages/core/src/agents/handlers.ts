@@ -3,7 +3,7 @@
 
 import os from "node:os";
 import type { ActivityExportHeader } from "@cmd/protocol";
-import { EXPORT_FORMAT, TURN_FORMAT } from "@cmd/protocol";
+import { EXPORT_FORMAT, isWorker, TURN_FORMAT } from "@cmd/protocol";
 import type { CoreContext } from "../kernel/context.ts";
 import { IN_CORE, slice } from "../kernel/handlers.ts";
 import { rewrite } from "./activity/fixture.ts";
@@ -26,7 +26,11 @@ export const agentHandlers = (core: CoreContext) =>
       return null;
     },
     "agent.wait": (p) => core.agents.wait(p.agentIds, p.until, p.mode, p.timeoutMs),
-    "agent.kill": (p) => ({ killed: core.agents.kill(p.agentId, p.tree) }),
+    "agent.kill": (p) => {
+      // A Claude worker runs inside its host: only the host can stop it (docs/66).
+      if (isWorker(core.agents.get(p.agentId))) throw new Error("A worker can't be stopped from cmd. Ask its host to stop it, in its terminal.");
+      return { killed: core.agents.kill(p.agentId, p.tree) };
+    },
     "agent.rename": (p) => core.agents.rename(p.agentId, p.name),
     "agent.markSeen": (p) => {
       core.agents.markSeen(p.agentId);

@@ -67,7 +67,8 @@ export function rowMenu(r: SidebarRow): void {
             // A worker, or a host whose terminal is gone: no window of its own.
             ...(isWorker(a) ? [{ label: "Show Worker…", run: () => showWorker(a.id) }] : []),
             ...(homeOf(r) ? [{ label: "Show Host", run: () => select(homeOf(r)!) }] : []),
-            { label: "Remove", run: () => void cmd.call("agent.kill", { agentId: a.id }) },
+            // cmd can't stop a worker: its host does (docs/66).
+            ...(isWorker(a) ? [] : [{ label: "Remove", run: () => void cmd.call("agent.kill", { agentId: a.id }) }]),
             "-" as const,
           ]
         : []),
