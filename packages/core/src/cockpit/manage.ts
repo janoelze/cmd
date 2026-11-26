@@ -58,8 +58,10 @@ export async function applyDirect(i: Input, b: ToolContext, store: DirectionStor
   if (what === "add") {
     if (!text) throw new Error("give the direction's text, in the person's words");
     const until = parseUntil(i.until);
-    const kind = kindOf(i.kind) ?? (until !== null ? "tactical" : "strategic");
-    const e = store.add({ text, ...(await target()), kind, until: kind === "tactical" ? (until ?? (i.ref ? "agent-exits" : "done")) : null }, now);
+    const about = await target();
+    // A call about one agent is tactical: it holds while the agent works.
+    const kind = kindOf(i.kind) ?? (until !== null || about.scope === "agent" ? "tactical" : "strategic");
+    const e = store.add({ text, ...about, kind, until: kind === "tactical" ? (until ?? (about.scope === "agent" ? "agent-exits" : "done")) : null }, now);
     return { entry: e, change: "added", overrules: null, reply: `Noted as ${e.id}.` };
   }
   if (what === "change") {
@@ -113,6 +115,7 @@ export function checkAttachments(paths: readonly string[]): CockpitAttachment[] 
   return paths.map((p) => {
     if (typeof p !== "string" || !path.isAbsolute(p)) throw new Error(`attachments are absolute paths: ${String(p)}`);
     const abs = path.resolve(p);
+    if (isDeniedPath(abs, remotePrivatePaths())) throw new Error(`${abs} stays private: it can't be attached`);
     let st: fs.Stats;
     try {
       st = fs.statSync(abs);
@@ -120,7 +123,6 @@ export function checkAttachments(paths: readonly string[]): CockpitAttachment[] 
       throw new Error(`${abs} isn't there`);
     }
     if (!st.isFile()) throw new Error(`${abs} isn't a file`);
-    if (isDeniedPath(abs, remotePrivatePaths())) throw new Error(`${abs} stays private: it can't be attached`);
     return { path: abs, name: path.basename(abs), kind: attachmentKind(abs) };
   });
 }
