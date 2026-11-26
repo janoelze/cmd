@@ -62,9 +62,9 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 
 The one the CLI is signed in to **in the home it runs with**; cmd decides the home, the CLI does the rest.
 
-- **The profile.** Claude keeps its sign-in in its config folder: `~/.claude`, or wherever `CLAUDE_CONFIG_DIR` points. People with several accounts keep a profile each (Jan's `claude` shell function picks one per folder, `~/.dotfiles/shell/claude-accounts.zsh`, a work profile in some projects). The core starts from the Dock without the shell's functions or variables, so left alone it always gets `~/.claude`. cmd already discovers the profiles (`agents/homes.ts`, for resuming sessions), so Settings → AI lists them with the account each is signed in to (`claude auth status` run with that home) and the person picks one: "Use the Claude plan in ~/.claude". Later, per workspace, as the shell does: cmd's AI for a work project on the work plan. The run gets the home as `CLAUDE_CONFIG_DIR`, the way resume commands already get a root's `env` (`search/sources.ts`).
+- **The default home only.** Claude keeps its sign-in in its config folder: `~/.claude` unless `CLAUDE_CONFIG_DIR` points elsewhere. cmd always runs it with `~/.claude` (it sets nothing, and removes a `CLAUDE_CONFIG_DIR` the core may have inherited), so it uses the account the person signed in to with a plain `claude login`. Settings → AI shows that account (`claude auth status`). Several profiles (a home per account, picked per folder, as Jan's shell does) are a quirk of one setup, not something to build for (decided 2026-11-26): no profile picker.
 - **A key in the environment wins over the plan.** With `ANTHROPIC_API_KEY` set, Claude bills the key instead (Jan's wrapper blanks it for this reason: `ANTHROPIC_API_KEY= …`). cmd starts the CLI without it (and without `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock/Vertex switches), and checks every run's `init.apiKeySource`: anything but `"none"` stops the run with a message rather than quietly billing a key.
-- **Codex** is the same with `CODEX_HOME` (its ChatGPT sign-in, `codex login status`) and `OPENAI_API_KEY`; Gemini with its settings folder and `GEMINI_API_KEY`.
+- **Codex** is the same with its default home `~/.codex` (its ChatGPT sign-in, `codex login status`; `CODEX_HOME` removed) and `OPENAI_API_KEY`; Gemini with its settings folder and `GEMINI_API_KEY`.
 
 ### One-shot calls (names, summaries, the journal, notifications)
 
@@ -83,7 +83,7 @@ A plan's limits are the same ones the person's own agents use: cmd's journal hit
 - protocol `ai.ts`: `AI_PROVIDERS` gains CLI providers with `kind: "key" | "cli"`; status says found / signed in / switched on / limited.
 - core `ai/cli/`: `claude.ts`, `codex.ts`, `gemini.ts` (spawning, stream parsing, one-shot calls), behind the `Backend` and `runAgent` shapes `backends.ts` has, so features don't know which provider they got.
 - `tools/runner.ts`: caller tokens for in-core features, not only panes.
-- Settings → AI: the CLIs found, each profile with its account, the switch and its wording (copywriting skill), the per-feature table.
+- Settings → AI: the CLIs found, the account each is signed in to, the switch and its wording (copywriting skill), the per-feature table.
 
 ## Plan
 
