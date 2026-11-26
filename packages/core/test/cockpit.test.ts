@@ -410,6 +410,13 @@ describe("the global brief", () => {
     const closed = briefLines({ ...snap([]), workspaces: snap([]).workspaces.slice(0, 2) }, now);
     expect(briefDiff(keysOf(briefLines(snap([]), now)), closed)).toBe("- old-thing (not in git) was closed");
   });
+  it("tells a host's running workers (docs/66) as a count on its line, not as agents", () => {
+    const worker = (id: string, state: Agent["state"]) => agentOf({ id, name: id, parentId: "a1", rootId: "a1", spawn: { source: "claude-subagent" }, state } as Partial<Agent>);
+    const host = agentOf({ state: "done", stateSince: now - 60_000, rootId: "a1" } as Partial<Agent>);
+    const lines = briefLines(snap([host, worker("w1", "working"), worker("w2", "working"), worker("w3", "done")]), now);
+    expect(lines[0]!.text.split("\n").slice(1, 2)).toEqual(["  Claude “Parser”: done 1m · 2 workers running"]);
+    expect(briefDiff(keysOf(lines), briefLines(snap([host, worker("w1", "done"), worker("w2", "working"), worker("w3", "done")]), now))).toContain("done 1m · 1 worker running");
+  });
 });
 
 describe("the manager's prompt", () => {

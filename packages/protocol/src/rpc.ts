@@ -1,6 +1,6 @@
 // Core API over newline-delimited JSON-RPC 2.0 on a Unix socket; every method is reachable from the UI, the `cmd` CLI and MCP.
 
-import type { Agent, AgentId, AgentKind, AgentState, AppNotification, AppWindow, ClosedWindow, FileEntry, GitStatus, HookTarget, WorktreeChanges, Pane, PaneId, ProcessStat, RemotePairRequest, RemoteStatus, RemoteTheme, Workspace, WorkspaceId, WidgetEntry, WindowId, WindowTypeInfo } from "./model.ts";
+import type { Agent, AgentId, AgentKind, AgentState, AppNotification, AppWindow, ClosedWindow, FileEntry, GitStatus, HookTarget, WorktreeChanges, Pane, PaneId, ProcessStat, RemotePairRequest, RemoteStatus, RemoteTheme, Workspace, WorkspaceId, WidgetEntry, WindowId, WindowTypeInfo, WorkersMethods } from "./model.ts";
 import type { DataClassInfo, DataEvent, DataQuery, DataStats, NewDataEvent, SessionInfo, TurnRow, ViewQuery } from "./events.ts";
 import type { SettingKey, Settings } from "./settings.ts";
 import type { AiModel, AiPlanMethods, AiStatus } from "./ai.ts";
@@ -86,7 +86,7 @@ export interface Placement {
 }
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
-export interface Methods extends AiPlanMethods, JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, CockpitMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
+export interface Methods extends AiPlanMethods, JournalMethods, WorkersMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, CockpitMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
   /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). The app says `client: "app"` (plugins' rpc Caller). */
   "core.hello": { params: { client?: "app" }; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */

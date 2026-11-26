@@ -1,15 +1,17 @@
 // Agent Activity, a built-in window (docs/16-widgets.md): every agent in this
 // Workspace, or all of them, at a glance: who waits for you first, then who is
 // working, then what finished. Rows say what the sidebar says (fieldsOf), so
-// the two never disagree; a click goes to the agent's terminal. The counts are
+// the two never disagree; a click goes to the agent's terminal (a worker's host's; its
+// info button shows the worker itself, docs/66). The counts are
 // the title bar's status, and its menu switches the scope.
 
-import { Button, type DotState, List, ListRow, ListRowContent, ListRowEnd, ListRowIcon, Stack, Text, View, type IconName } from "@cmd/ui";
+import { Button, type DotState, ICON, IconButton, List, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Stack, Text, View, type IconName } from "@cmd/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { bucketOf, type Agent } from "@cmd/protocol";
+import { bucketOf, isWorker, workersRunning, type Agent } from "@cmd/protocol";
 import { newAgent, selectPane } from "../../lib/actions.ts";
 import { cmd } from "../../lib/bridge.ts";
 import { fieldsOf, whereOf, type SidebarRow } from "../../lib/model.ts";
+import { showWorker } from "../../shell/menus.ts";
 import { showWorkspace } from "../../shell/workspaces.tsx";
 import { useStore } from "../../lib/store.ts";
 import type { WindowViewProps } from "../registry.ts";
@@ -18,10 +20,11 @@ import { shortAgo } from "../../components/SidebarRows.tsx";
 
 /** Waiting for you, then working, then the rest; most recent first within each. */
 const RANK = { needs: 0, working: 1, unseen: 2, rest: 3 } as const;
-function rank(a: Agent): number {
-  const b = bucketOf(a);
+function rank(a: Agent, agents: Agent[]): number {
+  const b = bucketOf(a, agents);
   if (b === "needs") return RANK.needs;
-  if (a.state === "working" || a.state === "starting") return RANK.working;
+  // A host done while its workers run works on (docs/66).
+  if (a.state === "working" || a.state === "starting" || workersRunning(a, agents)) return RANK.working;
   return b === "unseen" ? RANK.unseen : RANK.rest;
 }
 
@@ -44,7 +47,7 @@ export function AgentActivity({ win }: WindowViewProps) {
       if (a.parentId && ids.has(a.parentId)) children.set(a.parentId, [...(children.get(a.parentId) ?? []), a]);
       else roots.push(a);
     }
-    const order = (x: Agent, y: Agent) => rank(x) - rank(y) || y.stateSince - x.stateSince;
+    const order = (x: Agent, y: Agent) => rank(x, shown) - rank(y, shown) || y.stateSince - x.stateSince;
     roots.sort(order);
     for (const list of children.values()) list.sort(order);
     return { roots, children };
@@ -72,25 +75,32 @@ export function AgentActivity({ win }: WindowViewProps) {
   };
 
   const lines: ActivityLine[] = [];
-  const add = (a: Agent, depth: number) => {
-    const r: SidebarRow = { key: a.id, pane: a.paneId ? (s.panes.get(a.paneId) ?? null) : null, win: null, agent: a, children: [], urgent: null };
-    const f = fieldsOf(r, undefined, now);
+  const rowOf = (a: Agent): SidebarRow => ({ key: a.id, pane: a.paneId ? (s.panes.get(a.paneId) ?? null) : null, win: null, agent: a, children: [], urgent: null });
+  const add = (a: Agent, depth: number, parent?: Agent) => {
+    const kids = children.get(a.id) ?? [];
+    // Its children as rows, for a host's summary of its workers ("Done · 2 workers running").
+    const f = fieldsOf({ ...rowOf(a), children: kids.map(rowOf) }, undefined, now);
     const sp = s.workspaces.get(a.workspaceId);
-    const where = whereOf(a.git, a.cwd, sp);
+    // A worker's place only where it isn't its parent's (its own worktree).
+    const where = !parent || (parent.git?.top ?? parent.cwd) !== (a.git?.top ?? a.cwd) ? whereOf(a.git, a.cwd, sp) : null;
+    const worker = isWorker(a);
     lines.push({
       key: a.id,
       depth,
       icon: f.icon,
       light: f.light,
       name: f.name,
+      kind: worker && f.kind !== "general-purpose" ? f.kind : undefined,
       status: f.status?.text,
-      place: [scope === "all" ? sp?.name : undefined, where?.text].filter(Boolean).join(" · "),
+      place: [scope === "all" && depth === 0 ? sp?.name : undefined, where?.text].filter(Boolean).join(" · "),
       placeTip: where?.tip,
       time: shortAgo(a.stateSince, now),
       needs: bucketOf(a) === "needs",
+      failed: worker && a.state === "failed",
       onClick: () => go(a),
+      onInfo: worker ? () => showWorker(a.id) : undefined,
     });
-    for (const c of children.get(a.id) ?? []) add(c, depth + 1);
+    for (const c of kids) add(c, depth + 1, a);
   };
   for (const a of roots) add(a, 0);
 
@@ -105,13 +115,19 @@ export interface ActivityLine {
   icon: IconName;
   light?: DotState;
   name: ReactNode;
+  /** A worker's type ("Explore"), dim after its name. */
+  kind?: string;
   status?: ReactNode;
   place: string;
   placeTip?: string;
   time: string;
   /** Waiting for you: its status in the needs tone. */
   needs: boolean;
+  /** A worker that failed: its status in the danger tone (it doesn't wait for you: its host reads the error). */
+  failed?: boolean;
   onClick: () => void;
+  /** A worker's details (Show Worker), from a button on hover. */
+  onInfo?: () => void;
 }
 
 /** The list, drawn (AgentActivity.story.tsx shows every state). */
@@ -133,7 +149,7 @@ export function AgentActivityView({ lines, scope, onNew }: { lines: ActivityLine
             onClick={l.onClick}
           >
             <ListRowIcon icon={l.icon} light={l.light} />
-            <ListRowContent title={l.name} tone={l.needs ? "needs" : undefined} detail={l.status} />
+            <ListRowContent title={l.name} kind={l.kind} tone={l.needs ? "needs" : l.failed ? "danger" : undefined} detail={l.status} />
             <ListRowEnd>
               <Stack gap={0} align="end">
                 <span data-tip={l.placeTip}>
@@ -146,6 +162,11 @@ export function AgentActivityView({ lines, scope, onNew }: { lines: ActivityLine
                 </Text>
               </Stack>
             </ListRowEnd>
+            {l.onInfo && (
+              <ListRowActions>
+                <IconButton size="sm" icon="info" iconSize={ICON.disclosure} label="Show Worker" onClick={l.onInfo} />
+              </ListRowActions>
+            )}
           </ListRow>
         ))}
       </List>

@@ -157,7 +157,7 @@ describe("agent runs", () => {
     await expect(core.ai.agent({ tier: "smart", purpose: "cockpit", system: "s", messages: [user("[limit] hi")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} })).rejects.toThrow(/session limit; it resets/);
     const st = core.ai.status().plans!["claude-code"];
     expect(st.state).toBe("limited");
-    expect(st.limit).toMatchObject({ window: "five_hour", resetsAt: 1795677600_000 });
+    expect(st.limit).toMatchObject({ window: "five_hour", resetsAt: 4102444800_000 });
     expect(st.used).toMatchObject({ five_hour: 1, seven_day: 0.19 });
     expect(core.ai.ready("cockpit")).toBe(false);
     const before = runs().length;

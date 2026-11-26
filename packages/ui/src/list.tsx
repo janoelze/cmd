@@ -228,12 +228,16 @@ export function ListRowIcon(p: { icon: IconLike; light?: DotState; tone?: DotSta
   return <Mark {...p} />;
 }
 
-/** A row's text: the title, `place` after it (dim, gives way first; one-line rows), or a `detail` line under it (makes the row two lines; `tone` colours it). */
-export function ListRowContent({ title, place, detail, tone, mono }: { title: ReactNode; place?: ReactNode; detail?: ReactNode; tone?: "needs" | "danger"; mono?: boolean }) {
+/**
+ * A row's text: the title, `place` after it (dim, gives way first; one-line rows), or a `detail` line under it (makes the row two lines; `tone` colours it).
+ * `kind`: what it is, a dim word after the title that stays when there is a detail (a worker's type, "Explore").
+ */
+export function ListRowContent({ title, kind, place, detail, tone, mono }: { title: ReactNode; kind?: ReactNode; place?: ReactNode; detail?: ReactNode; tone?: "needs" | "danger"; mono?: boolean }) {
   return (
     <div className="ui-list-row-content" data-tone={tone}>
       <div className="ui-list-row-title">
         <span className={cls("ui-list-row-name", mono && "mono")}>{title}</span>
+        {kind != null && <span className="ui-list-row-place">{kind}</span>}
         {detail == null && place != null && <span className="ui-list-row-place">{place}</span>}
       </div>
       {detail != null && <div className="ui-list-row-detail">{detail}</div>}

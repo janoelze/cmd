@@ -73,7 +73,8 @@ const say = (text) => {
   out({ type: "assistant", message: { id, role: "assistant", content: [{ type: "text", text }] }, ...meta });
 };
 const result = (r) => out({ type: "result", subtype: "success", is_error: false, num_turns: step, session_id: session, total_cost_usd: 0.0003, usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 }, ...r });
-const limits = (status) => ({ type: "rate_limit_event", rate_limit_info: { status, resetsAt: 1795677600, rateLimitType: "five_hour", overageStatus: "rejected", isUsingOverage: false, unifiedWindows: { five_hour: { utilization: status === "rejected" ? 1 : 0.04, resetsAt: 1795677600, status }, seven_day: { utilization: 0.19, resetsAt: 1796173200, status: "allowed" } } }, uuid: "u", session_id: session });
+// resetsAt: far ahead, so a limited plan stays limited whenever the tests run (the real event's was 1795677600, docs/65).
+const limits = (status) => ({ type: "rate_limit_event", rate_limit_info: { status, resetsAt: 4102444800, rateLimitType: "five_hour", overageStatus: "rejected", isUsingOverage: false, unifiedWindows: { five_hour: { utilization: status === "rejected" ? 1 : 0.04, resetsAt: 4102444800, status }, seven_day: { utilization: 0.19, resetsAt: 1796173200, status: "allowed" } } }, uuid: "u", session_id: session });
 
 /** An MCP client for the configured server: initialize, list, call. */
 function mcp() {

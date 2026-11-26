@@ -1,5 +1,6 @@
 // The Agent Activity window with
-// stand-in agents: one waiting, two working with a subagent, some finished; every
+// stand-in agents: one waiting, two working (one with workers: running, in
+// their own worktree, failed), some finished; every
 // workspace; none; every size.
 
 import { AllSizes, RefWindow, type SizeName } from "../../reference/RefWindow.tsx";
@@ -10,8 +11,10 @@ const line = (key: string, name: string, light: ActivityLine["light"], status: s
 
 const LINES = [
   line("a", "Claude · window design", "needs", "Wants to run pnpm e2e", "cmd-migrate-widgets", "2m", 0, true),
-  line("b", "Claude · session names", "working", "Editing packages/core/src/agents/tracker.ts", "cmd-session-names", "now"),
-  line("c", "Explore · find the tracker's callers", "working", "Searching", "cmd-session-names", "now", 1),
+  line("b", "Claude · session names", "working", "Done · 2 of 3 workers running", "cmd-session-names", "now"),
+  { ...line("c", "Find the tracker's callers", "working", "Grep “tracker” in packages", "", "now", 1), kind: "Explore", onInfo: noop },
+  { ...line("c2", "Build the worker sheet", "working", "Working…", "subagents-ui", "1m", 1), onInfo: noop },
+  { ...line("c3", "Run the e2e suite", "off", "Failed: API Error: 529 Overloaded", "", "3m", 1), failed: true, onInfo: noop },
   line("d", "Codex · sqlite viewer", "working", "Running the tests", "cmd-sqlite", "4m"),
   line("e", "Claude · release notes", "done", "Done: wrote the 0.23 notes", "cmd", "1h"),
   line("f", "Claude · triage crashes", undefined, undefined, "cmd", "3h"),

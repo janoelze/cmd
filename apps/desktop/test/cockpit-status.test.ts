@@ -35,6 +35,16 @@ describe("statusOf", () => {
     expect(quiet!.quiet).toBe("2 terminals");
   });
 
+  it("shows a host whose turn ended as working while its workers (docs/66) run, the workers not on lines of their own", () => {
+    const worker = (id: string, state: Agent["state"]) => agent(id, "b", { parentId: "Host", rootId: "Host", depth: 1, spawn: { source: "claude-subagent" } as Agent["spawn"], state });
+    const host = agent("Host", "b", { state: "done", stateSince: NOW - MIN });
+    const source = { workspaces: new Map([ws("b", "busy")].map((w) => [w.id, w])), agents: new Map([host, worker("w1", "working"), worker("w2", "done")].map((a) => [a.id, a])), panes: new Map(), windows: new Map() };
+    const [busy] = statusOf(source, NOW);
+    expect(busy!.lines.map((l) => [l.name, l.state, l.light])).toEqual([["Host", "working · 1 worker", "working"]]);
+    source.agents.set("w1", worker("w1", "done"));
+    expect(statusOf(source, NOW)[0]!.lines.map((l) => [l.state, l.light])).toEqual([["done 1 min", "unseen"]]);
+  });
+
   it("says states and times short", () => {
     expect(agentLine(agent("x", "a", { state: "done", stateSince: NOW - 4 * MIN }), NOW)).toBe("done 4 min");
     expect(until(NOW + 9 * MIN, NOW)).toBe("in 9 min");

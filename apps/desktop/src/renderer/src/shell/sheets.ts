@@ -1,9 +1,10 @@
 // What sits over the board: one sheet at a time (the command palette, a picker, onboarding,
-// What's New, Feedback, the Task Manager), opened by commands from anywhere
+// What's New, Feedback, the Task Manager, a worker's details), opened by commands from anywhere
 // and closed by ⌘W. A sheet that shouldn't interrupt (What's New after a launch) waits its turn
 // behind the one open. Onboarding's steps count as seen when it goes, done or not.
 
 import { useSyncExternalStore } from "react";
+import type { AgentId } from "@cmd/protocol";
 import type { Release } from "../../../shared/changelog.ts";
 import { cmd } from "../lib/bridge.ts";
 import type { QuickPending } from "./quick/quick.ts";
@@ -18,6 +19,8 @@ export type Sheet =
   | { kind: "whatsNew"; releases: Release[] }
   | { kind: "feedback" }
   | { kind: "taskManager" }
+  /** A Claude worker's details (WorkerSheet.tsx, docs/66). */
+  | { kind: "worker"; agentId: AgentId }
   /** A Quick Command that asks for values or a yes before it runs (docs/58). */
   | { kind: "quick"; pending: QuickPending };
 

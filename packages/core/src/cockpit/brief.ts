@@ -6,7 +6,7 @@
 // workspace has a key without times, so a turn hears only about workspaces that really changed.
 
 import type { ActionRun, Agent, Method, Pane, Params, Result, Workspace, WorkspaceId } from "@cmd/protocol";
-import { kindLabel } from "@cmd/protocol";
+import { isWorker, kindLabel, workersRunning } from "@cmd/protocol";
 
 /** What the brief is made from, read in one go (gather). */
 export interface BriefSnapshot {
@@ -86,7 +86,9 @@ export async function gather(call: <M extends Method>(m: M, p: Params<M>) => Pro
 /** Each open workspace's line, busiest first (anything needing the person, then by last activity). */
 export function briefLines(s: BriefSnapshot, now = Date.now()): BriefLine[] {
   const lines = s.workspaces.map((ws): BriefLine & { last: number; needs: boolean } => {
-    const agents = s.agents.filter((a) => a.workspaceId === ws.id && a.state !== "exited");
+    // Workers (docs/66) are told as a count on their host's line, not as agents of their own.
+    const agents = s.agents.filter((a) => a.workspaceId === ws.id && a.state !== "exited" && !isWorker(a));
+    const workers = new Map(agents.map((a) => [a.id, workersRunning(a, s.agents)]));
     const panes = s.panes.filter((p) => p.workspaceId === ws.id);
     const runs = s.runs.get(ws.id) ?? [];
     const running = panes.filter((p) => !p.agentId && p.exitCode === null && p.foreground && !SHELLS.test(p.foreground) && !runs.some((r) => r.run.paneId === p.id));
@@ -96,7 +98,8 @@ export function briefLines(s: BriefSnapshot, now = Date.now()): BriefLine[] {
     const head = `${ws.name} (${where})`;
     const agentText = agents.map((a) => {
       const doing = a.state === "working" ? oneLine(a.detail) : a.state === "needs_input" ? oneLine(a.detail ?? a.lastMessage) : "";
-      return `${agentName(a)}: ${STATE[a.state] ?? a.state} ${span(a.stateSince, now)}${doing ? ` · ${doing}` : ""}`;
+      const w = workers.get(a.id)!;
+      return `${agentName(a)}: ${STATE[a.state] ?? a.state} ${span(a.stateSince, now)}${w ? ` · ${w} ${w === 1 ? "worker" : "workers"} running` : ""}${doing ? ` · ${doing}` : ""}`;
     });
     const serving = runs.map((r) => `${r.name}${r.run.url ? ` at ${r.run.url}` : ""}`);
     const cmds = running.map((p) => p.foreground);
@@ -110,7 +113,7 @@ export function briefLines(s: BriefSnapshot, now = Date.now()): BriefLine[] {
       ...(headline ? [`  today: ${oneLine(headline, 160)}`] : []),
     ].join("\n");
     // What counts as a change: not the times, nor what a working agent is on this minute.
-    const key = [head, ...agents.map((a) => `${a.id}:${a.name}:${a.state}`), ...serving, ...cmds, headline ?? ""].join("|");
+    const key = [head, ...agents.map((a) => `${a.id}:${a.name}:${a.state}:${workers.get(a.id)}`), ...serving, ...cmds, headline ?? ""].join("|");
     return { id: ws.id, name: ws.name, quiet, key, text, last, needs: agents.some((a) => a.state === "needs_input" || a.state === "failed") };
   });
   const sorted = lines.sort((a, b) => Number(b.needs) - Number(a.needs) || b.last - a.last).map(({ last: _l, needs: _n, ...l }) => l);

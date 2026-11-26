@@ -60,6 +60,8 @@ export interface ActivityTool {
   /** tool.end: false when the call failed or was denied. */
   ok?: boolean;
   durationMs?: number;
+  /** A call that launches a subagent (Claude's Agent tool): what it asked for (docs/66). */
+  launch?: { description?: string; prompt?: string; agentType?: string; model?: string; background?: boolean };
 }
 
 export interface ActivityEvent {
@@ -81,12 +83,21 @@ export interface ActivityEvent {
   turnId?: string;
   /** Fired inside a subagent: its id. */
   subagent?: string;
+  /** Fired inside a subagent: its type ("general-purpose"); none for the agent's own helpers (docs/66). */
+  subagentType?: string;
   /** Prompt, final message, question, error or anomaly, by kind. */
   text?: string;
   /** prompt: sent by the agent itself, not typed (a finished background task reporting back). */
   auto?: boolean;
   /** stop: work the agent left running in the background (subagents, shells), by description. */
   background?: string[];
+  /** stop: the subagents among it (Claude's background_tasks of type "subagent"), docs/66. */
+  workers?: { id: string; description?: string; agentType?: string }[];
+  /**
+   * prompt: a subagent's task notification (Claude's `<task-notification>` prompt, docs/66): which
+   * worker ended or was resumed, how, and what it answered. Still an auto prompt that opens a turn.
+   */
+  notify?: { id: string; status: "completed" | "failed" | "killed" | "resumed"; toolUseId?: string; summary?: string; result?: string };
   tool?: ActivityTool;
   cwd?: string;
   transcriptPath?: string;

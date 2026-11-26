@@ -4,17 +4,29 @@
 
 import { Chip, Highlight, ICON, IconButton, iconOrImage, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Text, Twisty, TwistySpace } from "@cmd/ui";
 import { memo, type ReactNode } from "react";
-import type { ClosedWindow, PaneId, SearchHit, WindowId } from "@cmd/protocol";
+import { isWorker, type Agent, type ClosedWindow, type GitPlace, type PaneId, type SearchHit, type WindowId } from "@cmd/protocol";
 import { usePersisted, useStoreValue } from "../lib/store.ts";
 import { DirtyDot, Slot } from "./Slot.tsx";
 import { useFields } from "../shell/TileTitle.tsx";
-import { ago, cleanTitle, labelOf, project, shortPath, whereOf, windowIdOf, type SidebarRow } from "../lib/model.ts";
+import { showWorker } from "../shell/menus.ts";
+import { ago, cleanTitle, isActive, labelOf, project, shortPath, whereOf, windowIdOf, type SidebarRow } from "../lib/model.ts";
 import { RemoteBadge } from "./Remote.tsx";
 import { typeFor } from "../windows/registry.ts";
 import { countRender } from "../lib/perf.ts";
 
 /** "2h ago" → "2h": the column is narrow. */
 export const shortAgo = (ts: number, now: number) => ago(ts, now).replace(/ ago$/, "");
+
+/** The checkout (else folder) something works in: a child's chip shows only where its parent's differs. */
+const placeOf = (x: { git?: GitPlace | null; cwd: string }) => x.git?.top ?? x.cwd;
+
+/** A finished worker's tooltip: its answer or error, cut short. */
+function workerTip(a: Agent): string | undefined {
+  const said = a.state === "done" || a.state === "failed" ? a.lastMessage : null;
+  if (!said) return undefined;
+  const text = said.replace(/\s+/g, " ").trim();
+  return text.length > 280 ? text.slice(0, 279) + "…" : text;
+}
 
 /** Memoised: the Navigator re-renders with every store change, its rows only when theirs does. */
 export const SessionRow = memo(function SessionRow(props: {
@@ -40,7 +52,9 @@ export const SessionRow = memo(function SessionRow(props: {
   const setOpen = (o: boolean) => setCollapsed((c) => (o ? c.filter((k) => k !== row.key) : [...c, row.key].slice(-200)));
   const f = useFields(row, now)!;
   const kids = props.flat ? [] : row.children;
-  const doneKids = kids.filter((c) => c.agent && ["done", "exited"].includes(c.agent.state)).length;
+  // Collapsed, a row says how many of its children still run, else how many finished.
+  const runningKids = kids.filter((c) => c.agent && isActive(c.agent)).length;
+  const doneKids = kids.filter((c) => c.agent && ["done", "exited", "failed"].includes(c.agent.state)).length;
   const winId = windowIdOf(row);
   const isSel = !!winId && winId === selected;
   // Agents and terminals that want you get a second line for their status;
@@ -48,8 +62,13 @@ export const SessionRow = memo(function SessionRow(props: {
   const tall = !!(f.light || f.tone);
   const workspaceId = row.agent?.workspaceId ?? row.pane?.workspaceId;
   const workspace = useStoreValue((s) => (workspaceId ? s.workspaces.get(workspaceId) : undefined));
+  const parent = useStoreValue((s) => (row.agent?.parentId ? s.agents.get(row.agent.parentId) : undefined));
   const item = row.agent ?? row.pane;
-  const where = tall && depth === 0 && !row.win && item ? whereOf(item.git, item.cwd, workspace) : null;
+  // Where it works, against its workspace; a child's only where it differs from its parent's (a worker in its own worktree).
+  const where = tall && !row.win && item && (depth === 0 || !parent || placeOf(item) !== placeOf(parent)) ? whereOf(item.git, item.cwd, workspace) : null;
+  const worker = isWorker(row.agent) ? row.agent : null;
+  // A worker's type says what it is ("Explore"); the default one says nothing.
+  const kind = worker && f.kind && f.kind !== "general-purpose" ? f.kind : undefined;
 
   return (
     <>
@@ -67,6 +86,9 @@ export const SessionRow = memo(function SessionRow(props: {
         aria-expanded={kids.length > 0 ? open : undefined}
         onClick={() => onSelect(row)}
         onContextMenu={() => props.onMenu(row)}
+        // A worker's result or error, at a glance; Show Worker has the rest.
+        tip={worker ? workerTip(worker) : undefined}
+        data-tip-side={worker ? "right" : undefined}
       >
         {kids.length > 0 ? <Twisty open={open} onToggle={() => setOpen(!open)} /> : (props.gutter || depth > 0) && <TwistySpace />}
         <ListRowIcon icon={iconOrImage(f.icon, f.iconUrl, ICON.small)} light={f.light} tone={f.tone} />
@@ -77,15 +99,17 @@ export const SessionRow = memo(function SessionRow(props: {
               <DirtyDot on={!!f.dirty} />
             </>
           }
+          kind={kind}
           place={f.place}
           // Status if there is one ("does this need me?"), else Place ("which one is it?").
           detail={tall ? <Slot value={f.status} fallback={f.place ? { text: f.place } : undefined} /> : undefined}
-          tone={(f.light ?? f.tone) === "needs" ? "needs" : undefined}
+          // A failed worker says so in red, but quietly: its host reads the error and goes on.
+          tone={(f.light ?? f.tone) === "needs" ? "needs" : worker?.state === "failed" ? "danger" : undefined}
         />
         <ListRowEnd>
           {kids.length > 0 && !open && (
             <Text size="2xs" tone="dim">
-              {doneKids}/{kids.length}
+              {runningKids ? `${runningKids} running` : `${doneKids}/${kids.length}`}
             </Text>
           )}
           <RemoteBadge id={winId} compact />
@@ -101,6 +125,7 @@ export const SessionRow = memo(function SessionRow(props: {
               ⌘{shortcut}
             </Text>
           )}
+          {worker && <IconButton size="sm" icon="info" iconSize={ICON.disclosure} label="Show Worker" onClick={() => showWorker(worker.id)} />}
           {winId && (
             <IconButton
               size="sm"

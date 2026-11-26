@@ -1,6 +1,6 @@
 // View-model helpers: sidebar rows, agent trees, labels.
 
-import { bucketOf, kindLabel, needsAttention, placeAgainst, type Agent, type AppWindow, type Attention, type MagicStatus, type Pane, type GitPlace, type PaneId, type Workspace, type WorkspaceId } from "@cmd/protocol";
+import { bucketOf, isActive, isWorker, kindLabel, needsAttention, placeAgainst, type Agent, type AppWindow, type Attention, type MagicStatus, type Pane, type GitPlace, type PaneId, type Workspace, type WorkspaceId } from "@cmd/protocol";
 import type { DotState, IconName } from "@cmd/ui";
 import type { State } from "./store.ts";
 import { typeFor, viewFor } from "../windows/registry.ts";
@@ -47,8 +47,10 @@ export function inWorkspace(s: State, workspaceId: WorkspaceId = s.workspaceId):
 export function workspaceAttention(s: Pick<State, "agents" | "panes" | "windows">): Map<WorkspaceId, "needs" | "unseen"> {
   const out = new Map<WorkspaceId, "needs" | "unseen">();
   const mark = (id: WorkspaceId, v: "needs" | "unseen") => out.get(id) !== "needs" && out.set(id, v);
-  for (const a of s.agents.values()) {
-    if (needsAttention(a)) mark(a.workspaceId, bucketOf(a) === "needs" ? "needs" : "unseen");
+  const all = [...s.agents.values()];
+  for (const a of all) {
+    const b = bucketOf(a, all);
+    if (b !== "rest") mark(a.workspaceId, b);
   }
   for (const p of s.panes.values()) if (p.attention && !p.agentId) mark(p.workspaceId, p.attention.urgent ? "needs" : "unseen");
   for (const w of s.windows.values()) {
@@ -107,6 +109,8 @@ export function buildRows(s: State): SidebarRow[] {
 
 function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRow[] {
   const agents = [...s.agents.values()];
+  // A host done while its workers run isn't done yet (docs/66).
+  const bucket = (a: Agent | null) => bucketOf(a, agents);
   const childrenOf = new Map<string, Agent[]>();
   for (const a of agents) if (a.parentId && s.agents.has(a.parentId)) {
     childrenOf.set(a.parentId, [...(childrenOf.get(a.parentId) ?? []), a]);
@@ -118,7 +122,7 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
       : [];
     let urgent = agent;
     for (const c of children) {
-      if (c.urgent && (!urgent || RANK[bucketOf(c.urgent)] < RANK[bucketOf(urgent)])) urgent = c.urgent;
+      if (c.urgent && (!urgent || RANK[bucket(c.urgent)] < RANK[bucket(urgent)])) urgent = c.urgent;
     }
     return intern({ key: agent?.id ?? pane!.id, pane, win: null, agent, children, urgent });
   };
@@ -147,8 +151,8 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
     const ga = isGlanceable(a.win);
     const gb = isGlanceable(b.win);
     if (ga !== gb) return ga ? 1 : -1;
-    const ba = RANK[bucketOf(a.urgent)];
-    const bb = RANK[bucketOf(b.urgent)];
+    const ba = RANK[bucket(a.urgent)];
+    const bb = RANK[bucket(b.urgent)];
     if (ba !== bb) return ba - bb;
     if (ba === RANK.rest) return activity(b) - activity(a);
     return a.urgent!.stateSince - b.urgent!.stateSince;
@@ -177,7 +181,12 @@ export function needsYou(r: SidebarRow): boolean {
 
 /** Has news you haven't seen: an agent's, a terminal's or another window's attention marker. */
 export function wantsYou(r: SidebarRow): boolean {
-  return !!r.pane && ((!!r.agent && needsAttention(r.agent)) || (!r.agent && !!r.pane.attention)) || !!windowAttention(r.win);
+  return !!r.pane && ((!!r.agent && needsAttention(r.agent, treeOf(r))) || (!r.agent && !!r.pane.attention)) || !!windowAttention(r.win);
+}
+
+/** The agents in a row's subtree, its own included. */
+function treeOf(r: SidebarRow): Agent[] {
+  return [...(r.agent ? [r.agent] : []), ...r.children.flatMap(treeOf)];
 }
 
 /**
@@ -296,19 +305,25 @@ export function fieldsOf(r: SidebarRow, live: LiveStatus | undefined, now: numbe
     const generic = !t || GENERIC_TITLES.has(t.toLowerCase()) || t === p?.foreground || isProgramPath(t);
     const cwd = p?.cwd ?? a?.cwd;
     const attn = p?.attention ?? null;
+    const worker = isWorker(a);
+    // A host whose own turn is over while its workers go on isn't finished (docs/66).
+    const team = a && !worker ? workersOf(r.children) : null;
+    const waiting = !!team?.running && (a!.state === "done" || a!.state === "idle") && bucketOf(a) !== "needs";
     f = {
       // cmd's name for it (docs/32-session-names.md), else its kind while cmd's is on
       // the way; without AI naming, its terminal title, last prompt or spawn prompt.
+      // A worker is named by its launch's description, else its type.
       name: a
-        ? (a.name ?? (cmdNames ? null : ((!generic ? t : null) ?? a.lastPrompt ?? a.spawn.prompt)) ?? kindLabel(a.kind))
+        ? (a.name ?? (worker ? (a.spawn.agentType ?? null) : null) ?? (cmdNames ? null : ((!generic ? t : null) ?? a.lastPrompt ?? a.spawn.prompt)) ?? kindLabel(a.kind))
         : (!generic ? t : null) || p?.foreground || "Terminal",
-      kind: p?.foreground || a?.kind || "terminal",
+      // A worker's kind is its type ("Explore"), not its host's program.
+      kind: worker ? (a!.spawn.agentType ?? undefined) : p?.foreground || a?.kind || "terminal",
       // An agent's place is where it works: its worktree, when it moved out of its cwd's checkout (docs/35).
       place: a?.git && !(cwd === a.git.top || cwd?.startsWith(a.git.top + "/")) ? shortPath(a.git.top) : cwd ? shortPath(cwd) : undefined,
       // A terminal's attention marker (a bell, a notification, a finished command;
       // see packages/core/src/notifications/center.ts) shows like an agent's state until seen.
-      status: a ? agentStatus(a, now) : attn ? { text: attn.text, key: `attention:${attn.kind}` } : undefined,
-      light: a ? ledOf(a) : undefined,
+      status: a ? (waiting ? hostStatus(a, team!) : worker ? workerStatus(a, now) : agentStatus(a, now)) : attn ? { text: attn.text, key: `attention:${attn.kind}` } : undefined,
+      light: a ? (waiting ? "working" : ledOf(a)) : undefined,
       tone: !a && attn ? (attn.urgent ? "needs" : "unseen") : undefined,
       icon: "terminal-window",
     };
@@ -346,6 +361,43 @@ export function agentStatus(a: Agent, now: number): { text: string; key: string 
     }
   })();
   return { text, key: a.state };
+}
+
+export { isActive };
+
+/** A host's workers (docs/66) among its rows below it, nested ones too: how many there are and how many still run. */
+export function workersOf(children: SidebarRow[]): { running: number; total: number } {
+  let running = 0;
+  let total = 0;
+  for (const a of children.flatMap(treeOf)) {
+    if (!isWorker(a)) continue;
+    total++;
+    if (isActive(a)) running++;
+  }
+  return { running, total };
+}
+
+/** "3 workers running", "2 of 3 workers running". */
+export function workersText({ running, total }: { running: number; total: number }): string {
+  if (running === total) return `${running} ${running === 1 ? "worker" : "workers"} running`;
+  return `${running} of ${total} workers running`;
+}
+
+/** A host whose turn is over while its workers run: "Done · 3 workers running". */
+function hostStatus(a: Agent, team: { running: number; total: number }): { text: string; key: string } {
+  return { text: a.state === "done" ? `Done · ${workersText(team)}` : workersText(team), key: "workers" };
+}
+
+/** A worker's line: what it does, asks, or how it ended ("Failed: …", "Stopped"). */
+export function workerStatus(a: Agent, now: number): { text: string; key: string } {
+  switch (a.state) {
+    case "failed":
+      return { text: a.detail ? `Failed: ${a.detail}` : "Failed", key: a.state };
+    case "exited":
+      return { text: a.detail ?? "Stopped", key: a.state };
+    default:
+      return agentStatus(a, now);
+  }
 }
 
 /** An agent's status light (StatusDot's agent states). Terminals without an agent show their icon. */

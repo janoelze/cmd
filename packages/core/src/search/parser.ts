@@ -170,7 +170,8 @@ export function cleanClaudePrompt(text: string): string {
   return r.trim();
 }
 
-export function parseClaude(text: TranscriptText, path: string, out?: ConversationEntry[]): SessionDocument | null {
+/** `sidechain`: the transcript is a worker's own (docs/66), every line of it a sidechain one. */
+export function parseClaude(text: TranscriptText, path: string, out?: ConversationEntry[], opts: { sidechain?: boolean } = {}): SessionDocument | null {
   const doc: SessionDocument = {
     id: (path.split(/[\\/]/).pop() ?? "").replace(/\.jsonl$/, ""),
     agent: "claude",
@@ -196,7 +197,7 @@ export function parseClaude(text: TranscriptText, path: string, out?: Conversati
       return;
     }
     // Subagent internals and injected meta messages aren't part of the conversation.
-    if (o.isSidechain === true || o.isMeta === true) return;
+    if ((o.isSidechain === true && !opts.sidechain) || o.isMeta === true) return;
     readCommonMetadata(o, doc);
 
     const message = o.message;

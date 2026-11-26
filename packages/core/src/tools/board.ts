@@ -4,7 +4,7 @@
 // windows goes out wrapped and labelled with where it came from: it is data, never
 // instructions (Guardrails, untrusted content).
 
-import type { Agent, AppWindow, Pane, WindowId, Workspace } from "@cmd/protocol";
+import { isWorker, type Agent, type AppWindow, type Pane, type WindowId, type Workspace } from "@cmd/protocol";
 
 /** Window ids ↔ the short refs the model uses; kept with the conversation, so a ref never changes meaning. */
 export class Refs {
@@ -69,7 +69,14 @@ export function agentLine(a: Agent): string {
   const name = a.name ? ` "${a.name}"` : "";
   const branch = a.git?.linked && a.git.branch ? ` on ${a.git.branch}` : "";
   const doing = a.state === "working" ? oneLine(a.detail) : a.state === "needs_input" ? oneLine(a.detail ?? a.lastMessage) : oneLine(a.lastMessage, 120);
-  return `${a.kind}${name}${branch}: ${a.state} for ${ago(a.stateSince)}${doing ? ` · ${doing}` : ""}`;
+  // A Claude worker (docs/66) by its name and type: "worker "Find the callers" (Explore)".
+  const who = isWorker(a) ? `worker${name}${a.spawn.agentType ? ` (${a.spawn.agentType})` : ""}` : `${a.kind}${name}`;
+  return `${who}${branch}: ${a.state} for ${ago(a.stateSince)}${doing ? ` · ${doing}` : ""}`;
+}
+
+/** An agent's workers (docs/66), each on a line under its terminal's, indented by depth. */
+function workerLines(agent: Agent, agents: Agent[], indent = "  "): string[] {
+  return agents.filter((a) => a.parentId === agent.id).flatMap((w) => [`${indent}${agentLine(w)}`, ...workerLines(w, agents, indent + "  ")]);
 }
 
 /** The `look` snapshot: the workspace, then each window with its ref. Small enough for every turn. */
@@ -88,11 +95,11 @@ export function look(b: BoardState, refs: Refs): string {
     const parts = [`${ref} ${w.kind}`, `"${oneLine(w.title, 80)}"`];
     if (w.id === selected) parts.push("[selected]");
     const pane = w.kind === "terminal" ? b.panes.find((p) => p.id === w.id) : undefined;
+    const agent = pane?.agentId ? b.agents.find((a) => a.id === pane.agentId) : undefined;
     if (pane) {
       const dir = where(ws.root, pane.cwd);
       if (dir) parts.push(`in ${dir}`);
       if (pane.git?.linked && pane.git.branch) parts.push(`on ${pane.git.branch}`);
-      const agent = pane.agentId ? b.agents.find((a) => a.id === pane.agentId) : undefined;
       if (agent) parts.push(`· agent ${agentLine(agent)}`);
       else parts.push(pane.foreground && !/^-?(zsh|bash|fish|sh)$/.test(pane.foreground) ? `· running ${pane.foreground}` : "· at its prompt");
       if (pane.exitCode !== null) parts.push(`· exited ${pane.exitCode}`);
@@ -102,6 +109,7 @@ export function look(b: BoardState, refs: Refs): string {
       if (p) parts.push(`· ${p.startsWith("/") ? where(ws.root, p) || "." : p}`);
     }
     lines.push(parts.join(" "));
+    if (agent) lines.push(...workerLines(agent, b.agents));
   }
   return lines.join("\n");
 }

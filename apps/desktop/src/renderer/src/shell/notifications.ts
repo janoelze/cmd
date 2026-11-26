@@ -115,7 +115,7 @@ export function useDock(): void {
   const windows = useStoreValue((s) => s.windows);
   const badge = useStoreValue((s) => s.settings.settings["notifications.dockBadge"]);
   const attention = useMemo(
-    () => [...agents.values()].filter(needsAttention).length + [...panes.values()].filter((p) => p.attention && !p.agentId).length + [...windows.values()].filter((w) => windowAttention(w)).length,
+    () => [...agents.values()].filter((a, _, all) => needsAttention(a, all)).length + [...panes.values()].filter((p) => p.attention && !p.agentId).length + [...windows.values()].filter((w) => windowAttention(w)).length,
     [agents, panes, windows],
   );
   useEffect(() => cmd.setBadge(badge ? attention : 0), [attention, badge]);

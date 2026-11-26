@@ -5,7 +5,7 @@
 // build it from fixtures.
 
 import type { Agent, AppWindow, CockpitAttachment, CockpitGrants, CockpitMonitors, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
-import { kindLabel, workspaceIcon } from "@cmd/protocol";
+import { kindLabel, workersRunning, workspaceIcon } from "@cmd/protocol";
 import { iconOr, type DotState, type IconName } from "@cmd/ui";
 import { agentStatus, byActivity, ledOf, workspaceAttention } from "../lib/model.ts";
 
@@ -161,13 +161,15 @@ export function statusOf(s: StatusSource, now: number): StatusWorkspace[] {
         .sort((a, b) => Number(b.state === "needs_input") - Number(a.state === "needs_input") || b.stateSince - a.stateSince)
         .map((a): StatusLine => {
           const st = agentStatus(a, now);
+          // A host whose turn ended while its workers (docs/66) still run isn't done: it answers them in a turn of its own.
+          const workers = a.state === "done" || a.state === "idle" ? workersRunning(a, s.agents.values()) : 0;
           return {
             key: a.id,
             name: a.name ?? a.kind,
-            state: agentLine(a, now),
+            state: workers ? `working · ${workers} ${workers === 1 ? "worker" : "workers"}` : agentLine(a, now),
             detail: a.detail && (a.state === "working" || a.state === "needs_input") ? st.text : undefined,
             icon: "robot",
-            light: ledOf(a),
+            light: workers ? "working" : ledOf(a),
             tone: a.state === "needs_input" ? "needs" : a.state === "failed" ? "danger" : undefined,
             target: { workspaceId: ws.id, windowId: a.paneId ?? undefined },
           };

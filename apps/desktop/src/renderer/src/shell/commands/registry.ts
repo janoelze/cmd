@@ -121,7 +121,7 @@ export function commandContext(target: Target = {}, state: State = getState()): 
     folder: agent?.cwd ?? pane?.cwd ?? folderOf(window),
     editing: editingText(),
     attention:
-      [...state.agents.values()].filter(needsAttention).length +
+      [...state.agents.values()].filter((a, _, all) => needsAttention(a, all)).length +
       [...state.panes.values()].filter((p) => p.attention && !p.agentId).length +
       [...state.windows.values()].filter((w) => windowAttention(w)).length,
     canReopen: state.closed.some((c) => c.workspaceId === state.workspaceId),

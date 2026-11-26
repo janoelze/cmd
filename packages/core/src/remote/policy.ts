@@ -213,6 +213,7 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "search.history": "never",
   "search.status": "never",
   "search.reindex": "never",
+  "transcript.tail": "never",
   "agent.resumeCommand": "never",
   "agent.resume": "never",
   "ui.get": "never",

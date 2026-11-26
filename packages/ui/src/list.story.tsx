@@ -60,7 +60,7 @@ export const Commands = () => {
   );
 };
 
-/** Rows under rows (an agent's subagents): a twisty where there are children, the same space where there aren't. */
+/** Rows under rows (an agent's workers): a twisty where there are children, the same space where there aren't; a worker's type as its `kind`. */
 export const Nested = () => {
   const [open, setOpen] = useState(true);
   return (
@@ -70,14 +70,14 @@ export const Nested = () => {
         <ListRow>
           <Twisty open={open} onToggle={() => setOpen(!open)} />
           <ListRowIcon icon="sparkle" light="working" />
-          <ListRowContent title="Review the branch" detail="2 subagents" />
+          <ListRowContent title="Review the branch" detail="Done · 1 of 2 workers running" />
         </ListRow>
         {open && (
           <>
             <ListRow depth={1}>
               <TwistySpace />
               <ListRowIcon icon="sparkle" light="done" />
-              <ListRowContent title="Read the diff" />
+              <ListRowContent title="Read the diff" kind="Explore" detail="Done 2m ago" />
             </ListRow>
             <ListRow depth={1}>
               <TwistySpace />
