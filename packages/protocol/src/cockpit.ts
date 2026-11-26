@@ -127,6 +127,8 @@ export type CockpitItem =
       exact?: string;
       /** What "Always allow" would remember for this workspace. */
       offer?: string;
+      /** A message to an agent: the shepherd grant it may offer ("Claude “Parser”"). */
+      grant?: string;
       /** It ran without asking: the person allows this here (the remembered approval's label). */
       remembered?: string;
       /** The result as the model got it, or why it failed or was denied. */
@@ -136,8 +138,8 @@ export type CockpitItem =
   | { kind: "error"; id: string; at: number; text: string }
   /** News the Cockpit was told without being asked: an agent it started is done, failed or needs input. */
   | { kind: "event"; id: string; at: number; text: string; workspaceId?: WorkspaceId | null }
-  /** "Noted as direction: …": an entry added, changed or ended (`direct`). */
-  | { kind: "direction"; id: string; at: number; change: "added" | "updated" | "ended"; entry: DirectionEntry }
+  /** "Noted as direction: …": an entry added, changed or ended (`direct`); `granted`: the agents it may now direct without asking (shepherd grants). */
+  | { kind: "direction"; id: string; at: number; change: "added" | "updated" | "ended"; entry: DirectionEntry; granted?: string[] }
   /**
    * What the Cockpit decided on the person's behalf (`decide`): what, for whom, and the direction it
    * applied; `extrapolated` when that direction only nearly covered it; `overruled` once the person corrected it.
@@ -211,6 +213,8 @@ export type CockpitEvent = {
   direction?: DirectionEntry[];
   /** The monitors and the wake-up budget, whole, when they changed. */
   monitors?: CockpitMonitors;
+  /** The shepherd grants and which agents it directed lately, whole, when they changed. */
+  grants?: CockpitGrants;
 };
 
 /** `cmd cockpit`: show the Cockpit, or hide it when it's in front (the app's main process acts on it). Part of CoreEvent (rpc.ts). */
@@ -268,12 +272,34 @@ export interface CockpitMonitors {
   waiting: number;
 }
 
+// ── the shepherd grant (docs/64, Guardrails) ────────────
+
+/** The Cockpit may message this agent without asking (never to push, deploy, publish, delete, force or spend), until `until` or the agent exits. */
+export interface ShepherdGrant {
+  agentId: AgentId;
+  workspaceId: WorkspaceId;
+  /** The agent as people say it: Claude “Parser”. */
+  name: string;
+  at: number;
+  until: number;
+  /** Who gave it: the person on an approval, or direction naming the agent. */
+  by: "person" | "direction";
+}
+
+export interface CockpitGrants {
+  grants: ShepherdGrant[];
+  /** Agents the Cockpit messaged in a turn the person didn't start (news, monitors), and when last. */
+  directed: { agentId: AgentId; at: number }[];
+}
+
 /** The Cockpit's RPC methods, part of `Methods` (rpc.ts). */
 export interface CockpitMethods {
   /** Show or hide the Cockpit's window (`cmd cockpit`): broadcasts cockpit.toggle, which the app's main process acts on. */
   "cockpit.toggle": { params: {}; result: null };
   /** The monitors it set itself (`watch`) and the wake-up budget; changes arrive as cockpit.changed (monitors). */
   "cockpit.monitors": { params: {}; result: CockpitMonitors };
+  /** The shepherd grants and the agents it directed unattended (marks in the status column); revoked through approvals.forget. */
+  "cockpit.grants": { params: {}; result: CockpitGrants };
   /** Stop a monitor (the status column's ×). */
   "cockpit.unwatch": { params: { id: string }; result: null };
   /** The conversation; changes arrive as cockpit.changed. */

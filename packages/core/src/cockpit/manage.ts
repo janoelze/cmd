@@ -22,6 +22,8 @@ export interface Directed {
   overrules: string | null;
   /** What the model is told. */
   reply: string;
+  /** Agents it may now direct without asking (`shepherd`: the agent it is about, or the workspace's agents). */
+  shepherd: { id: AgentId; name: string; workspaceId: WorkspaceId }[];
 }
 
 const kindOf = (v: unknown): DirectionKind | undefined => {
@@ -37,7 +39,7 @@ export async function applyDirect(i: Input, b: ToolContext, store: DirectionStor
     const id = str(i.id) ?? "";
     const e = store.end(id, now);
     if (!e) throw new Error(store.get(id) ? `${id} already ended` : `no direction ${id}: the ones in force are in <direction>`);
-    return { entry: e, change: "ended", overrules: null, reply: `Ended ${e.id}.` };
+    return { entry: e, change: "ended", overrules: null, reply: `Ended ${e.id}.`, shepherd: [] };
   }
   // What it is about: an agent (its terminal), a workspace (named, or a window's), or everything.
   const target = async (): Promise<{ scope: DirectionScope; workspaceId: WorkspaceId | null; agentId: AgentId | null; about: string | null }> => {
@@ -55,6 +57,14 @@ export async function applyDirect(i: Input, b: ToolContext, store: DirectionStor
     if (scope !== "global") throw new Error("scope is global, workspace or agent");
     return { scope, workspaceId: null, agentId: null, about: null };
   };
+  // "keep Parser going": the agents it is about may be messaged without asking (never to push, deploy…).
+  const shepherd = async (e: DirectionEntry) => {
+    if (i.shepherd !== true) return [];
+    if (e.scope === "global") throw new Error("shepherd needs direction about an agent or a workspace");
+    const agents = (await b.call("agent.list", {})).filter((a) => a.state !== "exited" && (e.agentId ? a.id === e.agentId : a.workspaceId === e.workspaceId));
+    return agents.map((a) => ({ id: a.id, name: agentName(a), workspaceId: a.workspaceId }));
+  };
+  const said = (r: string, s: { name: string }[]) => (s.length ? `${r} You may now message ${s.map((a) => a.name).join(", ")} without asking (not to push, deploy, publish, delete, force or spend).` : r);
   if (what === "add") {
     if (!text) throw new Error("give the direction's text, in the person's words");
     const until = parseUntil(i.until);
@@ -62,7 +72,8 @@ export async function applyDirect(i: Input, b: ToolContext, store: DirectionStor
     // A call about one agent is tactical: it holds while the agent works.
     const kind = kindOf(i.kind) ?? (until !== null || about.scope === "agent" ? "tactical" : "strategic");
     const e = store.add({ text, ...about, kind, until: kind === "tactical" ? (until ?? (about.scope === "agent" ? "agent-exits" : "done")) : null }, now);
-    return { entry: e, change: "added", overrules: null, reply: `Noted as ${e.id}.` };
+    const s = await shepherd(e);
+    return { entry: e, change: "added", overrules: null, reply: said(`Noted as ${e.id}.`, s), shepherd: s };
   }
   if (what === "change") {
     const id = str(i.id) ?? "";
@@ -70,7 +81,8 @@ export async function applyDirect(i: Input, b: ToolContext, store: DirectionStor
     if (!was || was.endedAt) throw new Error(`no direction ${id} in force: the ones in force are in <direction>`);
     const e = store.update(id, { text, kind: kindOf(i.kind), until: i.until === undefined ? undefined : parseUntil(i.until), ...(i.scope || i.ref || i.workspace ? await target() : {}) }, now)!;
     const over = str(i.overrules)?.trim() || null;
-    return { entry: e, change: "updated", overrules: over, reply: `Changed ${e.id}${over ? `; ${over} is marked overruled` : ""}.` };
+    const s = await shepherd(e);
+    return { entry: e, change: "updated", overrules: over, reply: said(`Changed ${e.id}${over ? `; ${over} is marked overruled` : ""}.`, s), shepherd: s };
   }
   throw new Error("do is add, change or end");
 }

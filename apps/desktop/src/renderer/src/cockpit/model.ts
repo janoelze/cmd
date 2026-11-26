@@ -4,7 +4,7 @@
 // what runs in its terminals, the quiet ones folded to a line. Pure, so stories and tests
 // build it from fixtures.
 
-import type { Agent, AppWindow, CockpitAttachment, CockpitMonitors, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
+import type { Agent, AppWindow, CockpitAttachment, CockpitGrants, CockpitMonitors, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
 import { workspaceIcon } from "@cmd/protocol";
 import { iconOr, type DotState, type IconName } from "@cmd/ui";
 import { agentStatus, byActivity, ledOf, workspaceAttention } from "../lib/model.ts";
@@ -17,6 +17,15 @@ export interface CockpitMonitor {
   id: string;
   text: string;
   next: number | null;
+}
+
+/** The Cockpit's marks on agents' lines (shepherd grants, what it did unattended): "directed by the Cockpit · 2 min", else "Cockpit directs". */
+export function withGrants(ws: StatusWorkspace[], g: CockpitGrants | null, now: number): StatusWorkspace[] {
+  if (!g || (!g.grants.length && !g.directed.length)) return ws;
+  const directed = new Map(g.directed.map((d) => [d.agentId, d.at]));
+  const granted = new Set(g.grants.map((x) => x.agentId));
+  const mark = (key: string) => (directed.has(key) ? `directed by the Cockpit · ${since(directed.get(key)!, now)}` : granted.has(key) ? "Cockpit directs" : undefined);
+  return ws.map((w) => ({ ...w, lines: w.lines.map((l) => (mark(l.key) ? { ...l, mark: mark(l.key) } : l)) }));
 }
 
 /** The core's monitors as the status column lists them. */
@@ -46,6 +55,8 @@ export interface StatusLine {
   light?: DotState;
   tone?: "needs" | "danger";
   target: StatusTarget;
+  /** The Cockpit's mark on an agent: it may direct it without asking, or did lately while you were away. */
+  mark?: string;
 }
 
 export interface StatusWorkspace {

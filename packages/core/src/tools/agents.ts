@@ -156,7 +156,7 @@ const typeTool: Tool = {
     const where = await terminalName(b, w, agent);
     const pressed = keys.map((k) => KEYS[k]![1]).join(" ");
     const exact = [text, keys.length ? pressed : text && i.submit !== false ? "⏎" : ""].filter(Boolean).join("  ");
-    return { permission: "type", title: keys.length && !text ? `Press keys in ${where}` : agent ? `Send a message to ${where}` : `Type in ${where}`, exact };
+    return { permission: "type", title: keys.length && !text ? `Press keys in ${where}` : agent ? `Send a message to ${where}` : `Type in ${where}`, exact, ...(agent && text && !keys.length ? { agent: { id: agent.id, name: where, workspaceId: agent.workspaceId, message: text } } : {}) };
   },
   async run(i, b) {
     const w = await windowOf(b, i.ref);

@@ -4,12 +4,13 @@
 // Read by the Cockpit's page, and by app windows for the top bar's button (shown.ts).
 
 import { useSyncExternalStore } from "react";
-import type { CockpitConversation, CockpitEvent, CockpitItem, CockpitMonitors, DirectionEntry } from "@cmd/protocol";
+import type { CockpitConversation, CockpitEvent, CockpitGrants, CockpitItem, CockpitMonitors, DirectionEntry } from "@cmd/protocol";
 import { cmd } from "../lib/bridge.ts";
 
 let conv: CockpitConversation | null = null;
 let direction: DirectionEntry[] | null = null;
 let monitors: CockpitMonitors | null = null;
+let grants: CockpitGrants | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((fn) => fn());
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
@@ -48,6 +49,7 @@ async function load(): Promise<void> {
     conv = await cmd.call("cockpit.get", {});
     direction = await cmd.call("cockpit.direction", {});
     monitors = cmd.has("cockpit.monitors") ? await cmd.call("cockpit.monitors", {}) : null;
+    grants = cmd.has("cockpit.grants") ? await cmd.call("cockpit.grants", {}) : null;
     changed();
   } catch {
     // the core went away again: the next connect loads it
@@ -64,6 +66,7 @@ export function followConversation(): void {
     if (conv) conv = applyChange(conv, e);
     if (e.direction) direction = e.direction;
     if (e.monitors) monitors = e.monitors;
+    if (e.grants) grants = e.grants;
     for (const fn of listeners2) fn(e);
     changed();
   });
@@ -86,6 +89,11 @@ export function useMonitors(): CockpitMonitors | null {
   return useSyncExternalStore(subscribe, () => monitors);
 }
 
+/** Its shepherd grants and the agents it directed while you were away, null until the core answered. */
+export function useGrants(): CockpitGrants | null {
+  return useSyncExternalStore(subscribe, () => grants);
+}
+
 export const cockpitCall = {
   unwatch: (id: string) => cmd.call("cockpit.unwatch", { id }),
   send: (text: string, attachments: string[]) => cmd.call("cockpit.send", { text, attachments }),
@@ -93,6 +101,6 @@ export const cockpitCall = {
   reset: () => cmd.call("cockpit.reset", {}),
   open: (id: string) => cmd.call("cockpit.open", { id }),
   history: () => cmd.call("cockpit.history", {}),
-  answer: (workspaceId: string, itemId: string, allow: boolean, reason?: string, remember?: boolean) => cmd.call("approvals.answer", { workspaceId, itemId, allow, reason, scope: remember ? "always" : "once" }),
+  answer: (workspaceId: string, itemId: string, allow: boolean, reason?: string, keep?: "always" | "agent") => cmd.call("approvals.answer", { workspaceId, itemId, allow, reason, scope: keep ?? "once" }),
   setDirection: (p: { id?: string; text?: string; end?: boolean; delete?: boolean }) => cmd.call("cockpit.setDirection", p),
 };

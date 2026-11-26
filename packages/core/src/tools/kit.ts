@@ -90,6 +90,8 @@ export interface Approval {
   site?: string;
   risky?: boolean;
   free?: boolean;
+  /** A message to an agent (not keys, not a shell): the agent and the text, for the Cockpit's shepherd grant and its checks. */
+  agent?: { id: AgentId; name: string; workspaceId: WorkspaceId; message: string };
 }
 
 const why = { type: "string", description: "One short line for the person watching, saying what this step does and why, in their words, e.g. \"Running the tests to see what fails\". Name windows by what they are, never by ref." };

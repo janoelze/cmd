@@ -15,10 +15,10 @@ import { showContextMenu } from "../lib/context.ts";
 import { registerDropTarget } from "../lib/drops.ts";
 import { ago } from "../lib/model.ts";
 import { Cockpit } from "./Cockpit.tsx";
-import { cockpitCall, followConversation, useConversation, useDirection, useMonitors } from "./conversation.ts";
+import { cockpitCall, followConversation, useConversation, useDirection, useGrants, useMonitors } from "./conversation.ts";
 import { DirectionSheet } from "./DirectionSheet.tsx";
 import { useLive, type Live } from "./live.ts";
-import { attachmentOf, monitorsHeld, monitorsOf, statusOf, type Attachment } from "./model.ts";
+import { attachmentOf, monitorsHeld, monitorsOf, statusOf, withGrants, type Attachment } from "./model.ts";
 
 /** A local picture's address for its chip (main's cmd-file: scheme). */
 const thumb = (a: Attachment) => `cmd-file://local/?path=${encodeURIComponent(a.path)}`;
@@ -109,7 +109,8 @@ export function CockpitPage() {
   const direction = useDirection();
   const monitors = useMonitors();
   const ai = useAiStatus();
-  const workspaces = useMemo(() => statusOf(live, now), [live, now]);
+  const grants = useGrants();
+  const workspaces = useMemo(() => withGrants(statusOf(live, now), grants, now), [live, now, grants]);
   const [focusKey, setFocusKey] = useState(1);
   const [showStatus, setShowStatus] = useState(false);
   const [directing, setDirecting] = useState(false);
@@ -157,7 +158,7 @@ export function CockpitPage() {
           void cockpitCall.send(text, attachments.map((a) => a.path)).catch(() => {});
         }}
         onStop={() => void cockpitCall.stop().catch(() => {})}
-        onAnswer={(item, allow, reason, remember) => item.workspaceId && void cockpitCall.answer(item.workspaceId, item.id, allow, reason, remember).catch(() => {})}
+        onAnswer={(item, allow, reason, keep) => item.workspaceId && void cockpitCall.answer(item.workspaceId, item.id, allow, reason, keep).catch(() => {})}
         onSetUpAi={() => cmd.openSettings("ai")}
         onMenu={menu}
         onRemoveAttachment={files.remove}

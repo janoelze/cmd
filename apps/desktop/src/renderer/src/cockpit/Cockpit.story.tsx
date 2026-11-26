@@ -40,7 +40,7 @@ const WORKSPACES: StatusWorkspace[] = [
     quiet: null,
     lines: [
       { key: "a1", name: "Parser", state: "needs you", detail: "Skip e2e shard 2 or fix it?", icon: "robot", light: "needs", tone: "needs", target: { workspaceId: "w1", windowId: "p1" } },
-      { key: "a2", name: "Docs", state: "done 4 min", icon: "robot", light: "done", target: { workspaceId: "w1", windowId: "p2" } },
+      { key: "a2", name: "Docs", state: "done 4 min", icon: "robot", light: "done", target: { workspaceId: "w1", windowId: "p2" }, mark: "directed by the Cockpit · 11 min" },
       { key: "r1", name: "pnpm dev", state: "running · 1 h", icon: "terminal-window", target: { workspaceId: "w1", windowId: "p3" } },
     ],
   },
@@ -113,7 +113,7 @@ function Toggling(p: CockpitProps) {
   return <Cockpit {...p} showStatus={on} onShowStatus={setOn} />;
 }
 
-/** A busy morning: a standup, direction noted, a decision on it and one extrapolated, a monitor firing, steps in workspaces, an approval; three monitors and four workspaces beside it. */
+/** A busy morning: a standup, direction noted, a decision on it and one extrapolated, a monitor firing, steps in workspaces, an approval; three monitors and four workspaces beside it, Docs marked as directed by the Cockpit while you were away. */
 export const BusyMorning = () => (
   <Frame>
     <Cockpit {...base} busy />

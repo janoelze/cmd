@@ -107,6 +107,9 @@ export function cockpitOf(core: CoreContext): CockpitService {
       db: core.store.db,
       approvals: toolsOf(core).approvals,
     });
+    // An agent that ends takes its shepherd grant with it (gone from the tracker: removed, or exited with workers left).
+    const svc = s;
+    core.agents.on("removed", (id) => svc.shepherd.exited(id));
     services.set(core, s);
   }
   return s;
@@ -126,6 +129,7 @@ export const cockpitFeature = {
     // `cmd cockpit`: the window is the app's (main/cockpit.ts), the core passes the request on.
     "cockpit.toggle": () => (core.broadcast({ type: "cockpit.toggle" }), null),
     "cockpit.monitors": () => monitorsOf(core).list(),
+    "cockpit.grants": () => cockpitOf(core).shepherd.grants(),
     "cockpit.unwatch": (p) => {
       if (!monitorsOf(core).cancel(p.id)) throw new Error(`no monitor ${p.id}`);
       return null;

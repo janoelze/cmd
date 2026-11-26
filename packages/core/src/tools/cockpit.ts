@@ -34,6 +34,7 @@ const directTool: Tool = {
         kind: { type: "string", enum: ["strategic", "tactical"] },
         until: { type: "string", description: "tactical: when it ends: done (you end it when the issue is), agent-exits, or a date and time (ISO 8601)." },
         overrules: { type: "string", description: "change: the decision (dec1…) the person's correction overrules." },
+        shepherd: { type: "boolean", description: "The person wants these agents kept going (\"keep Parser going\"): you may then message the agent it is about, or the workspace's agents, without asking, until they exit (a day at most)." },
       },
       ["do"],
     ),
@@ -71,7 +72,8 @@ const decideTool: Tool = {
     const w = await otherWindow(b, i.ref, "message");
     const agent = await agentIn(b, w);
     if (!agent) throw new Error(`${String(i.ref)} has no agent: decide messages agents (type is for shells)`);
-    return { permission: "type", title: `Send a message to ${await terminalName(b, w, agent)}`, exact: message };
+    const name = await terminalName(b, w, agent);
+    return { permission: "type", title: `Send a message to ${name}`, exact: message, agent: { id: agent.id, name, workspaceId: agent.workspaceId, message } };
   },
   async run(i, b) {
     const cockpit = only(b);

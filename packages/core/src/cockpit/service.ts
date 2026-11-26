@@ -24,6 +24,7 @@ import { briefDiff, briefLines, briefText, gather, keysOf } from "./brief.ts";
 import { DirectionStore } from "./direction.ts";
 import { turnsOf, applyDirect, editDirection, type DirectionEdit, checkAttachments, decisionItem, friendly, plainLine, trimHistory, type Decided } from "./manage.ts";
 import type { Fire } from "./monitors.ts";
+import { Shepherding } from "./shepherd.ts";
 import { agentNews, commandNews, servingNews, type News } from "./news.ts";
 import { RULES_VERSION, systemPrompt, turnMessage } from "./prompt.ts";
 import { CockpitStore, conversationOf, savedOf, type Conversation, type Saved } from "./store.ts";
@@ -95,12 +96,16 @@ export class CockpitService {
   #c: Conversation;
   /** Approval sessions it used (one per workspace), ended with Stop. */
   #sessions = new Set<string>();
+  readonly shepherd: Shepherding;
+  /** The running turn wasn't started by the person (news, a monitor): what it does is told (shepherd.ts). */
+  #unattended = false;
 
   constructor(d: CockpitDeps) {
     this.#d = d;
     this.#store = new CockpitStore(d.db);
     this.direction = new DirectionStore(d.db);
     this.#c = conversationOf(this.#store.load());
+    this.shepherd = new Shepherding({ approvals: d.approvals, now: () => this.#now(), broadcast: (e) => d.broadcast(e), notify: d.notify });
     d.onAgent?.((a) => this.#agentChanged(a));
     d.onCommandEnd?.((paneId, exitCode) => this.#tell(commandNews(this.#c, paneId, exitCode)));
     d.onServing?.((paneId, url) => this.#tell(servingNews(this.#c, paneId, url)));
@@ -125,7 +130,7 @@ export class CockpitService {
   }
 
   #agentChanged(a: Agent): void {
-    if (a.state === "exited") this.#ended(this.direction.expire(this.#now(), (id) => id === a.id));
+    if (a.state === "exited") this.#ended(this.direction.expire(this.#now(), (id) => id === a.id)), this.shepherd.exited(a.id);
     this.#tell(agentNews(this.#c, a, (id) => this.#wsName(id)));
   }
 
@@ -247,6 +252,7 @@ export class CockpitService {
     c.busy = true;
     c.abort = abort;
     c.denials = 0;
+    this.#unattended = !asked.length;
     this.#d.broadcast({ type: "cockpit.changed", busy: true });
     const done: CockpitItem[] = [];
     const request = asked.length ? asked.map((a) => a.text).join("\n\n") : `(news) ${news.join("; ")}`;
@@ -369,10 +375,12 @@ export class CockpitService {
     this.#add(item);
     const t0 = this.#now();
     let approval: { ask: Approval; allowed: boolean | null; reason: string | null; remembered?: string } | null = null;
+    let ask: Approval | null = null;
     const end = (state: "done" | "failed" | "denied", output: string, isError: boolean): ToolOutput => {
-      const next = { ...item, ...(approval ? { ask: approval.ask.title, exact: approval.ask.exact, ...(approval.remembered ? { remembered: approval.remembered } : {}) } : {}), state, output: clip(output, CARD_MAX), ms: this.#now() - t0 };
+      const next = { ...item, ...(approval ? { ask: approval.ask.title, exact: approval.ask.exact, ...(approval.remembered ? { remembered: approval.remembered } : approval.ask.agent ? { grant: approval.ask.agent.name } : {}) } : {}), state, output: clip(output, CARD_MAX), ms: this.#now() - t0 };
       this.#update(next);
       done.push(next);
+      if (state === "done" && tool.acts && this.#unattended) this.shepherd.acted(item.why, ws?.name ?? null, ask?.agent ?? null, `${c.name ?? COCKPIT_TITLE} acted while you were away`);
       const news = c.news.splice(0);
       const sent = clip(output, OUTPUT_MAX) + (news.length ? `\n\n<news>\n${news.map((n) => `- ${n}`).join("\n")}\n</news>` : "");
       this.#d.record?.({ id: `cockpit:${call.id}`, at: t0, until: this.#now(), type: "tool.call", source: "cmd", parentId: turnId, workspaceId: ws?.id ?? null, windowId: target, text: item.why, data: { caller: COCKPIT_TITLE, tool: item.tool, acts: item.acts, state, input, permission: approval?.ask.permission ?? null, site: approval?.ask.site ?? null, ask: approval?.ask.title ?? null, exact: approval?.ask.exact ?? null, allowed: approval?.allowed ?? null, reason: approval?.reason ?? null, remembered: approval?.remembered ?? null, ms: next.ms }, content: sent });
@@ -380,11 +388,16 @@ export class CockpitService {
     };
     if (scopeError) return end("failed", scopeError, true);
     try {
-      const ask = tool.confirm ? await tool.confirm(call.input, bench) : null;
+      ask = tool.confirm ? await tool.confirm(call.input, bench) : null;
       // Approvals are a workspace's: one that acts must have one.
       if (ask && !ws) return end("failed", bench.unscoped ? "say which workspace (workspace: its name), or give the window's ref" : "no workspace", true);
       const who = `cockpit:${ws?.id}`;
-      const d = ask && ws ? this.#d.approvals.decide(who, ws.id, ask) : null;
+      // A message to an agent: never what the deny-list refuses; without asking under a shepherd grant, unless it is the person's to decide.
+      const msg = ask ? this.shepherd.judge(ask) : null;
+      if (msg && "refuse" in msg) return this.held(`Didn't pass a message on to ${ask!.agent!.name}: ${msg.refuse.replace(/^Refused: the message /, "it ").replace(/, so it.*$/, "")}.`), end("failed", msg.refuse, true);
+      if (ask && msg && "ask" in msg && msg.ask) ask = { ...ask, title: `${ask.title} (it asks to ${msg.ask}: that is always yours)` };
+      let d = ask && ws ? this.#d.approvals.decide(who, ws.id, ask) : null;
+      if (d && "ask" in d && msg && "run" in msg) d = { run: true, kept: msg.run };
       if (d && "refuse" in d) return end("failed", d.refuse, true);
       if (ask && d && "run" in d) {
         if (d.kept) {
@@ -394,8 +407,9 @@ export class CockpitService {
         return end("done", await tool.run(call.input, { ...bench, call: this.#gate(true, abort.signal) }), false);
       }
       if (ask && ws && d && "ask" in d) {
-        c.pending.set(item.id, { ask, scopes: d.ask, workspaceId: ws.id });
-        this.#update({ ...item, state: "waiting", ask: ask.title, exact: ask.exact, ...(d.ask.includes("always") ? { offer: approvalLabel(ask.permission, ask.site) } : {}) });
+        const agent = ask.agent;
+        c.pending.set(item.id, { ask, scopes: agent ? [...d.ask, "agent"] : d.ask, workspaceId: ws.id });
+        this.#update({ ...item, state: "waiting", ask: ask.title, exact: ask.exact, ...(d.ask.includes("always") ? { offer: approvalLabel(ask.permission, ask.site) } : {}), ...(agent ? { grant: agent.name } : {}) });
         this.#d.notify?.({ title: `${c.name ?? COCKPIT_TITLE} asks`, body: `${ws.name}: ${ask.title}`, urgent: true });
         c.approvals.add(item.id);
         const a = await this.#d.approvals.wait(item.id, ws.id).finally(() => (c.approvals.delete(item.id), c.pending.delete(item.id)));
@@ -404,7 +418,8 @@ export class CockpitService {
           if (++c.denials >= DENIALS) queueMicrotask(() => abort.abort(new Error("denied")));
           return end("denied", `The person said no${a.reason ? `: ${a.reason}` : ""}. Don't do this another way; ask what they want instead.`, true);
         }
-        this.#d.approvals.grant(who, ws.id, ask, a.scope);
+        if (a.scope === "agent" && agent) this.shepherd.grant(agent, "person");
+        else this.#d.approvals.grant(who, ws.id, ask, a.scope);
         this.#sessions.add(who);
         c.denials = 0;
         this.#update({ ...item, ask: ask.title, exact: ask.exact, state: "running" });
@@ -457,7 +472,9 @@ export class CockpitService {
   /** `direct`: add, change or end an entry (manage.ts); a row says what was noted. */
   async #direct(i: Input, b: ToolContext): Promise<string> {
     const r = await applyDirect(i, b, this.direction, this.#now(), (id) => this.#wsName(id));
-    this.#directionChanged(r.entry, r.change);
+    // Direction naming agents may let it direct them without asking ("keep Parser going"): the row says so.
+    for (const a of r.shepherd) this.shepherd.grant(a, "direction", typeof r.entry.until === "number" ? r.entry.until : null);
+    this.#directionChanged(r.entry, r.change, r.shepherd.map((a) => a.name));
     if (r.overrules) this.#overrule(r.overrules, r.entry);
     return r.reply;
   }
@@ -483,8 +500,8 @@ export class CockpitService {
     this.#update({ ...item, overruled: { at: this.#now(), direction: { id: by.id, text: by.text } } });
   }
 
-  #directionChanged(e: DirectionEntry, change?: "added" | "updated" | "ended"): void {
-    if (change) this.#add({ kind: "direction", id: randomUUID(), at: this.#now(), change, entry: e });
+  #directionChanged(e: DirectionEntry, change?: "added" | "updated" | "ended", granted: string[] = []): void {
+    if (change) this.#add({ kind: "direction", id: randomUUID(), at: this.#now(), change, entry: e, ...(granted.length ? { granted } : {}) });
     this.#save();
     this.#broadcastDirection();
   }
@@ -541,7 +558,7 @@ export class CockpitService {
   #acting(item: CockpitItem): void {
     if (item.kind !== "tool" || !item.workspaceId || (!item.acts && item.state !== "waiting")) return;
     const p = item.state === "waiting" ? this.#c.pending.get(item.id) : undefined;
-    const approval = p ? { title: p.ask.title, ...(p.ask.exact ? { exact: p.ask.exact } : {}), permission: p.ask.permission, ...(p.ask.site ? { site: p.ask.site } : {}), ...(p.ask.risky ? { risky: true } : {}), scopes: p.scopes } : undefined;
+    const approval = p ? { title: p.ask.title, ...(p.ask.exact ? { exact: p.ask.exact } : {}), permission: p.ask.permission, ...(p.ask.site ? { site: p.ask.site } : {}), ...(p.ask.risky ? { risky: true } : {}), scopes: p.scopes, ...(p.ask.agent ? { agent: p.ask.agent.name } : {}) } : undefined;
     this.#d.acting?.({ id: item.id, workspaceId: item.workspaceId, caller: this.#c.name ?? COCKPIT_TITLE, callerKind: "cockpit", callerWindowId: null, tool: item.tool, why: item.why, acts: item.acts, target: item.target, state: item.state, ...(approval ? { approval } : {}) });
   }
 

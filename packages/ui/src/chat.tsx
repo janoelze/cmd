@@ -94,9 +94,10 @@ export function ChatStep({ icon, title, state, target, onTarget, time, quiet, ch
 /**
  * A step waiting for the person: `title` says what it wants in words, `exact` shows exactly what
  * would happen (the text to type and where). Allow, Deny, or Deny and Say Why (a line for the agent);
- * with `always` (what it would remember, "commands starting “pnpm test”"), also Always Allow that here.
+ * with `always` (what it would remember, "commands starting “pnpm test”"), also Always Allow that here;
+ * with `grant` (a longer yes in words, "Allow the Cockpit to direct Parser until it ends") and `onGrant`, that too.
  */
-export function ChatApproval({ title, exact, always, onAnswer, busy }: { title: ReactNode; exact?: ReactNode; always?: string; onAnswer: (allow: boolean, reason?: string, remember?: boolean) => void; busy?: boolean }) {
+export function ChatApproval({ title, exact, always, grant, onGrant, onAnswer, busy }: { title: ReactNode; exact?: ReactNode; always?: string; grant?: string; onGrant?: () => void; onAnswer: (allow: boolean, reason?: string, remember?: boolean) => void; busy?: boolean }) {
   const [why, setWhy] = useState<string | null>(null);
   return (
     <Callout tone="accent" icon="hand-palm" title={title}>
@@ -119,6 +120,13 @@ export function ChatApproval({ title, exact, always, onAnswer, busy }: { title: 
               <Inline>
                 <LinkButton tone="dim" disabled={busy} onClick={() => onAnswer(true, undefined, true)}>
                   Always allow {always} here
+                </LinkButton>
+              </Inline>
+            )}
+            {grant && onGrant && (
+              <Inline>
+                <LinkButton tone="dim" disabled={busy} onClick={onGrant}>
+                  {grant}
                 </LinkButton>
               </Inline>
             )}

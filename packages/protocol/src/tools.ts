@@ -24,8 +24,12 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number]["id"];
 export type PermissionLevel = "ask" | "allow" | "never";
-/** How long a yes holds: this call, the caller's session (until the agent exits), or always in the workspace. */
-export type ApprovalScope = "once" | "session" | "always";
+/**
+ * How long a yes holds: this call, the caller's session (until the agent exits), or always in the
+ * workspace. `agent`: the Cockpit's shepherd grant (docs/64, Guardrails): it may message this agent
+ * without asking until the agent exits (a day at most); offered only for the Cockpit's messages to agents.
+ */
+export type ApprovalScope = "once" | "session" | "always" | "agent";
 
 export const permissionOf = (id: string) => PERMISSIONS.find((p) => p.id === id);
 
@@ -123,7 +127,7 @@ export interface ToolActivity {
   /** The caller's kind ("claude", "codex", "cockpit"), for its icon. */
   callerKind?: string;
   /** While waiting: what it asks, in words and exactly, the kind of action and its site, and how long a yes may hold. */
-  approval?: { title: string; exact?: string; permission: Permission; site?: string; risky?: boolean; scopes: ApprovalScope[] };
+  approval?: { title: string; exact?: string; permission: Permission; site?: string; risky?: boolean; scopes: ApprovalScope[]; agent?: string };
 }
 
 /** A tool call started, waits for the person, or ended. Part of CoreEvent (rpc.ts). */

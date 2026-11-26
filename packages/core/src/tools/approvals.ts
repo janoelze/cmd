@@ -4,10 +4,12 @@
 // session (in memory, until its agent exits) or always in the workspace (remembered_approvals,
 // keyed by the permission and, for those kept by site, the site). Risky actions always ask and
 // are never kept for always. Calls waiting for the person are answered through approvals.answer
-// from wherever the app shows them (the approval sheet, the Operator's chat).
+// from wherever the app shows them (the approval sheet, the Cockpit's chat). The Cockpit's
+// shepherd grants (docs/64, Guardrails) are kept here too (shepherd_grants): it may message an
+// agent without asking until the agent exits; listed and forgotten with the rest.
 
 import type { DatabaseSync } from "node:sqlite";
-import { PERMISSIONS, approvalKey, approvalLabel, type ApprovalScope, type Permission, type PermissionLevel, type RememberedApproval, type WorkspaceId } from "@cmd/protocol";
+import { PERMISSIONS, approvalKey, approvalLabel, type AgentId, type ApprovalScope, type Permission, type PermissionLevel, type RememberedApproval, type ShepherdGrant, type WorkspaceId } from "@cmd/protocol";
 import type { Approval } from "./kit.ts";
 
 export interface Answer {
@@ -27,6 +29,9 @@ export class Approvals {
   #waiting = new Map<string, { workspaceId: WorkspaceId; resolve: (a: Answer) => void }>();
   /** Per caller (a pane, the Cockpit's conversation), what it may do for the rest of its session. */
   #session = new Map<string, Set<string>>();
+  /** The Cockpit's shepherd grants, by agent. */
+  #shepherds = new Map<AgentId, ShepherdGrant>();
+  #onShepherds = new Set<() => void>();
 
   constructor(db: DatabaseSync | null, levels: () => Record<Permission, PermissionLevel>) {
     this.#db = db;
@@ -35,6 +40,11 @@ export class Approvals {
     // Answers kept before permissions (url:…, type:…, page:site:fill) say nothing now.
     const known = PERMISSIONS.map((p) => `key != '${p.id}' AND key NOT LIKE '${p.id}:%'`).join(" AND ");
     db?.exec(`DELETE FROM remembered_approvals WHERE ${known}`);
+    db?.exec(`CREATE TABLE IF NOT EXISTS shepherd_grants (agent_id TEXT PRIMARY KEY, json TEXT NOT NULL)`);
+    for (const r of (db?.prepare("SELECT json FROM shepherd_grants").all() ?? []) as { json: string }[]) {
+      const g = JSON.parse(r.json) as ShepherdGrant;
+      this.#shepherds.set(g.agentId, g);
+    }
   }
 
   /** What happens to a call `caller` makes in a workspace (docs/55, "How a call is decided"). */
@@ -99,7 +109,8 @@ export class Approvals {
     const rows = workspaceId
       ? this.#db?.prepare("SELECT workspace_id AS workspaceId, key, label, at FROM remembered_approvals WHERE workspace_id = ? ORDER BY at DESC").all(workspaceId)
       : this.#db?.prepare("SELECT workspace_id AS workspaceId, key, label, at FROM remembered_approvals ORDER BY at DESC").all();
-    return (rows ?? []) as unknown as RememberedApproval[];
+    const grants = this.shepherds().filter((g) => !workspaceId || g.workspaceId === workspaceId).map(shepherdApproval);
+    return [...grants, ...((rows ?? []) as unknown as RememberedApproval[])];
   }
 
   remembered(workspaceId: WorkspaceId, key: string): RememberedApproval | null {
@@ -111,6 +122,46 @@ export class Approvals {
   }
 
   forget(workspaceId: WorkspaceId, key: string): void {
+    if (key.startsWith(SHEPHERD)) return this.unshepherd(key.slice(SHEPHERD.length));
     this.#db?.prepare("DELETE FROM remembered_approvals WHERE workspace_id = ? AND key = ?").run(workspaceId, key);
   }
+
+  // ── the Cockpit's shepherd grants ──────────────────────
+
+  /** The Cockpit may message this agent without asking until `until` or the agent exits (a later grant replaces it). */
+  shepherd(g: ShepherdGrant): void {
+    this.#shepherds.set(g.agentId, g);
+    this.#db?.prepare("INSERT OR REPLACE INTO shepherd_grants (agent_id, json) VALUES (?, ?)").run(g.agentId, JSON.stringify(g));
+    for (const fn of this.#onShepherds) fn();
+  }
+
+  /** The grant for an agent, while it holds. */
+  shepherded(agentId: AgentId, now = Date.now()): ShepherdGrant | null {
+    const g = this.#shepherds.get(agentId);
+    if (g && g.until <= now) this.unshepherd(agentId);
+    return g && g.until > now ? g : null;
+  }
+
+  /** Every grant that holds. */
+  shepherds(now = Date.now()): ShepherdGrant[] {
+    for (const g of [...this.#shepherds.values()]) if (g.until <= now) this.unshepherd(g.agentId);
+    return [...this.#shepherds.values()].sort((a, b) => b.at - a.at);
+  }
+
+  /** The grant ends (revoked, or its agent exited). */
+  unshepherd(agentId: AgentId): void {
+    if (!this.#shepherds.delete(agentId)) return;
+    this.#db?.prepare("DELETE FROM shepherd_grants WHERE agent_id = ?").run(agentId);
+    for (const fn of this.#onShepherds) fn();
+  }
+
+  /** Grants changed. */
+  onShepherds(fn: () => void): void {
+    this.#onShepherds.add(fn);
+  }
 }
+
+const SHEPHERD = "shepherd:";
+const hm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+/** A grant as Remembered Approvals lists it. */
+export const shepherdApproval = (g: ShepherdGrant): RememberedApproval => ({ workspaceId: g.workspaceId, key: `${SHEPHERD}${g.agentId}`, label: `The Cockpit directs ${g.name} until it ends (${hm(g.until)} at the latest)`, at: g.at });

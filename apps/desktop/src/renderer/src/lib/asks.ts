@@ -3,7 +3,7 @@
 // a new core's waiting calls again after it connects (approvals.waiting).
 
 import { useSyncExternalStore } from "react";
-import type { ToolActivity } from "@cmd/protocol";
+import type { ApprovalScope, ToolActivity } from "@cmd/protocol";
 import { cmd } from "./bridge.ts";
 
 let queue: ToolActivity[] = [];
@@ -32,7 +32,7 @@ export function useAsks(): readonly ToolActivity[] {
 }
 
 /** Answer one; it leaves the queue at once (the core confirms with tool.acting). */
-export function answerAsk(a: ToolActivity, allow: boolean, o: { scope?: "once" | "session" | "always"; reason?: string } = {}): Promise<null> {
+export function answerAsk(a: ToolActivity, allow: boolean, o: { scope?: ApprovalScope; reason?: string } = {}): Promise<null> {
   set(queue.filter((x) => x.id !== a.id));
   return cmd.call("approvals.answer", { workspaceId: a.workspaceId, itemId: a.id, allow, ...o });
 }

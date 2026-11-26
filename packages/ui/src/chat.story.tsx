@@ -79,6 +79,13 @@ export const Approval = () => (
   </div>
 );
 
+/** A message to an agent: beside the answers, the longer yes for that agent (the Cockpit's shepherd grant). */
+export const ApprovalWithGrant = () => (
+  <div style={frame}>
+    <ChatApproval title="Send a message to Claude “Parser” in cmd-tours" exact="Skip e2e shard 2 and note it in the PR." grant="Allow the Cockpit to direct Claude “Parser” until it ends" onGrant={() => {}} onAnswer={() => {}} />
+  </div>
+);
+
 /** A streaming answer, and the note a stopped turn leaves. */
 export const Streaming = () => (
   <div style={frame}>

@@ -113,7 +113,7 @@ export interface CockpitProps {
   onShow: (t: StatusTarget) => void;
   onCancelMonitor?: (id: string) => void;
   /** An approval answered: the step it was for (approvals.answer takes its workspace). */
-  onAnswer?: (item: Tool, allow: boolean, reason?: string, remember?: boolean) => void;
+  onAnswer?: (item: Tool, allow: boolean, reason?: string, keep?: "always" | "agent") => void;
   /** Stop the running turn (Stop in the composer, Esc there). */
   onStop?: () => void;
   onSetUpAi?: () => void;
@@ -297,7 +297,7 @@ function Item({ item, streaming, ...p }: CockpitProps & { item: CockpitItem; str
     }
     case "direction": {
       const said = item.change === "ended" ? "Direction ended" : item.change === "updated" ? "Direction changed" : "Noted as direction";
-      return <ChatDecision icon="compass" title={`${said}: ${item.entry.text}`} overruled={item.change === "ended"} target={item.entry.about ?? undefined} time={clock(item.at)} />;
+      return <ChatDecision icon="compass" title={`${said}: ${item.entry.text}${item.granted?.length ? ` · may direct ${item.granted.join(", ")} without asking` : ""}`} overruled={item.change === "ended"} target={item.entry.about ?? undefined} time={clock(item.at)} />;
     }
     case "decision":
       return (
@@ -348,10 +348,15 @@ function Approval({ item, ...p }: CockpitProps & { item: Tool }) {
       title={item.workspace ? `${item.ask} in ${item.workspace}` : item.ask}
       exact={item.exact}
       always={item.offer}
+      grant={item.grant ? `Allow the Cockpit to direct ${item.grant} until it ends` : undefined}
       busy={busy}
       onAnswer={(allow, reason, remember) => {
         setBusy(true);
-        p.onAnswer?.(item, allow, reason, remember);
+        p.onAnswer?.(item, allow, reason, remember ? "always" : undefined);
+      }}
+      onGrant={() => {
+        setBusy(true);
+        p.onAnswer?.(item, true, undefined, "agent");
       }}
     />
   );
@@ -417,6 +422,11 @@ function WorkspaceRows({ w, ...p }: CockpitProps & { w: StatusWorkspace }): Reac
           <ListRowIcon icon={l.icon} light={l.light} />
           <ListRowContent title={l.name} place={l.detail} />
           <ListRowEnd>
+            {l.mark && (
+              <Text size="sm" tone="dim">
+                {l.mark} ·{" "}
+              </Text>
+            )}
             <Text size="sm" tone={l.tone === "needs" ? "warning" : l.tone === "danger" ? "danger" : "dim"}>
               {l.state}
             </Text>

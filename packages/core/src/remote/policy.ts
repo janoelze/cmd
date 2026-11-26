@@ -195,6 +195,7 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "cockpit.setDirection": "never",
   "cockpit.monitors": "never",
   "cockpit.unwatch": "never",
+  "cockpit.grants": "never",
   "tools.list": "never",
   "tools.call": "never",
   "approvals.waiting": "never",
