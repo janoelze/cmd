@@ -15,10 +15,10 @@ import { showContextMenu } from "../lib/context.ts";
 import { registerDropTarget } from "../lib/drops.ts";
 import { ago } from "../lib/model.ts";
 import { Cockpit } from "./Cockpit.tsx";
-import { cockpitCall, followConversation, useConversation, useDirection } from "./conversation.ts";
+import { cockpitCall, followConversation, useConversation, useDirection, useMonitors } from "./conversation.ts";
 import { DirectionSheet } from "./DirectionSheet.tsx";
 import { useLive, type Live } from "./live.ts";
-import { attachmentOf, statusOf, type Attachment } from "./model.ts";
+import { attachmentOf, monitorsHeld, monitorsOf, statusOf, type Attachment } from "./model.ts";
 
 /** A local picture's address for its chip (main's cmd-file: scheme). */
 const thumb = (a: Attachment) => `cmd-file://local/?path=${encodeURIComponent(a.path)}`;
@@ -107,6 +107,7 @@ export function CockpitPage() {
   const now = useNow();
   const conv = useConversation();
   const direction = useDirection();
+  const monitors = useMonitors();
   const ai = useAiStatus();
   const workspaces = useMemo(() => statusOf(live, now), [live, now]);
   const [focusKey, setFocusKey] = useState(1);
@@ -138,7 +139,9 @@ export function CockpitPage() {
         items={live.connected ? (conv?.items ?? null) : null}
         busy={conv?.busy}
         workspaces={workspaces}
-        monitors={[]}
+        monitors={monitorsOf(monitors)}
+        monitorsHeld={monitorsHeld(monitors, now)}
+        onCancelMonitor={(id) => void cockpitCall.unwatch(id).catch(() => {})}
         now={now}
         canSend={!!conv}
         needsAi={!!ai && !ai.ready}

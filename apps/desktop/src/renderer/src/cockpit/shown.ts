@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import { cmd } from "../lib/bridge.ts";
-import { followConversation, onCockpitChange, useConversation } from "./conversation.ts";
+import { followConversation, onCockpitChange, useConversation, useMonitors } from "./conversation.ts";
 
 let shown = false;
 const listeners = new Set<() => void>();
@@ -40,7 +40,7 @@ export function useCockpitShown(): boolean {
 /**
  * What the top bar's button carries about the Cockpit: shown (pressed), working (a spinner),
  * waiting for your approval or with news it told while hidden (the attention tone), active
- * monitors (in its label; none until monitors arrive, docs/64 phase 3).
+ * monitors (in its label).
  */
 const useUnseen = () =>
   useSyncExternalStore(
@@ -59,6 +59,7 @@ export function useCockpitStatus(): CockpitStatus {
   const conv = useConversation();
   const shown = useCockpitShown();
   const unseen = useUnseen();
+  const monitors = useMonitors();
   const waiting = !!conv?.items.some((i) => i.kind === "tool" && i.state === "waiting");
-  return { shown, busy: !!conv?.busy, attention: waiting || unseen, monitors: 0 };
+  return { shown, busy: !!conv?.busy, attention: waiting || unseen, monitors: monitors?.monitors.length ?? 0 };
 }

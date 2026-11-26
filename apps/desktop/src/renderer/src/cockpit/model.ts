@@ -4,7 +4,7 @@
 // what runs in its terminals, the quiet ones folded to a line. Pure, so stories and tests
 // build it from fixtures.
 
-import type { Agent, AppWindow, CockpitAttachment, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
+import type { Agent, AppWindow, CockpitAttachment, CockpitMonitors, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
 import { workspaceIcon } from "@cmd/protocol";
 import { iconOr, type DotState, type IconName } from "@cmd/ui";
 import { agentStatus, byActivity, ledOf, workspaceAttention } from "../lib/model.ts";
@@ -17,6 +17,16 @@ export interface CockpitMonitor {
   id: string;
   text: string;
   next: number | null;
+}
+
+/** The core's monitors as the status column lists them. */
+export const monitorsOf = (m: CockpitMonitors | null): CockpitMonitor[] => (m?.monitors ?? []).map((x) => ({ id: x.id, text: x.label, next: x.next }));
+
+/** Why monitors wait, in a line for the status column; null while they don't. */
+export function monitorsHeld(m: CockpitMonitors | null, now: number): string | null {
+  if (!m?.hold) return null;
+  const waiting = m.waiting ? `${m.waiting} waiting · ` : "";
+  return m.hold.why === "wakeups" ? `${waiting}${m.wakeups.limit} wake-ups this hour used, ${until(m.hold.until, now)}` : `${waiting}today's tokens are used`;
 }
 
 /** Where a click in the status column goes: a workspace, and a window to select there. */

@@ -84,6 +84,8 @@ export interface CockpitProps {
   busy?: boolean;
   workspaces: StatusWorkspace[];
   monitors: CockpitMonitor[];
+  /** Why monitors wait (the wake-up budget), when they do: a line in the Monitors section. */
+  monitorsHeld?: string | null;
   /** The time the column counts from. */
   now: number;
   /** The composer takes messages (it's off while the core can't hold a conversation). */
@@ -289,8 +291,10 @@ function Item({ item, streaming, ...p }: CockpitProps & { item: CockpitItem; str
       const ws = item.workspaceId ? p.workspaceName?.(item.workspaceId) : null;
       return <ChatStep icon="bell" title={item.text} state="done" target={ws ?? undefined} onTarget={item.workspaceId ? () => p.onShow({ workspaceId: item.workspaceId! }) : undefined} time={clock(item.at)} />;
     }
-    case "monitor-fire":
-      return <ChatStep icon="alarm" title={item.text} state="done" time={clock(item.at)} />;
+    case "monitor-fire": {
+      const ws = item.workspaceId ? p.workspaceName?.(item.workspaceId) : null;
+      return <ChatStep icon="alarm" title={item.text} state="done" target={ws ?? undefined} onTarget={item.workspaceId ? () => p.onShow({ workspaceId: item.workspaceId! }) : undefined} time={clock(item.at)} />;
+    }
     case "direction": {
       const said = item.change === "ended" ? "Direction ended" : item.change === "updated" ? "Direction changed" : "Noted as direction";
       return <ChatDecision icon="compass" title={`${said}: ${item.entry.text}`} overruled={item.change === "ended"} target={item.entry.about ?? undefined} time={clock(item.at)} />;
@@ -360,8 +364,14 @@ function StatusColumn(p: CockpitProps) {
   return (
     <View>
       <List>
-        {p.monitors.length > 0 && (
+        {(p.monitors.length > 0 || !!p.monitorsHeld) && (
           <ListSection title="Monitors" count={p.monitors.length}>
+            {p.monitorsHeld && (
+              <ListRow key="held">
+                <ListRowIcon icon="pause" />
+                <ListRowContent title="On hold" tone="needs" detail={p.monitorsHeld} />
+              </ListRow>
+            )}
             {p.monitors.map((m) => (
               <ListRow key={m.id} flipKey={m.id}>
                 <ListRowIcon icon="alarm" />

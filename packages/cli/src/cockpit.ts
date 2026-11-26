@@ -1,6 +1,6 @@
 // `cmd cockpit …`: the Cockpit (docs/64) from a shell over the cockpit.* methods (protocol
 // cockpit.ts): show or hide its window (no arguments), send it a message (with files attached), read the conversation, stop
-// it, start a new one or go back to a past one, and list or edit the direction it keeps.
+// it, start a new one or go back to a past one, list or edit the direction it keeps, and list or stop its monitors.
 
 import path from "node:path";
 import type { CockpitItem, DirectionEntry, DirectionKind } from "@cmd/protocol";
@@ -15,7 +15,9 @@ export const COCKPIT_HELP = `  cockpit                             show or hide 
   cockpit history | open ID           past conversations; go back to one
   cockpit direction [--all] [--json]  the direction it keeps (--all: ended ones too)
   cockpit direction add TEXT [--kind strategic|tactical] [--until DATE|done]
-  cockpit direction edit ID TEXT | end ID | delete ID`;
+  cockpit direction edit ID TEXT | end ID | delete ID
+  cockpit monitors [--json]           what it watches, when each fires next, and the wake-up budget
+  cockpit unwatch ID                  stop a monitor`;
 
 const fail = (m: string) => (console.error(`cmd: ${m}`), 2);
 
@@ -72,6 +74,19 @@ export async function cockpitCommand(client: Client, pos: string[], opt: Record<
       return 0;
     case "new":
       await client.call("cockpit.reset", {});
+      return 0;
+    case "monitors": {
+      const m = await client.call("cockpit.monitors", {});
+      if (json) return console.log(JSON.stringify(m, null, 2)), 0;
+      const hm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+      for (const x of m.monitors) console.log(`${x.id.padEnd(5)} ${(x.next ? `at ${hm(x.next)}` : "on event").padEnd(9)} ${x.label}\n${"".padEnd(16)}→ ${x.note}`);
+      if (!m.monitors.length) console.log("No monitors.");
+      console.log(`\nWake-ups this hour: ${m.wakeups.used} of ${m.wakeups.limit} · tokens today: ${m.tokens.used.toLocaleString("en-US")} of ${m.tokens.limit.toLocaleString("en-US")}${m.hold ? ` · on hold until ${hm(m.hold.until)} (${m.waiting} waiting)` : ""}`);
+      return 0;
+    }
+    case "unwatch":
+      if (!rest[0]) return fail("unwatch which monitor? (cmd cockpit monitors)");
+      await client.call("cockpit.unwatch", { id: rest[0] });
       return 0;
     case "history": {
       const past = await client.call("cockpit.history", {});

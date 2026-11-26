@@ -1,14 +1,15 @@
 // The Cockpit's conversation as the core keeps it (docs/64; protocol cockpit.ts): cockpit.get,
 // then cockpit.changed (items merged by id, a reset replacing them), loaded again on every
-// connect (a restarted core knows it from its database). The direction it keeps comes with it.
+// connect (a restarted core knows it from its database). The direction it keeps and its monitors come with it.
 // Read by the Cockpit's page, and by app windows for the top bar's button (shown.ts).
 
 import { useSyncExternalStore } from "react";
-import type { CockpitConversation, CockpitEvent, CockpitItem, DirectionEntry } from "@cmd/protocol";
+import type { CockpitConversation, CockpitEvent, CockpitItem, CockpitMonitors, DirectionEntry } from "@cmd/protocol";
 import { cmd } from "../lib/bridge.ts";
 
 let conv: CockpitConversation | null = null;
 let direction: DirectionEntry[] | null = null;
+let monitors: CockpitMonitors | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((fn) => fn());
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
@@ -46,6 +47,7 @@ async function load(): Promise<void> {
   try {
     conv = await cmd.call("cockpit.get", {});
     direction = await cmd.call("cockpit.direction", {});
+    monitors = cmd.has("cockpit.monitors") ? await cmd.call("cockpit.monitors", {}) : null;
     changed();
   } catch {
     // the core went away again: the next connect loads it
@@ -61,6 +63,7 @@ export function followConversation(): void {
     if (e.type !== "cockpit.changed") return;
     if (conv) conv = applyChange(conv, e);
     if (e.direction) direction = e.direction;
+    if (e.monitors) monitors = e.monitors;
     for (const fn of listeners2) fn(e);
     changed();
   });
@@ -78,7 +81,13 @@ export function useDirection(): DirectionEntry[] | null {
   return useSyncExternalStore(subscribe, () => direction);
 }
 
+/** The monitors it set itself and the wake-up budget, null until the core answered. */
+export function useMonitors(): CockpitMonitors | null {
+  return useSyncExternalStore(subscribe, () => monitors);
+}
+
 export const cockpitCall = {
+  unwatch: (id: string) => cmd.call("cockpit.unwatch", { id }),
   send: (text: string, attachments: string[]) => cmd.call("cockpit.send", { text, attachments }),
   stop: () => cmd.call("cockpit.stop", {}),
   reset: () => cmd.call("cockpit.reset", {}),
