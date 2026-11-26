@@ -1,7 +1,7 @@
 // The Cockpit's window (docs/64) with stand-in conversations and workspaces: a busy morning
 // (a standup, the person's direction, decisions made on it and one extrapolated, a monitor
 // firing, steps in workspaces, an approval), files going with messages, the first run, no AI
-// set up, the Direction sheet, monitors waiting on the wake-up budget, and the window narrow, where the workspaces take the
+// set up, agent integration off, the Direction sheet, monitors waiting on the wake-up budget, and the window narrow, where the workspaces take the
 // conversation's place behind a button. Items are the core's (protocol CockpitItem).
 
 import { Window, WindowBody, WindowFrame } from "@cmd/ui";
@@ -137,6 +137,13 @@ const HELD: CockpitMonitors = {
 export const MonitorsOnHold = () => (
   <Frame>
     <Cockpit {...base} monitors={monitorsOf(HELD)} monitorsHeld={monitorsHeld(HELD, NOW)} />
+  </Frame>
+);
+
+/** Agent integration is off: a banner above the conversation says what agents miss and turns it on in one click; × hides it for the session. */
+export const IntegrationOff = () => (
+  <Frame>
+    <Cockpit {...base} integrationOff onTurnOnIntegration={() => {}} onDismissIntegration={() => {}} />
   </Frame>
 );
 

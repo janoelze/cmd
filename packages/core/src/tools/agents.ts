@@ -3,15 +3,30 @@
 // deny-list names.
 
 import path from "node:path";
-import type { Agent, AppWindow } from "@cmd/protocol";
+import fs from "node:fs";
+import { kindLabel, type Agent, type AppWindow } from "@cmd/protocol";
 import { agentLine, untrusted } from "./board.ts";
 import { denied } from "./deny.ts";
+import { picked, questionHint, screenQuestion } from "./questions.ts";
 import { agentIn, num, otherWindow, readablePath, ref, schema, str, windowName, windowOf, type ToolContext, type Tool } from "./kit.ts";
 
 /** Where a started agent works by default: its caller's folder (an agent's terminal), else the workspace's. */
 async function homeOf(b: ToolContext): Promise<string> {
   const own = b.caller.paneId ? (await b.call("pane.list", {})).find((p) => p.id === b.caller.paneId)?.cwd : null;
   return own || b.workspace().root;
+}
+
+/** Scratch folders for throwaway tasks started from Home: `cmd-scratch/<name>` under the home folder. */
+const SCRATCH = /^cmd-scratch\/[\w.-]+$/;
+
+/**
+ * The Cockpit starting an agent in Home (the person's home folder, not a project): only in a
+ * scratch folder (made if it isn't there); else it is told to pick a project or ask.
+ */
+export function homeFolder(b: Pick<ToolContext, "workspace">, cwd: string): void {
+  const rel = path.relative(b.workspace().root, cwd);
+  if (SCRATCH.test(rel)) return void fs.mkdirSync(cwd, { recursive: true });
+  throw new Error("this is the Home workspace: the person's home folder, not a project. Start the agent in a project's workspace that fits (workspace: its name), or ask the person which project; for a throwaway task use folder: \"cmd-scratch/<short-name>\" (it is made) and say so in a line.");
 }
 
 /** How long starting an agent waits for it to get going (or stop at a question). */
@@ -48,6 +63,7 @@ const agentTool: Tool = {
     const prompt = str(i.prompt)?.trim();
     if (!prompt) throw new Error("start needs a prompt");
     const cwd = str(i.folder) ? readablePath(b, str(i.folder)!) : await homeOf(b);
+    if (b.cockpit && b.workspace().home) homeFolder(b, cwd);
     // An agent's agent is its child (the sidebar shows it under its caller).
     const a = await b.call("agent.spawn", { kind: str(i.kind) ?? "claude", prompt, workspaceId: b.workspace().id, cwd, parentId: b.caller.agentId ?? null });
     b.started?.agent(a.id);
@@ -56,9 +72,11 @@ const agentTool: Tool = {
     // Not "started" until it is past starting: it may stop at a question first (trusting the folder, a login).
     const r = await b.call("agent.wait", { agentIds: [a.id], until: ["working", "needs_input", "idle", "done", "failed", "exited"], timeoutMs: START_WAIT_MS }).catch(() => null);
     const now = r?.agents[0] ?? a;
-    const { text } = await b.call("pane.read", { paneId: a.paneId, lines: 20 }).catch(() => ({ text: "" }));
+    // Enough lines for a long prompt echoed above a question (a folder's trust check).
+    const { text } = await b.call("pane.read", { paneId: a.paneId, lines: 60 }).catch(() => ({ text: "" }));
+    const question = now.state === "working" ? null : screenQuestion(text);
     const state = now.state === "working" ? "is working on it" : now.state === "starting" ? "is still starting" : `is ${now.state.replace("_", " ")}: it may be waiting for an answer on its screen before it starts`;
-    return `Started ${a.kind} in ${b.refs.of(a.paneId)} (in ${path.relative(b.workspace().root, cwd) || "the workspace's folder"}); it ${state}.\n` + untrusted(`${b.refs.of(a.paneId)} terminal`, `Its screen now:\n${text.trimEnd()}`);
+    return `Started ${a.kind} in ${b.refs.of(a.paneId)} (in ${path.relative(b.workspace().root, cwd) || "the workspace's folder"}); it ${state}.${question ? `\n${questionHint(question)}` : ""}\n` + untrusted(`${b.refs.of(a.paneId)} terminal`, `Its screen now:\n${text.trimEnd()}`);
   },
 };
 
@@ -71,6 +89,14 @@ const waitTool: Tool = {
     description:
       "Wait, for a short while: until what you started reports back (`reports`: an agent done, failed or needing input, a command ended, a server up), until a terminal shows some text (already on its screen counts) or is back at its prompt, or until agents are done or need input. Give the refs of the windows to wait for (not for reports). Returns what each ended as; read them for details. Times out after `seconds` (default 120, at most 600); waiting again is fine.",
     schema: schema({ refs: { type: "array", items: ref }, until: { type: "string", enum: ["reports", "done", "prompt", "text"], description: "reports: what you started reports back; done: agents finished or need you; prompt: a terminal's command ended; text: a terminal printed `text`." }, text: { type: "string" }, all: { type: "boolean", description: "Agents: wait for all of them (default: the first)." }, seconds: { type: "number" } }, ["until"]),
+  },
+  // The Cockpit hears what it started as news by itself (and sets monitors): no `reports` to wait for.
+  cockpitSpec: {
+    name: "wait",
+    explores: false,
+    description:
+      "Wait, for a short while: until a terminal shows some text (already on its screen counts) or is back at its prompt, or until agents are done or need input. Give the refs of the windows to wait for. Returns what each ended as; read them for details. Times out after `seconds` (default 120, at most 600). For anything longer, or to hear when something you started is done, set a monitor (watch) and end your turn: what you start reports back as news.",
+    schema: schema({ refs: { type: "array", items: ref }, until: { type: "string", enum: ["done", "prompt", "text"], description: "done: agents finished or need you; prompt: a terminal's command ended; text: a terminal printed `text`." }, text: { type: "string" }, all: { type: "boolean", description: "Agents: wait for all of them (default: the first)." }, seconds: { type: "number" } }, ["refs", "until"]),
   },
   async run(i, b) {
     const ms = num(i.seconds, 120, 600) * 1000;
@@ -133,7 +159,7 @@ export async function terminalName(b: ToolContext, w: AppWindow, agent: Agent | 
 
 const typeTool: Tool = {
   acts: true,
-  calls: ["window.list", "pane.list", "agent.list", "agent.send", "pane.write"],
+  calls: ["window.list", "pane.list", "agent.list", "agent.send", "pane.write", "pane.read"],
   spec: {
     name: "type",
     explores: false,
@@ -155,6 +181,10 @@ const typeTool: Tool = {
     }
     const where = await terminalName(b, w, agent);
     const pressed = keys.map((k) => KEYS[k]![1]).join(" ");
+    // Keys answering a question on its screen: the approval says the answer in words.
+    const q = keys.length && !text ? screenQuestion((await b.call("pane.read", { paneId: w.id, lines: 60 }).catch(() => ({ text: "" }))).text) : null;
+    const answer = q ? picked(q, keys) : null;
+    if (q && answer) return { permission: "type", title: `Answer ${agent ? `${kindLabel(agent.kind)}'s` : `the question in ${where}`}${agent ? " question" : ""}: ${answer}`, exact: `${q.question ?? "The question on its screen"}\n→ ${answer}  (${pressed})` };
     const exact = [text, keys.length ? pressed : text && i.submit !== false ? "⏎" : ""].filter(Boolean).join("  ");
     return { permission: "type", title: keys.length && !text ? `Press keys in ${where}` : agent ? `Send a message to ${where}` : `Type in ${where}`, exact, ...(agent && text && !keys.length ? { agent: { id: agent.id, name: where, workspaceId: agent.workspaceId, message: text } } : {}) };
   },

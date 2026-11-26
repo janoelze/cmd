@@ -2,7 +2,7 @@
 // and running commands under each, quiet ones folded to a line, the branch where it differs.
 import { describe, expect, it } from "vitest";
 import type { Agent, Pane, Workspace } from "@cmd/protocol";
-import { agentLine, attachmentOf, statusOf, until } from "../src/renderer/src/cockpit/model.ts";
+import { agentLine, attachmentOf, statusOf, until, windowLabel, withGrants } from "../src/renderer/src/cockpit/model.ts";
 
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;
@@ -45,5 +45,21 @@ describe("statusOf", () => {
     expect(attachmentOf("/tmp/a/Screen Shot.PNG")).toEqual({ path: "/tmp/a/Screen Shot.PNG", name: "Screen Shot.PNG", kind: "image" });
     expect(attachmentOf("/x/spec.pdf").kind).toBe("pdf");
     expect(attachmentOf("/x/notes.md").kind).toBe("file");
+  });
+});
+
+describe("the Cockpit's labels and marks", () => {
+  it("names a terminal with an agent by the agent: its name, else its kind, never the shell", () => {
+    const src = { panes: new Map([pane("p1", "a", { agentId: "x", title: "zsh" }), pane("p2", "a", { agentId: "y", title: "zsh" }), pane("p3", "a", { title: "pnpm dev" })].map((p) => [p.id, p])), agents: new Map([agent("x", "a", { name: "Wikipedia report" }), agent("y", "a", { name: null })].map((a) => [a.id, a])), windows: new Map() };
+    expect(windowLabel(src, "p1")).toBe("Wikipedia report");
+    expect(windowLabel(src, "p2")).toBe("Claude");
+    expect(windowLabel(src, "p3")).toBe("pnpm dev");
+    expect(windowLabel(src, "gone")).toBeNull();
+  });
+
+  it("marks the agents it may direct, and the ones it directed while you were away", () => {
+    const source = { workspaces: new Map([ws("b", "busy")].map((w) => [w.id, w])), agents: new Map([agent("Parser", "b"), agent("Docs", "b"), agent("Window", "b")].map((a) => [a.id, a])), panes: new Map(), windows: new Map() };
+    const [w] = withGrants(statusOf(source, NOW), { grants: [{ agentId: "Docs", workspaceId: "b", name: "Claude “Docs”", at: NOW, until: NOW + 60 * MIN, by: "person" }, { agentId: "Parser", workspaceId: "b", name: "Claude “Parser”", at: NOW, until: NOW + 60 * MIN, by: "person" }], directed: [{ agentId: "Parser", at: NOW - 2 * MIN }] }, NOW);
+    expect(Object.fromEntries(w!.lines.map((l) => [l.name, l.mark]))).toEqual({ Parser: "directed by the Cockpit · 2 min", Docs: "Cockpit directs", Window: undefined });
   });
 });

@@ -82,6 +82,8 @@ export interface CockpitDeps {
   spent?(s: { at: number; tokens: number; woke: boolean }): void;
   /** What it started reported back: a `reports` monitor may take it as a fire (true: it did). */
   report?(paneId: PaneId | null, line: string, text: string): boolean;
+  /** Agent integration (`agents.integration`): agents in cmd's terminals have cmd's tools. */
+  integration?(): boolean;
   /** The `watch` tool (monitors.ts). */
   watch?(i: Input, b: ToolContext): Promise<string>;
 }
@@ -281,7 +283,7 @@ export class CockpitService {
       const r = await this.#d.agent({
         system: c.system,
         messages: [...c.messages],
-        tools: COCKPIT_TOOLSET.map((t) => (t.for === "cockpit" ? t.spec : spanning(t.spec))),
+        tools: COCKPIT_TOOLSET.map((t) => (t.for === "cockpit" ? t.spec : spanning(t.cockpitSpec ?? t.spec))),
         maxSteps: MAX_STEPS,
         signal: abort.signal,
         session: c.id,
@@ -351,7 +353,7 @@ export class CockpitService {
 
   /** The global brief now (look without a workspace). */
   overview = async (): Promise<string> => briefText(await this.#brief());
-  #brief = async () => briefLines(await gather(<M extends Method>(m: M, p: Params<M>) => this.#d.call(m, p) as Promise<Result<M>>, this.#d.workspaces()), this.#now());
+  #brief = async () => briefLines(await gather(<M extends Method>(m: M, p: Params<M>) => this.#d.call(m, p) as Promise<Result<M>>, this.#d.workspaces(), this.#d.integration?.()), this.#now());
 
   /** One tool call: its row, its workspace, the person's approval when it needs one, the call, the result. */
   async #exec(tool: Tool, call: AgentCall, base: ToolContext, done: CockpitItem[], abort: AbortController, turnId: string): Promise<ToolOutput> {
@@ -380,7 +382,7 @@ export class CockpitService {
       const next = { ...item, ...(approval ? { ask: approval.ask.title, exact: approval.ask.exact, ...(approval.remembered ? { remembered: approval.remembered } : approval.ask.agent ? { grant: approval.ask.agent.name } : {}) } : {}), state, output: clip(output, CARD_MAX), ms: this.#now() - t0 };
       this.#update(next);
       done.push(next);
-      if (state === "done" && tool.acts && this.#unattended) this.shepherd.acted(item.why, ws?.name ?? null, ask?.agent ?? null, `${c.name ?? COCKPIT_TITLE} acted while you were away`);
+      if (state === "done" && tool.acts && this.#unattended) this.shepherd.acted(item.why, ws?.name ?? null, ask?.agent ?? null, `${COCKPIT_TITLE} · acted for you`);
       const news = c.news.splice(0);
       const sent = clip(output, OUTPUT_MAX) + (news.length ? `\n\n<news>\n${news.map((n) => `- ${n}`).join("\n")}\n</news>` : "");
       this.#d.record?.({ id: `cockpit:${call.id}`, at: t0, until: this.#now(), type: "tool.call", source: "cmd", parentId: turnId, workspaceId: ws?.id ?? null, windowId: target, text: item.why, data: { caller: COCKPIT_TITLE, tool: item.tool, acts: item.acts, state, input, permission: approval?.ask.permission ?? null, site: approval?.ask.site ?? null, ask: approval?.ask.title ?? null, exact: approval?.ask.exact ?? null, allowed: approval?.allowed ?? null, reason: approval?.reason ?? null, remembered: approval?.remembered ?? null, ms: next.ms }, content: sent });

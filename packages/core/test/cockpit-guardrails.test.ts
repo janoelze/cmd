@@ -215,7 +215,7 @@ describe("the shepherd grant", () => {
     await idle();
     expect(String(runs[0]!.messages.at(-1)!.content)).toMatch(/^\(No message from the person: news came in[\s\S]*<direction>\n- dir1 \(tactical, everything, until its issue is done\): skip flaky tests for now/);
     expect(cp.get().items.find((i) => i.kind === "decision")).toMatchObject({ direction: { id: "dir1", text: "skip flaky tests for now" }, message: "Skip shard 2; it's flaky." });
-    expect(notes).toContainEqual({ title: "Cockpit acted while you were away", body: `${ws.name}: doing decide`, urgent: false });
+    expect(notes).toContainEqual({ title: "Cockpit · acted for you", body: `${ws.name}: doing decide`, urgent: false });
     expect(cp.shepherd.grants().directed).toMatchObject([{ agentId: pane.agentId }]);
     await vi.waitFor(() => expect(written(pane)).toContain("Skip shard 2; it's flaky."));
   });

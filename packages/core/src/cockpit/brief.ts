@@ -16,7 +16,15 @@ export interface BriefSnapshot {
   git: Map<WorkspaceId, { branch: string | null; changed: number } | null>;
   runs: Map<WorkspaceId, { name: string; run: ActionRun }[]>;
   headline: Map<WorkspaceId, string | null>;
+  /** Agent integration (`agents.integration`): whether agents in cmd's terminals have cmd's tools. Unknown: left out. */
+  integration?: boolean;
 }
+
+/** The line about agent integration at the top of the brief: what agents can do with cmd's windows, or where it is turned on. */
+export const integrationLine = (on: boolean) =>
+  on
+    ? "- Agent integration is on: agents in cmd's terminals have cmd's tools (the \"cmd\" MCP server: look, read, open, page, wait…), so they can use cmd's windows themselves, browsers included."
+    : "- Agent integration is off: agents in cmd's terminals can't use cmd's windows or tools (no browser pages, no reading other terminals). The person turns it on in Settings → AI & Agents → Setup; you can't change settings.";
 
 /** One workspace in the brief: `key` (no times) says whether it changed since it was last told. */
 export interface BriefLine {
@@ -54,10 +62,10 @@ export const agentName = (a: Pick<Agent, "kind" | "name">) => `${kindLabel(a.kin
 const STATE: Record<string, string> = { needs_input: "needs input", working: "working", done: "done", idle: "idle", failed: "failed", starting: "starting" };
 
 /** Read what the brief needs through the core's methods; a part that fails is left out. */
-export async function gather(call: <M extends Method>(m: M, p: Params<M>) => Promise<Result<M>>, workspaces: Workspace[]): Promise<BriefSnapshot> {
+export async function gather(call: <M extends Method>(m: M, p: Params<M>) => Promise<Result<M>>, workspaces: Workspace[], integration?: boolean): Promise<BriefSnapshot> {
   const safe = <T,>(p: Promise<T>) => p.catch(() => null);
   const [panes, agents] = await Promise.all([safe(call("pane.list", {})), safe(call("agent.list", {}))]);
-  const snap: BriefSnapshot = { workspaces, panes: panes ?? [], agents: agents ?? [], git: new Map(), runs: new Map(), headline: new Map() };
+  const snap: BriefSnapshot = { workspaces, panes: panes ?? [], agents: agents ?? [], git: new Map(), runs: new Map(), headline: new Map(), ...(integration === undefined ? {} : { integration }) };
   const date = workDay();
   await Promise.all(
     workspaces.map(async (ws) => {
@@ -105,21 +113,24 @@ export function briefLines(s: BriefSnapshot, now = Date.now()): BriefLine[] {
     const key = [head, ...agents.map((a) => `${a.id}:${a.name}:${a.state}`), ...serving, ...cmds, headline ?? ""].join("|");
     return { id: ws.id, name: ws.name, quiet, key, text, last, needs: agents.some((a) => a.state === "needs_input" || a.state === "failed") };
   });
-  return lines.sort((a, b) => Number(b.needs) - Number(a.needs) || b.last - a.last).map(({ last: _l, needs: _n, ...l }) => l);
+  const sorted = lines.sort((a, b) => Number(b.needs) - Number(a.needs) || b.last - a.last).map(({ last: _l, needs: _n, ...l }) => l);
+  if (s.integration === undefined) return sorted;
+  const on = s.integration;
+  return [{ id: "integration", name: "Agent integration", quiet: false, key: on ? "on" : "off", text: integrationLine(on) }, ...sorted];
 }
 
 /** The brief in full. */
 export function briefText(lines: BriefLine[]): string {
   const shown = lines.filter((l) => !l.quiet);
   const quiet = lines.length - shown.length;
-  if (!lines.length) return "No workspaces are open.";
+  if (!lines.some((l) => l.id !== "integration")) return [...lines.map((l) => l.text), "No workspaces are open."].join("\n");
   return [...shown.map((l) => l.text), ...(quiet ? [`(${quiet} more workspace${quiet === 1 ? "" : "s"} with nothing in the last day)`] : [])].join("\n");
 }
 
 /** What changed since `seen` (keys by workspace), or null when nothing did. */
 export function briefDiff(seen: Record<string, string>, lines: BriefLine[]): string | null {
   const out: string[] = [];
-  for (const l of lines) if (seen[l.id] !== l.key) out.push(seen[l.id] === undefined ? `${l.text} (opened)` : l.text);
+  for (const l of lines) if (seen[l.id] !== l.key) out.push(seen[l.id] === undefined && l.id !== "integration" ? `${l.text} (opened)` : l.text);
   const ids = new Set(lines.map((l) => l.id));
   for (const [id, key] of Object.entries(seen)) if (!ids.has(id)) out.push(`- ${key.split("|")[0]} was closed`);
   return out.length ? out.join("\n") : null;

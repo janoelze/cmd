@@ -24,6 +24,7 @@ import {
   ChatStep,
   CodeBlock,
   Hide,
+  Icon,
   IconButton,
   List,
   ListRow,
@@ -92,6 +93,11 @@ export interface CockpitProps {
   canSend?: boolean;
   /** No AI model to talk to yet: a callout to set one up over the composer. */
   needsAi?: boolean;
+  /** Agent integration is off: a banner above the conversation offers to turn it on (agents can't use cmd's windows without it). */
+  integrationOff?: boolean;
+  onTurnOnIntegration?: () => void;
+  /** Hide the banner for now. */
+  onDismissIntegration?: () => void;
   /** A window's name as the board shows it (a step's target); null once it's closed. */
   windowName?: (id: WindowId) => string | null;
   /** A workspace's name, for news that names only its id. */
@@ -183,6 +189,11 @@ function ConversationPane(p: CockpitProps) {
     // data-pane: the drop router's target (CockpitPage registers it); display: contents leaves the layout to the Stack.
     <div data-pane="cockpit" style={{ display: "contents" }}>
       <Stack gap={0} grow>
+        {p.integrationOff && (
+          <Callout banner tone="accent" icon="plugs" onDismiss={p.onDismissIntegration} actions={p.onTurnOnIntegration && <Button size="sm" onClick={p.onTurnOnIntegration}>Turn On Agent Integration</Button>}>
+            Agents you start can't use cmd's windows and tools.
+          </Callout>
+        )}
         <View
           inset
           bodyRef={body}
@@ -418,15 +429,12 @@ function WorkspaceRows({ w, ...p }: CockpitProps & { w: StatusWorkspace }): Reac
         </ListRowEnd>
       </ListRow>
       {w.lines.map((l) => (
-        <ListRow key={l.key} flipKey={l.key} depth={1} onClick={() => p.onShow(l.target)} tip={l.detail}>
+        <ListRow key={l.key} flipKey={l.key} depth={1} onClick={() => p.onShow(l.target)} tip={[l.detail, l.mark].filter(Boolean).join(" · ") || undefined}>
           <ListRowIcon icon={l.icon} light={l.light} />
-          <ListRowContent title={l.name} place={l.detail} />
+          {/* The Cockpit's mark: a gauge at the end, its words where the row has room (else in its tip). */}
+          <ListRowContent title={l.name} place={l.detail ?? l.mark} />
           <ListRowEnd>
-            {l.mark && (
-              <Text size="sm" tone="dim">
-                {l.mark} ·{" "}
-              </Text>
-            )}
+            {l.mark && <Icon name="gauge" />}
             <Text size="sm" tone={l.tone === "needs" ? "warning" : l.tone === "danger" ? "danger" : "dim"}>
               {l.state}
             </Text>

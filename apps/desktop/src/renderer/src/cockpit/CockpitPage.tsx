@@ -8,7 +8,6 @@
 // composer says how to set one up (Settings → AI & Agents).
 
 import { useCallback, useEffect, useMemo, useState, type ClipboardEvent } from "react";
-import type { WindowId } from "@cmd/protocol";
 import { useAiStatus } from "../ai/status.ts";
 import { cmd } from "../lib/bridge.ts";
 import { showContextMenu } from "../lib/context.ts";
@@ -17,8 +16,8 @@ import { ago } from "../lib/model.ts";
 import { Cockpit } from "./Cockpit.tsx";
 import { cockpitCall, followConversation, useConversation, useDirection, useGrants, useMonitors } from "./conversation.ts";
 import { DirectionSheet } from "./DirectionSheet.tsx";
-import { useLive, type Live } from "./live.ts";
-import { attachmentOf, monitorsHeld, monitorsOf, statusOf, withGrants, type Attachment } from "./model.ts";
+import { useLive } from "./live.ts";
+import { attachmentOf, windowLabel, monitorsHeld, monitorsOf, statusOf, withGrants, type Attachment } from "./model.ts";
 
 /** A local picture's address for its chip (main's cmd-file: scheme). */
 const thumb = (a: Attachment) => `cmd-file://local/?path=${encodeURIComponent(a.path)}`;
@@ -63,16 +62,6 @@ function useAttachments(): { attachments: Attachment[]; dropping: boolean; remov
   return { attachments, dropping, remove: (a) => setAttachments((have) => have.filter((x) => x.path !== a.path)), paste, clear: () => setAttachments([]) };
 }
 
-/** A window's name as people see it: an agent's, a terminal's title or process, a window's title. */
-function windowName(live: Live, id: WindowId): string | null {
-  const pane = live.panes.get(id);
-  if (pane) {
-    const agent = pane.agentId ? live.agents.get(pane.agentId) : undefined;
-    return agent?.name ?? (pane.title || pane.foreground || "Terminal");
-  }
-  const w = live.windows.get(id);
-  return w ? w.title || w.kind : null;
-}
 
 /** "12k tokens": what the conversation used (on a plan there is no price to show). */
 function used(u: { input: number; output: number } | undefined): string | null {
@@ -114,6 +103,8 @@ export function CockpitPage() {
   const [focusKey, setFocusKey] = useState(1);
   const [showStatus, setShowStatus] = useState(false);
   const [directing, setDirecting] = useState(false);
+  // The banner about agent integration: hidden for the rest of the session once dismissed.
+  const [integrationHidden, setIntegrationHidden] = useState(false);
   const files = useAttachments();
   useEffect(() => followConversation(), []);
   useEffect(() => cmd.onCockpitFocus(() => setFocusKey((k) => k + 1)), []);
@@ -146,12 +137,16 @@ export function CockpitPage() {
         now={now}
         canSend={!!conv}
         needsAi={!!ai && !ai.ready}
+        integrationOff={live.integration === false && !integrationHidden}
+        // The person's click, through the settings path Settings → Agents → Setup uses; turning it on installs cmd's tools for the agents (agents/setup.ts).
+        onTurnOnIntegration={() => void cmd.call("settings.set", { key: "agents.integration", value: true }).catch(() => cmd.openSettings("ai"))}
+        onDismissIntegration={() => setIntegrationHidden(true)}
         attachments={files.attachments}
         dropping={files.dropping}
         focusKey={focusKey}
         showStatus={showStatus}
         thumb={thumb}
-        windowName={(id) => windowName(live, id)}
+        windowName={(id) => windowLabel(live, id)}
         workspaceName={(id) => live.workspaces.get(id)?.name ?? null}
         onSend={(text, attachments) => {
           files.clear();

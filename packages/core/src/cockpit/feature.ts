@@ -82,6 +82,7 @@ export function cockpitOf(core: CoreContext): CockpitService {
       spent: (x) => monitors.spend(x),
       report: (paneId, line, text) => monitors.reported(paneId, line, text),
       watch: (i, b) => watch(monitors, i, b),
+      integration: () => !!core.settings.settings["agents.integration"],
       workspaces: () => core.workspaces.list().filter((w) => w.closedAt === null),
       call: (m, p) => core.call(m, p as never),
       agent: (r) => core.ai.agent({ ...r, tier: "smart", purpose: "cockpit" }),

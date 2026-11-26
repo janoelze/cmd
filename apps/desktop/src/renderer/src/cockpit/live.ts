@@ -1,6 +1,6 @@
 // The Cockpit page's view of the core: every workspace, agent, terminal and window, kept
 // current through a subscription to just those events (not the app's store, which follows
-// every terminal's output), plus the settings for the theme, the conversation's changes
+// every terminal's output), plus the settings for the theme and agent integration, the conversation's changes
 // (conversation.ts) and the AI's status (ai/status.ts). The status column is built from it
 // (model.ts statusOf).
 
@@ -13,9 +13,11 @@ import type { StatusSource } from "./model.ts";
 
 export interface Live extends StatusSource {
   connected: boolean;
+  /** Agent integration (`agents.integration`): agents in cmd's terminals have cmd's tools. null until the core answered. */
+  integration: boolean | null;
 }
 
-let live: Live = { connected: false, workspaces: new Map(), agents: new Map(), panes: new Map(), windows: new Map() };
+let live: Live = { connected: false, integration: null, workspaces: new Map(), agents: new Map(), panes: new Map(), windows: new Map() };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((fn) => fn());
 
@@ -58,7 +60,9 @@ function apply(e: CoreEvent): boolean {
     case "settings.updated":
       applyThemeSettings(e.snapshot.settings);
       applyLookSettings(e.snapshot.settings);
-      return false;
+      if (!!e.snapshot.settings["agents.integration"] === live.integration) return false;
+      live = { ...live, integration: !!e.snapshot.settings["agents.integration"] };
+      return true;
     default:
       return false;
   }
@@ -78,6 +82,7 @@ export function followCore(): void {
       applyLookSettings(snap.settings.settings);
       live = {
         connected: true,
+        integration: !!snap.settings.settings["agents.integration"],
         workspaces: new Map(snap.workspaces.map((w) => [w.id, w])),
         agents: new Map(snap.agents.map((a) => [a.id, a])),
         panes: new Map(snap.panes.map((p) => [p.id, p])),

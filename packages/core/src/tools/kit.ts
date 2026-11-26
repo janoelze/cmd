@@ -65,6 +65,8 @@ export interface Tool {
   acts: boolean;
   /** The methods it may call (TOOL_ACCESS decides each; MCP's hints are derived from them; tools.test.ts checks them against the code). */
   calls: readonly Method[];
+  /** Its spec as the Cockpit sees it, where that differs (wait: no `reports`, since its news come by themselves). */
+  cockpitSpec?: ToolSpec;
   /** Who may call it; left out: every caller. Coding agents edit files themselves, so `edit` is only for models without their own tools; `cockpit`: only the Cockpit (direct, decide). */
   for?: "models" | "cockpit";
   /** The window it is about, for the board's mark. */

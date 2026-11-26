@@ -5,7 +5,7 @@
 // build it from fixtures.
 
 import type { Agent, AppWindow, CockpitAttachment, CockpitGrants, CockpitMonitors, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
-import { workspaceIcon } from "@cmd/protocol";
+import { kindLabel, workspaceIcon } from "@cmd/protocol";
 import { iconOr, type DotState, type IconName } from "@cmd/ui";
 import { agentStatus, byActivity, ledOf, workspaceAttention } from "../lib/model.ts";
 
@@ -26,6 +26,18 @@ export function withGrants(ws: StatusWorkspace[], g: CockpitGrants | null, now: 
   const granted = new Set(g.grants.map((x) => x.agentId));
   const mark = (key: string) => (directed.has(key) ? `directed by the Cockpit · ${since(directed.get(key)!, now)}` : granted.has(key) ? "Cockpit directs" : undefined);
   return ws.map((w) => ({ ...w, lines: w.lines.map((l) => (mark(l.key) ? { ...l, mark: mark(l.key) } : l)) }));
+}
+
+/** A window's name as a step names it: a terminal with an agent by the agent (its name, else its kind: never "zsh"), a terminal's title or process, a window's title. */
+export function windowLabel(s: Pick<StatusSource, "panes" | "agents" | "windows">, id: string): string | null {
+  const pane = s.panes.get(id);
+  if (pane) {
+    const agent = pane.agentId ? s.agents.get(pane.agentId) : undefined;
+    if (agent) return agent.name ?? kindLabel(agent.kind);
+    return pane.title || pane.foreground || "Terminal";
+  }
+  const w = s.windows.get(id);
+  return w ? w.title || w.kind : null;
 }
 
 /** The core's monitors as the status column lists them. */
