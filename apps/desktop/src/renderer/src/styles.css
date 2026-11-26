@@ -962,7 +962,7 @@ kbd {
 .workspace-item .ui-menu-detail { direction: rtl; text-align: left; }
 .workspace-item[data-active] .workspace-icon { color: inherit; }
 .workspace-item[data-active] .workspace-icon::after { box-shadow: 0 0 0 1.5px var(--accent); }
-.workspace-item:is(.workspace-item-open, .workspace-item-close) .ui-menu-icon { color: var(--text-dim); }
+.workspace-item:is(.workspace-item-open, .workspace-item-close):not([data-active]) .ui-menu-icon { color: var(--text-dim); }
 /* WorkspaceIconPicker: the palette's frame around a grid of symbols. */
 .icon-grid {
   display: grid;
