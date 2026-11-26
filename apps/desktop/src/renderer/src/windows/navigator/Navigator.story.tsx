@@ -5,10 +5,10 @@
 import { List, ListSection, View } from "@cmd/ui";
 import { useLayoutEffect } from "react";
 import type { Agent, AgentId, AgentState, Pane, PaneId, WorkspaceId } from "@cmd/protocol";
-import { RefWindow } from "../reference/RefWindow.tsx";
-import { usePersisted } from "../lib/store.ts";
-import type { SidebarRow } from "../lib/model.ts";
-import { SessionRow } from "./SidebarRows.tsx";
+import { RefWindow } from "../../reference/RefWindow.tsx";
+import { usePersisted } from "../../lib/store.ts";
+import type { SidebarRow } from "../../lib/model.ts";
+import { SessionRow } from "../../components/SidebarRows.tsx";
 
 const NOW = Date.now();
 const WS = "ws-story" as WorkspaceId;
