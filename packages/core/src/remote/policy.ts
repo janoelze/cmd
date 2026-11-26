@@ -107,6 +107,8 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "window.closed": "never",
   "window.reopen": "never",
   "window.openTarget": "never",
+  "window.openers": "never",
+  "window.setOpener": "never",
   "window.move": "never",
   "window.list": "view",
   "window.follow": "view",

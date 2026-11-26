@@ -109,16 +109,19 @@ export class WindowTypes {
    * then priority. null = none of ours (use the default app).
    */
   resolve(target: OpenTarget, overrides: Record<string, string> = {}): WindowType | null {
-    if (target.type === "path" && !target.isDir && overrides[target.ext]) {
-      const t = this.get(overrides[target.ext]!);
-      if (t) return t;
-    }
-    let best: { t: WindowType; score: number } | null = null;
+    return this.candidates(target, overrides)[0] ?? null;
+  }
+
+  /** Every type that can open a target, the one `resolve` picks first (Open With). */
+  candidates(target: OpenTarget, overrides: Record<string, string> = {}): WindowType[] {
+    const scored: { t: WindowType; score: number }[] = [];
+    const chosen = target.type === "path" && !target.isDir ? this.get(overrides[target.ext] ?? "") : undefined;
     for (const t of this.all()) {
       const r = t.opens;
-      if (!r) continue;
       let specificity = 0;
-      if (target.type === "url") {
+      if (t === chosen) specificity = 4;
+      else if (!r) continue;
+      else if (target.type === "url") {
         if (r.schemes?.includes(target.scheme)) specificity = 3;
       } else if (target.isDir) {
         if (r.folders) specificity = 2;
@@ -127,11 +130,10 @@ export class WindowTypes {
       } else if (r.text && target.looksText()) {
         specificity = 1;
       }
-      if (!specificity) continue;
-      const score = specificity * 1000 + (r.priority ?? 0);
-      if (!best || score > best.score) best = { t, score };
+      if (specificity) scored.push({ t, score: specificity * 1000 + (r?.priority ?? 0) });
     }
-    return best?.t ?? null;
+    // Stable: equal scores keep registration order, as resolve always did.
+    return scored.sort((a, b) => b.score - a.score).map((x) => x.t);
   }
 }
 
@@ -143,4 +145,14 @@ export function parseOverrides(s: string): Record<string, string> {
     if (ext && kind) out[ext] = kind;
   }
   return out;
+}
+
+/** The open.handlers setting with `ext` set to `kind` (null: back to cmd's choice); the others kept in order. */
+export function withOverride(s: string, ext: string, kind: string | null): string {
+  const o = parseOverrides(s);
+  delete o[ext];
+  if (kind) o[ext] = kind;
+  return Object.entries(o)
+    .map(([e, k]) => `${e}: ${k}`)
+    .join(", ");
 }

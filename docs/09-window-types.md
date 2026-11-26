@@ -99,6 +99,8 @@ Pinch-zoom is not handed over: over the selected window it belongs to the page
 
 If nothing matches, the target goes to the default macOS app.
 
+**Open With.** `WindowTypes.candidates(target)` is every type that matches, in that order (`resolve` takes the first), so the Text Editor is a candidate for any file that looks like text even when another type claims its extension. `window.openers` returns them for a path, `window.openTarget { kind }` opens in one of them, and `window.setOpener { ext, kind }` writes `open.handlers`. The file browser's right-click menu shows them as Open With ▸ (`renderer/src/lib/open-with.ts`), with Default App and Always Open .ext Files With ▸.
+
 ## Towards plugins
 
 A plugin will be a folder with a manifest (`contributes.windowTypes`) plus the same two halves, loaded by the plugin host (docs/06). Open questions to settle then:

@@ -6,6 +6,7 @@ import { appAsk } from "./app-ask.ts";
 import type { CoreContext } from "../kernel/context.ts";
 import { IN_CORE, slice } from "../kernel/handlers.ts";
 import { trimVideo } from "./video.ts";
+import { withOverride } from "./types.ts";
 
 export const windowHandlers = (core: CoreContext) =>
   slice({
@@ -44,7 +45,12 @@ export const windowHandlers = (core: CoreContext) =>
       return null;
     },
     "window.list": () => core.windows.list(),
-    "window.openTarget": (p) => core.opened(core.windows.openTarget(p.target, core.place(p, { path: /^[a-z][\w+.-]+:/i.test(p.target) ? undefined : p.target }), p.openerId ?? p.callerPaneId)),
+    "window.openTarget": (p) => core.opened(core.windows.openTarget(p.target, core.place(p, { path: /^[a-z][\w+.-]+:/i.test(p.target) ? undefined : p.target }), p.openerId ?? p.callerPaneId, p.kind)),
+    "window.openers": (p) => core.windows.openers(p.target),
+    "window.setOpener": (p) => {
+      core.settings.set("open.handlers", withOverride(core.settings.settings["open.handlers"], p.ext.toLowerCase().replace(/^\./, ""), p.kind));
+      return null;
+    },
     "video.trim": (p) => trimVideo(p.path, p.start, p.end),
     "window.move": (p) => core.windowOps.move(p.id, p.workspaceId),
     "window.follow": (p, { conn } = IN_CORE) => {

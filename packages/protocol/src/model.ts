@@ -569,3 +569,4 @@ export interface RemotePairRequest {
 
 /** Claude's workers in the UI (docs/66): their methods and what they return, kept in their own file. */
 export type { TranscriptEntry, WorkersMethods } from "./workers.ts";
+export type { OpenWithMethods, WindowOpeners } from "./open-with.ts";
