@@ -43,6 +43,7 @@ import { SitePermissionSheet } from "./SitePermissionSheet.tsx";
 import { Approvals } from "./Approvals.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { TaskManager } from "./TaskManager.tsx";
+import { WorkerSheet } from "./WorkerSheet.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
@@ -210,6 +211,7 @@ export function App() {
       <Presence when={sheet?.kind === "feedback"}>{(_, open) => <Feedback open={open} onClose={closeSheet} />}</Presence>
       <Presence when={sheet?.kind === "quick" && sheet.pending}>{(p, open) => <QuickSheet key={p.command.id} open={open} pending={p} onClose={closeSheet} run={(values) => finishQuick(p.command, p.context, values)} />}</Presence>
       <Presence when={sheet?.kind === "taskManager"}>{(_, open) => <TaskManager open={open} onClose={closeSheet} />}</Presence>
+      <Presence when={sheet?.kind === "worker" && sheet.agentId}>{(id, open) => <WorkerSheet key={id} agentId={id} open={open} onClose={closeSheet} />}</Presence>
       <Presence when={sheet?.kind === "setup" && sheet.ids}>{(ids, open) => <Onboarding key={ids.join()} open={open} ids={ids} onClose={closeSheet} />}</Presence>
       <Presence when={sheet?.kind === "whatsNew" && sheet.releases}>{(releases, open) => <WhatsNew open={open} releases={releases} onClose={closeSheet} onLink={(url) => (closeSheet(), openLink(url))} />}</Presence>
       <Presence when={boot}>{(report, open) => <BootSheet open={open} report={report} />}</Presence>

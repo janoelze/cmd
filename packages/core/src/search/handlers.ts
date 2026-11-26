@@ -1,7 +1,9 @@
-// Search's methods (search.*, docs/33): sessions and history from the log, files in a workspace.
+// Search's methods (search.*, docs/33): sessions and history from the log, files in a workspace;
+// transcript.tail, the end of an agent's own transcript (a worker's, docs/66).
 
 import type { CoreContext } from "../kernel/context.ts";
 import { slice } from "../kernel/handlers.ts";
+import { transcriptTail } from "./tail.ts";
 
 export const searchHandlers = (core: CoreContext) =>
   slice({
@@ -13,4 +15,5 @@ export const searchHandlers = (core: CoreContext) =>
     },
     "search.history": (p) => core.search.view.history(p.text, { workspaceId: p.workspaceId ?? null, limit: p.limit }),
     "search.reindex": () => (core.search.reindex(), null),
+    "transcript.tail": (p) => transcriptTail(core.agents.get(p.agentId), p.limit).then((entries) => ({ entries })),
   });

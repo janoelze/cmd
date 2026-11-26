@@ -253,6 +253,13 @@ export interface Agent {
   model?: string | null;
 }
 
+/** One step of an agent's conversation, from its transcript (transcript.tail): a prompt, an answer, or a tool it used ("Read: src/a.ts"). */
+export interface TranscriptEntry {
+  role: "user" | "assistant" | "tool";
+  text: string;
+  at?: number;
+}
+
 /** An agent config file cmd's hook can be installed into (Settings → Agents → Hooks). */
 export interface HookTarget {
   agent: AgentKind;

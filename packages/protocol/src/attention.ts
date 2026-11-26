@@ -4,10 +4,20 @@ import type { Agent, Pane } from "./model.ts";
 
 export type Bucket = "needs" | "unseen" | "rest";
 
+/** A Claude Code subagent, a "worker" (docs/66): it runs in its host's terminal and reports to its host. */
+export function isWorker(agent: Agent | null | undefined): boolean {
+  return agent?.spawn.source === "claude-subagent";
+}
+
+/**
+ * A worker's question is its host's too (it shows in the host's terminal), but its end is
+ * news for its host, not for the person: the host reads the result and goes on. So a
+ * finished worker is never "unseen"; its host's own Done is.
+ */
 export function bucketOf(agent: Agent | null): Bucket {
   if (!agent) return "rest";
   if (agent.state === "needs_input") return "needs";
-  if (agent.state === "done" && (agent.seenAt ?? 0) < agent.stateSince) return "unseen";
+  if (agent.state === "done" && (agent.seenAt ?? 0) < agent.stateSince && !isWorker(agent)) return "unseen";
   return "rest";
 }
 

@@ -3,9 +3,9 @@
 // survives a restart. Anything may select; selecting a window of another workspace shows that
 // workspace (main decides where) and selects it there.
 
-import type { PaneId, WindowId } from "@cmd/protocol";
+import { isWorker, type PaneId, type WindowId } from "@cmd/protocol";
 import { cmd } from "./bridge.ts";
-import { pushHistory } from "./model.ts";
+import { isActive, pushHistory } from "./model.ts";
 import { getState, getWorkspaceView, setWorkspaceView, workspaceOfWindow } from "./store.ts";
 
 /** Nothing selected on purpose (a click on the empty canvas): the board doesn't pick a window again. */
@@ -30,7 +30,12 @@ export function select(id: PaneId): void {
   setWorkspaceView(s.workspaceId, "selection.pane", id);
   setWorkspaceView(s.workspaceId, "selection.history", pushHistory(history(), id));
   const agentId = s.panes.get(id)?.agentId;
-  if (agentId) void cmd.call("agent.markSeen", { agentId }).catch(() => {});
+  if (!agentId) return;
+  void cmd.call("agent.markSeen", { agentId }).catch(() => {});
+  // Its finished workers are seen with it: their results are in its terminal (docs/66).
+  for (const a of s.agents.values()) {
+    if (a.rootId === agentId && a.id !== agentId && isWorker(a) && !isActive(a) && (a.seenAt ?? 0) < a.stateSince) void cmd.call("agent.markSeen", { agentId: a.id }).catch(() => {});
+  }
 }
 
 /** Select nothing, on purpose; focus leaves the window too. */

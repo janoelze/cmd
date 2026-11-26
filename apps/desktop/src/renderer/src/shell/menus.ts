@@ -3,7 +3,7 @@
 // the row it is on (registry.ts commandItem): same label, shortcut and enablement as in the
 // menu bar. The rest are one-off entries.
 
-import type { PaneId, Workspace } from "@cmd/protocol";
+import { isWorker, type AgentId, type PaneId, type Workspace } from "@cmd/protocol";
 import { aiStatus } from "../ai/status.ts";
 import { copy, newTerminalIn } from "../lib/actions.ts";
 import { cmd } from "../lib/bridge.ts";
@@ -17,6 +17,7 @@ import { boardOf } from "./board/board.ts";
 import { dock, sideOf, SIDES } from "./board/docks.ts";
 import { setDocks } from "./board/view.ts";
 import { commandItem, commandContext, type Target } from "./commands/registry.ts";
+import { openSheet } from "./sheets.ts";
 import { showWorkspace } from "./workspaces.tsx";
 
 /** The terminal a row lives in: its own, or for a subagent (no window of its own) its host's. */
@@ -28,6 +29,9 @@ export function homeOf(r: SidebarRow): string | null {
   while (at && !at.paneId && at.parentId) at = agents.get(at.parentId) ?? null;
   return at?.paneId ?? null;
 }
+
+/** A worker's details (WorkerSheet.tsx, docs/66): its row's Show Worker…. */
+export const showWorker = (agentId: AgentId) => openSheet({ kind: "worker", agentId });
 
 /** Per-terminal mute: no system notifications from it (its marker still shows). */
 const muteEntry = (paneId: PaneId): MenuEntry => {
@@ -60,7 +64,8 @@ export function rowMenu(r: SidebarRow): void {
         ]
       : a
         ? [
-            // A subagent, or a host whose terminal is gone: no window of its own.
+            // A worker, or a host whose terminal is gone: no window of its own.
+            ...(isWorker(a) ? [{ label: "Show Worker…", run: () => showWorker(a.id) }] : []),
             ...(homeOf(r) ? [{ label: "Show Host", run: () => select(homeOf(r)!) }] : []),
             { label: "Remove", run: () => void cmd.call("agent.kill", { agentId: a.id }) },
             "-" as const,

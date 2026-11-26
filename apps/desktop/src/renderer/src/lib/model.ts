@@ -1,6 +1,6 @@
 // View-model helpers: sidebar rows, agent trees, labels.
 
-import { bucketOf, kindLabel, needsAttention, placeAgainst, type Agent, type AppWindow, type Attention, type MagicStatus, type Pane, type GitPlace, type PaneId, type Workspace, type WorkspaceId } from "@cmd/protocol";
+import { bucketOf, isWorker, kindLabel, needsAttention, placeAgainst, type Agent, type AppWindow, type Attention, type MagicStatus, type Pane, type GitPlace, type PaneId, type Workspace, type WorkspaceId } from "@cmd/protocol";
 import type { DotState, IconName } from "@cmd/ui";
 import type { State } from "./store.ts";
 import { typeFor, viewFor } from "../windows/registry.ts";
@@ -296,19 +296,25 @@ export function fieldsOf(r: SidebarRow, live: LiveStatus | undefined, now: numbe
     const generic = !t || GENERIC_TITLES.has(t.toLowerCase()) || t === p?.foreground || isProgramPath(t);
     const cwd = p?.cwd ?? a?.cwd;
     const attn = p?.attention ?? null;
+    const worker = isWorker(a);
+    // A host whose own turn is over while its workers go on isn't finished (docs/66).
+    const team = a && !worker ? workersOf(r.children) : null;
+    const waiting = !!team?.running && (a!.state === "done" || a!.state === "idle") && bucketOf(a) !== "needs";
     f = {
       // cmd's name for it (docs/32-session-names.md), else its kind while cmd's is on
       // the way; without AI naming, its terminal title, last prompt or spawn prompt.
+      // A worker is named by its launch's description, else its type.
       name: a
-        ? (a.name ?? (cmdNames ? null : ((!generic ? t : null) ?? a.lastPrompt ?? a.spawn.prompt)) ?? kindLabel(a.kind))
+        ? (a.name ?? (worker ? (a.spawn.agentType ?? null) : null) ?? (cmdNames ? null : ((!generic ? t : null) ?? a.lastPrompt ?? a.spawn.prompt)) ?? kindLabel(a.kind))
         : (!generic ? t : null) || p?.foreground || "Terminal",
-      kind: p?.foreground || a?.kind || "terminal",
+      // A worker's kind is its type ("Explore"), not its host's program.
+      kind: worker ? (a!.spawn.agentType ?? undefined) : p?.foreground || a?.kind || "terminal",
       // An agent's place is where it works: its worktree, when it moved out of its cwd's checkout (docs/35).
       place: a?.git && !(cwd === a.git.top || cwd?.startsWith(a.git.top + "/")) ? shortPath(a.git.top) : cwd ? shortPath(cwd) : undefined,
       // A terminal's attention marker (a bell, a notification, a finished command;
       // see packages/core/src/notifications/center.ts) shows like an agent's state until seen.
-      status: a ? agentStatus(a, now) : attn ? { text: attn.text, key: `attention:${attn.kind}` } : undefined,
-      light: a ? ledOf(a) : undefined,
+      status: a ? (waiting ? hostStatus(a, team!) : worker ? workerStatus(a, now) : agentStatus(a, now)) : attn ? { text: attn.text, key: `attention:${attn.kind}` } : undefined,
+      light: a ? (waiting ? "working" : ledOf(a)) : undefined,
       tone: !a && attn ? (attn.urgent ? "needs" : "unseen") : undefined,
       icon: "terminal-window",
     };
@@ -345,6 +351,44 @@ function agentStatus(a: Agent, now: number): { text: string; key: string } {
     }
   })();
   return { text, key: a.state };
+}
+
+/** Still at it: starting, working or asking. */
+export const isActive = (a: Agent) => a.state === "starting" || a.state === "working" || a.state === "needs_input";
+
+/** A host's workers (docs/66), its child rows that are: how many there are and how many still run. */
+export function workersOf(children: SidebarRow[]): { running: number; total: number } {
+  let running = 0;
+  let total = 0;
+  for (const c of children) {
+    if (!c.agent || !isWorker(c.agent)) continue;
+    total++;
+    if (isActive(c.agent)) running++;
+  }
+  return { running, total };
+}
+
+/** "3 workers running", "2 of 3 workers running". */
+export function workersText({ running, total }: { running: number; total: number }): string {
+  if (running === total) return `${running} ${running === 1 ? "worker" : "workers"} running`;
+  return `${running} of ${total} workers running`;
+}
+
+/** A host whose turn is over while its workers run: "Done · 3 workers running". */
+function hostStatus(a: Agent, team: { running: number; total: number }): { text: string; key: string } {
+  return { text: a.state === "done" ? `Done · ${workersText(team)}` : workersText(team), key: "workers" };
+}
+
+/** A worker's line: what it does, asks, or how it ended ("Failed: …", "Stopped"). */
+export function workerStatus(a: Agent, now: number): { text: string; key: string } {
+  switch (a.state) {
+    case "failed":
+      return { text: a.detail ? `Failed: ${a.detail}` : "Failed", key: a.state };
+    case "exited":
+      return { text: a.detail ?? "Stopped", key: a.state };
+    default:
+      return agentStatus(a, now);
+  }
 }
 
 /** An agent's status light (StatusDot's agent states). Terminals without an agent show their icon. */
