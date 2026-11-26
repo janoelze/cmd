@@ -264,6 +264,7 @@ const SCENARIOS = {
   "plugin-store": [],
   "theme-store": [],
   "app-window": [],
+  cockpit: [],
 };
 const failures = [];
 const took = {}; // seconds per passed scenario, for scenario-times.json
@@ -2958,6 +2959,37 @@ await scenario("app-window", async () => {
   const stayed = (await win.evaluate(() => location.href)) === own && (await win.evaluate(() => typeof window.cmd?.call)) === "function";
   check(stayed && popup && forwarded.length === 2, `an app window stays on its page and sends web links and pop-ups to browser windows (${stayed}, ${popup}, ${forwarded.length})`);
   for (const w of forwarded) await win.evaluate((id) => window.cmd.call("window.close", { id }), w.id);
+});
+
+// The Cockpit (docs/64): ⇧⌘C (View → Show Cockpit), the top bar's button and `cmd cockpit` show and
+// hide its panel; it lists the workspaces, and a click on one brings that workspace's app window forward.
+await scenario("cockpit", async () => {
+  const shown = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.getTitle() === "Cockpit" && w.isVisible()));
+  const pressed = () => win.locator(".topbar-trail button[aria-label$='Cockpit']").getAttribute("aria-pressed");
+  check(!(await shown()), "the Cockpit starts hidden");
+  const opened = app.waitForEvent("window");
+  await menu("cockpit.toggle");
+  const cp = await opened;
+  cp.on("pageerror", (e) => console.log("cockpit pageerror:", e.message));
+  check(await until(shown), "View → Show Cockpit shows it");
+  check((await until(pressed, (v) => v === "true", 5000)) === "true", "the top bar's button is pressed while it shows");
+  await cp.waitForSelector(".ui-list-section .ui-list-row");
+  const names = await until(() => cp.locator(".ui-list-row-name").allTextContents(), (n) => n.includes("Home"), 5000);
+  check(names.includes("Home"), `it lists the workspaces (${names.join(", ")})`);
+  await cp.locator(".ui-list-row", { has: cp.getByText("Home", { exact: true }) }).click();
+  const front = await until(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.getTitle() ?? null), (t) => t && t !== "Cockpit", 5000);
+  check(front && front !== "Cockpit" && (await shown()), `a click on a workspace brings its app window forward, the Cockpit stays (${front})`);
+  // `cmd cockpit`: the core's cockpit.toggle event; with an app window in front, it brings the Cockpit forward…
+  await win.evaluate(() => window.cmd.call("cockpit.toggle", {}));
+  check(await until(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.getTitle()), (t) => t === "Cockpit", 5000), "cmd cockpit brings it forward");
+  // …and hides it once it is.
+  await win.evaluate(() => window.cmd.call("cockpit.toggle", {}));
+  check(!(await until(shown, (v) => !v, 5000)), "cmd cockpit hides it when it's in front");
+  check((await until(pressed, (v) => v === "false", 5000)) === "false", "the top bar's button is released");
+  await win.locator(".topbar-trail button[aria-label$='Cockpit']").click();
+  check(await until(shown), "the top bar's button shows it again");
+  await menu("cockpit.toggle");
+  check(!(await until(shown, (v) => !v, 5000)), "⇧⌘C hides it");
 });
 
 server.close();
