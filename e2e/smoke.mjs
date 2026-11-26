@@ -264,6 +264,7 @@ const SCENARIOS = {
   "plugin-store": [],
   "theme-store": [],
   "app-window": [],
+  workers: [],
 };
 const failures = [];
 const took = {}; // seconds per passed scenario, for scenario-times.json
@@ -2988,6 +2989,59 @@ await scenario("app-window", async () => {
   const stayed = (await win.evaluate(() => location.href)) === own && (await win.evaluate(() => typeof window.cmd?.call)) === "function";
   check(stayed && popup && forwarded.length === 2, `an app window stays on its page and sends web links and pop-ups to browser windows (${stayed}, ${popup}, ${forwarded.length})`);
   for (const w of forwarded) await win.evaluate((id) => window.cmd.call("window.close", { id }), w.id);
+});
+
+// Claude's workers (docs/66), from real hook events: e2e/fake-workers.mjs in a terminal sends a host's
+// events through the instance's own hook script, in steps (Enter for the next).
+await scenario("workers", async () => {
+  const term = await win.evaluate(() => window.cmd.call("window.open", { kind: "terminal", input: {} }));
+  await tileIn(term.id);
+  await until(() => paneText(term.id, 5), (t) => /\S/.test(t));
+  const write = (data) => win.evaluate(([id, data]) => window.cmd.call("pane.write", { paneId: id, data }), [term.id, data]);
+  const q = (s) => `'${s.replaceAll("'", "'\\''")}'`;
+  await write(`${q(process.execPath)} ${q(path.join(root, "e2e", "fake-workers.mjs"))}\r`);
+  const agents = () => win.evaluate(() => window.cmd.call("agent.list", {}));
+  const byName = (list, name) => list.find((a) => a.name === name);
+  // A row's status is its accessible description (SessionRow).
+  const status = (name) => win.locator(`.navigator [role="treeitem"][aria-label^="${name}"]`).first().getAttribute("aria-description").catch(() => null);
+  const host = () => win.locator(`.navigator [role="treeitem"][aria-level="1"][aria-description*="workers running"]`).first().getAttribute("aria-description").catch(() => null);
+
+  // 1: three workers (one launched by another), all working; the host's turn ended.
+  let list = await until(agents, (l) => ["Find the tracker's callers", "Build the worker sheet", "Check the tests"].every((n) => byName(l, n)?.state === "working"));
+  const nested = byName(list, "Check the tests");
+  check(nested?.parentId === byName(list, "Find the tracker's callers")?.id && nested?.spawn.agentType === "Explore", `a worker launched by a worker sits under it, named and typed (${nested?.parentId}, ${nested?.spawn.agentType})`);
+  const one = await until(host, (s) => s === "Done · 3 workers running");
+  check(one === "Done · 3 workers running", `the host whose turn ended says its workers run (${one})`);
+  await shot(win, "workers-1-running.png");
+
+  // 2: one asks: its row and its host need you.
+  await write("\r");
+  const asks = await until(() => status("Build the worker sheet"), (s) => s === "Allow Bash?");
+  const needs = await until(() => win.locator(`.navigator [role="treeitem"][aria-level="1"][aria-description="Allow Bash?"]`).count(), (n) => n === 1);
+  check(asks === "Allow Bash?" && needs === 1, `the worker that asks says so, and so does its host (${asks}, ${needs})`);
+  await shot(win, "workers-2-asking.png");
+
+  // 3: it fails; another finishes and the host reads its result in a turn of its own.
+  await write("\r");
+  list = await until(agents, (l) => byName(l, "Build the worker sheet")?.state === "failed" && byName(l, "Find the tracker's callers")?.state === "done");
+  const failed = await until(() => status("Build the worker sheet"), (s) => /^Failed: /.test(s ?? ""));
+  const done = await until(() => status("Find the tracker's callers"), (s) => /^Done /.test(s ?? ""));
+  const three = await until(host, (s) => s === "Done · 1 of 3 workers running");
+  check(/^Failed: .*529/.test(failed ?? "") && /^Done /.test(done ?? "") && three === "Done · 1 of 3 workers running", `failed and done workers say so, the host counts the one left (${failed} | ${done} | ${three})`);
+  await shot(win, "workers-3-ended.png");
+
+  // Show Worker: the worker itself, with its answer and its steps from its own transcript.
+  await win.locator(`.navigator [role="treeitem"][aria-label^="Find the tracker's callers"]`).first().hover();
+  await win.locator(`.navigator [role="treeitem"][aria-label^="Find the tracker's callers"] [aria-label="Show Worker"]`).first().click();
+  const sheet = win.locator(".ui-dialog");
+  const text = await until(() => sheet.textContent().catch(() => ""), (t) => t.includes("Three callers") && t.includes("Grep"));
+  check(text.includes("Explore") && text.includes("Three callers") && text.includes("Grep"), `Show Worker shows its type, answer and steps (${text.slice(0, 120)})`);
+  await shot(win, "workers-4-sheet.png");
+  await win.keyboard.press("Escape");
+  await gone(".ui-dialog");
+
+  await write("\x03");
+  await win.evaluate((id) => window.cmd.call("pane.kill", { paneId: id }), term.id);
 });
 
 server.close();

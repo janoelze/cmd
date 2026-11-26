@@ -1,6 +1,6 @@
 # Subagents: Claude Code's workers in the tree
 
-**Status:** partly built (2026-11-26), branch `subagents`: phases 0 to 3 (a worker's failure is its own; identity and tree; a reducer per worker; the lifecycle) are built in the core (`packages/core/src/agents/workers.ts`); phase 4 (the UI) is being built.
+**Status:** built (2026-11-26), branch `subagents-ui`: phases 0 to 3 (a worker's failure is its own; identity and tree; a reducer per worker; the lifecycle) in the core (`packages/core/src/agents/workers.ts`), phase 4 (rows, attention, Show Worker, `cmd ls`) in the app and CLI.
 
 Claude Code runs subagents ("workers" here) inside its own process: the Agent tool starts one, in the foreground or, now by default, in the background. cmd showed them as virtual children named after their type ("general-purpose"), with no detail, a flat tree, and a lifecycle that dropped them before anyone saw a result. This doc says what Claude sends, what cmd makes of it, and the order the work is done in. Tree and turns in general: [18](18-agent-activity.md); hooks: [05](05-agent-integration.md); the host API: [08](08-host-agents.md).
 
@@ -61,9 +61,11 @@ Read from a release event log (about 140 000 worker tool events, 1 464 starts) o
 - `Workers.sweep` (every tick, and at each prompt the person types): a finished worker goes once seen since it finished and its host was prompted since, or after `subagentDoneTtlMs` (30 min); at every depth; its running workers move up to its parent first.
 - `restore.ts` keeps a worker whose root's pane came back while it runs, or finished within the TTL (`workerOutlives`).
 
-### Phase 4: UI
+### Phase 4: UI (built)
 
-- A worker's row: its name, state, detail, and its branch badge at any depth (`components/SidebarRows.tsx` shows the worktree only at depth 0).
-- The host's row while workers run: "Done · 3 workers running", not "Done just now".
-- A worker detail view: prompt, model, transcript, result.
-- `cmd agents` lists workers with their names and parents.
+- **Rows** (Navigator, Agent Activity; `lib/model.ts` `fieldsOf`/`workerStatus`): a worker's name, its type as a dim kind ("Explore"; not the default "general-purpose"), what it does or asks, "Done 2m ago", "Failed: <error>" (red, quiet), "Stopped"; a finished one's answer as the row's tooltip; its branch badge at any depth where it isn't its parent's.
+- **Attention**: a worker's end is its host's news, not the person's: a finished or failed worker is never "unseen" and never notifies. A host done or idle while a worker of it (any depth) runs isn't done either: `bucketOf(agent, agents)` and `workersRunning` in protocol `attention.ts` (Dock badge, sorting, the workspace switcher), the notification center's Done waits for the turn that reads the results, and the row says "Done · 2 of 3 workers running" with a working light. Selecting the host, or opening a worker's sheet, marks its finished workers seen.
+- **Show Worker…** (row menu, an info button on hover; `shell/WorkerSheet.tsx`): type, model, where it works, who started it, its prompt, its result or error, and the end of its own transcript (`transcript.tail`, `search/tail.ts`), read again while it runs. The row's click still goes to the host's terminal, where you talk to it.
+- **No stopping from cmd**: a worker runs inside its host, so cmd offers no Remove for one and `agent.kill` (`cmd kill`) refuses it.
+- **`cmd ls`** lists workers by name and type, nested, with their detail; the tools' `look` lists them under their host's terminal.
+- **e2e**: `e2e/fake-workers.mjs` plays a host with three workers through the instance's own hook script, in steps; the smoke test's `workers` scenario drives it (also handy by hand in a dev terminal).
