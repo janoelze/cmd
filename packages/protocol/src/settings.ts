@@ -6,8 +6,7 @@
 // settings when they act, or subscribe to the keys they cache (SettingsService.bind
 // in the core, the settings.updated event in the UI).
 
-import { ACTIONS_SETTINGS } from "./actions.ts";
-import { COCKPIT_SETTINGS } from "./cockpit.ts";
+import { ACTIONS_SETTINGS } from "./actions.ts"; import { COCKPIT_SETTINGS } from "./cockpit.ts";
 import { PERMISSION_SETTINGS } from "./tools.ts";
 import { PLUGINS_SETTINGS } from "./plugins.ts";
 import { currentKey, SETTINGS_MIGRATIONS, type SettingsMigration } from "./settings-migrations.ts";
@@ -266,8 +265,7 @@ export const SETTINGS_SCHEMA = {
     default: true,
     description: "Your AI provider sums up what the agent did.",
   },
-  ...ACTIONS_SETTINGS,
-  ...COCKPIT_SETTINGS,
+  ...ACTIONS_SETTINGS, ...COCKPIT_SETTINGS,
   ...PERMISSION_SETTINGS,
   ...PLUGINS_SETTINGS,
   "widgets.developer": { title: "Developer windows", type: "boolean", default: false, description: "Offer windows that show what cmd records and does.", details: "Like the Event Stream. Safe to use; mostly useful when working on cmd or reporting a problem." },

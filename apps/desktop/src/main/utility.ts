@@ -1,12 +1,14 @@
 // Utility windows: one native Settings window (⌘,), like a macOS app's: a sidebar
 // of categories, drawn like the main window's; in dev builds, the Workbench. Each
-// has its own page and bundle (renderer/<page>.html).
+// has its own page and bundle (renderer/<page>.html). The Cockpit is one too, a panel of its
+// own (cockpit.ts).
 
 import path from "node:path";
 import { app, autoUpdater, BrowserWindow } from "electron";
 import { SETTINGS_TITLEBAR_HEIGHT, trafficLights } from "../shared/chrome.ts";
 import { savedAppearance, themeQuery } from "./appearance.ts";
 import { isCockpit } from "./cockpit.ts";
+export { startCockpit, toggleCockpit } from "./cockpit.ts";
 
 const here = import.meta.dirname; // apps/desktop/out/main
 

@@ -17,8 +17,7 @@ import type { ToolsEvent, ToolsMethods } from "./tools.ts";
 import type { PagesEvent, PagesMethods } from "./pages.ts";
 import type { ArrangeEvent, ArrangeMethods } from "./arrange.ts";
 import type { PluginsEvent, PluginsMethods } from "./plugins.ts";
-import type { ThemesEvent, ThemesMethods } from "./themes.ts";
-import type { CockpitShellEvent, CockpitShellMethods } from "./cockpit.ts";
+import type { ThemesEvent, ThemesMethods } from "./themes.ts"; import type { CockpitShellEvent, CockpitShellMethods } from "./cockpit.ts";
 import type { RemoteMethods } from "./remote.ts";
 import type { CoreHello } from "./version.ts";
 
@@ -503,8 +502,7 @@ export type CoreEvent =
   | ToolsEvent
   | PagesEvent
   | ArrangeEvent
-  | PluginsEvent | ThemesEvent
-  | CockpitShellEvent
+  | PluginsEvent | ThemesEvent | CockpitShellEvent
   /** A watched file or folder changed on disk (see fs.watch). */
   | { type: "fs.changed"; path: string }
   /**
