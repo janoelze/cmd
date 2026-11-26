@@ -197,8 +197,9 @@ export interface CockpitMethods {
   /** The direction in force (`ended`: the ended entries too, newest first after them). */
   "cockpit.direction": { params: { ended?: boolean }; result: DirectionEntry[] };
   /**
-   * Edit a direction entry (the Direction sheet): its words, kind or end; `delete` removes it. Without
-   * `id`, adds one in the person's words (global unless `workspaceId`). Returns the entry, null once deleted.
+   * Edit a direction entry (the Direction sheet): its words, kind or end; `end` ends it now (kept,
+   * so decisions citing it still read), `delete` removes it. Without `id`, adds one in the person's
+   * words (global unless `workspaceId`). Returns the entry, null once deleted.
    */
-  "cockpit.setDirection": { params: { id?: string; text?: string; kind?: DirectionKind; until?: DirectionUntil; workspaceId?: WorkspaceId | null; delete?: boolean }; result: DirectionEntry | null };
+  "cockpit.setDirection": { params: { id?: string; text?: string; kind?: DirectionKind; until?: DirectionUntil; workspaceId?: WorkspaceId | null; end?: boolean; delete?: boolean }; result: DirectionEntry | null };
 }

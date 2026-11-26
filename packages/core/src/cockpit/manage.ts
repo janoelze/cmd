@@ -1,0 +1,161 @@
+// What the Cockpit's own tools do to its state (docs/64, The manager), apart from the
+// conversation that shows it: `direct` turned into a direction entry added, changed or ended;
+// `decide` turned into a decision row; files the person drops in checked and named. Also the
+// small text helpers its turns share (news lines, notifications, keeping history in size).
+
+import fs from "node:fs";
+import path from "node:path";
+import type { ModelMessage } from "ai";
+import type { Agent, AgentId, CockpitAttachment, CockpitItem, DirectionEntry, DirectionKind, DirectionScope, Workspace, WorkspaceId } from "@cmd/protocol";
+import { AiNotConfigured } from "../ai/service.ts";
+import { isDeniedPath, remotePrivatePaths } from "../lib/paths-deny.ts";
+import { agentIn, str, windowOf, type Input, type ToolContext } from "../tools/kit.ts";
+import { agentName } from "./brief.ts";
+import { parseUntil, type DirectionStore } from "./direction.ts";
+
+// ── direct ───────────────────────────────────────────────
+
+export interface Directed {
+  entry: DirectionEntry;
+  change: "added" | "updated" | "ended";
+  /** The decision (dec…) the correction overrules. */
+  overrules: string | null;
+  /** What the model is told. */
+  reply: string;
+}
+
+const kindOf = (v: unknown): DirectionKind | undefined => {
+  if (v === undefined || v === "strategic" || v === "tactical") return v;
+  throw new Error("kind is strategic or tactical");
+};
+
+/** `direct`'s input applied to the store. Throws a message the model can act on. */
+export async function applyDirect(i: Input, b: ToolContext, store: DirectionStore, now: number, wsName: (id: WorkspaceId) => string): Promise<Directed> {
+  const what = str(i.do);
+  const text = str(i.text)?.trim();
+  if (what === "end") {
+    const id = str(i.id) ?? "";
+    const e = store.end(id, now);
+    if (!e) throw new Error(store.get(id) ? `${id} already ended` : `no direction ${id}: the ones in force are in <direction>`);
+    return { entry: e, change: "ended", overrules: null, reply: `Ended ${e.id}.` };
+  }
+  // What it is about: an agent (its terminal), a workspace (named, or a window's), or everything.
+  const target = async (): Promise<{ scope: DirectionScope; workspaceId: WorkspaceId | null; agentId: AgentId | null; about: string | null }> => {
+    const scope = (str(i.scope) as DirectionScope | undefined) ?? (i.ref ? "agent" : i.workspace ? "workspace" : "global");
+    if (scope === "agent") {
+      if (!i.ref) throw new Error("scope agent needs the agent's terminal (ref)");
+      const a = await agentIn(b, await windowOf(b, i.ref));
+      if (!a) throw new Error(`${String(i.ref)} has no agent`);
+      return { scope, workspaceId: a.workspaceId, agentId: a.id, about: `${agentName(a)} in ${wsName(a.workspaceId)}` };
+    }
+    if (scope === "workspace") {
+      const ws = b.workspace();
+      return { scope, workspaceId: ws.id, agentId: null, about: ws.name };
+    }
+    if (scope !== "global") throw new Error("scope is global, workspace or agent");
+    return { scope, workspaceId: null, agentId: null, about: null };
+  };
+  if (what === "add") {
+    if (!text) throw new Error("give the direction's text, in the person's words");
+    const until = parseUntil(i.until);
+    const kind = kindOf(i.kind) ?? (until !== null ? "tactical" : "strategic");
+    const e = store.add({ text, ...(await target()), kind, until: kind === "tactical" ? (until ?? (i.ref ? "agent-exits" : "done")) : null }, now);
+    return { entry: e, change: "added", overrules: null, reply: `Noted as ${e.id}.` };
+  }
+  if (what === "change") {
+    const id = str(i.id) ?? "";
+    const was = store.get(id);
+    if (!was || was.endedAt) throw new Error(`no direction ${id} in force: the ones in force are in <direction>`);
+    const e = store.update(id, { text, kind: kindOf(i.kind), until: i.until === undefined ? undefined : parseUntil(i.until), ...(i.scope || i.ref || i.workspace ? await target() : {}) }, now)!;
+    const over = str(i.overrules)?.trim() || null;
+    return { entry: e, change: "updated", overrules: over, reply: `Changed ${e.id}${over ? `; ${over} is marked overruled` : ""}.` };
+  }
+  throw new Error("do is add, change or end");
+}
+
+// ── decide ───────────────────────────────────────────────
+
+export interface Decided {
+  text: string;
+  agent: Agent | null;
+  workspace: Workspace | null;
+  direction: string | null;
+  extrapolated: boolean;
+  message: string | null;
+}
+
+/** A decision row: what, for whom, and the direction it applied (as it read then). */
+export function decisionItem(d: Decided, o: { ref: string; direction: DirectionEntry | null; at: number; workspace: string | null }): Extract<CockpitItem, { kind: "decision" }> {
+  return {
+    kind: "decision",
+    id: `${o.ref}:${o.at}`,
+    at: o.at,
+    ref: o.ref,
+    text: d.text,
+    agent: d.agent ? agentName(d.agent) : null,
+    agentId: d.agent?.id ?? null,
+    workspaceId: d.agent?.workspaceId ?? d.workspace?.id ?? null,
+    workspace: o.workspace,
+    direction: o.direction ? { id: o.direction.id, text: o.direction.text } : null,
+    extrapolated: d.extrapolated,
+    ...(d.message ? { message: d.message } : {}),
+  };
+}
+
+// ── attachments ──────────────────────────────────────────
+
+const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|svg|avif)$/i;
+/** A dropped file's kind, by its extension. */
+export const attachmentKind = (p: string): CockpitAttachment["kind"] => (IMAGE.test(p) ? "image" : /\.pdf$/i.test(p) ? "pdf" : "file");
+
+/** Check dropped files: absolute, there, files, not private. Throws a message for the person. */
+export function checkAttachments(paths: readonly string[]): CockpitAttachment[] {
+  return paths.map((p) => {
+    if (typeof p !== "string" || !path.isAbsolute(p)) throw new Error(`attachments are absolute paths: ${String(p)}`);
+    const abs = path.resolve(p);
+    let st: fs.Stats;
+    try {
+      st = fs.statSync(abs);
+    } catch {
+      throw new Error(`${abs} isn't there`);
+    }
+    if (!st.isFile()) throw new Error(`${abs} isn't a file`);
+    if (isDeniedPath(abs, remotePrivatePaths())) throw new Error(`${abs} stays private: it can't be attached`);
+    return { path: abs, name: path.basename(abs), kind: attachmentKind(abs) };
+  });
+}
+
+// ── text ─────────────────────────────────────────────────
+
+/** News for the person: "Claude “Bug hunt” is done." */
+export function newsLine(a: Agent): string {
+  const what = a.state === "done" ? "is done" : a.state === "needs_input" ? "needs input" : a.state === "failed" ? "failed" : "ended";
+  return `${agentName(a)} ${what}.`;
+}
+
+/** The start of an answer as one plain line, for a notification. */
+export function plainLine(md: string): string {
+  const t = md.replace(/```[\s\S]*?```/g, " ").replace(/[*_`#>]|\[([^\]]*)\]\([^)]*\)/g, (_m, link) => link ?? "").replace(/\s+/g, " ").trim();
+  return t.length > 160 ? `${t.slice(0, 159)}…` : t;
+}
+
+export function friendly(e: Error): string {
+  if (e instanceof AiNotConfigured) return "Set up AI first: Settings → AI.";
+  return `Something went wrong: ${e.message}`;
+}
+
+/** Old tool results go first when the history grows past `max` characters: a line says what was there (it can be read again; what the person said can't). */
+export function trimHistory(messages: ModelMessage[], max: number): void {
+  let size = JSON.stringify(messages).length;
+  for (const m of messages) {
+    if (size <= max) break;
+    if (m.role !== "tool" || !Array.isArray(m.content)) continue;
+    for (const part of m.content as { type: string; output?: { type: string; value: unknown } }[]) {
+      if (part.type !== "tool-result" || !part.output || part.output.type !== "text") continue;
+      const before = String(part.output.value).length;
+      if (before < 400) continue;
+      part.output = { type: "text", value: "(An earlier result, left out to save room: call the tool again if you need it.)" };
+      size -= before;
+    }
+  }
+}

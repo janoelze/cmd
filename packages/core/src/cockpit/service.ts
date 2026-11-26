@@ -8,27 +8,23 @@
 // news of what it started. Kept in cmd's database (store.ts).
 
 import { randomUUID } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { ModelMessage } from "ai";
-import { approvalLabel, COCKPIT_TITLE, type ApprovalScope } from "@cmd/protocol";
-import type { Agent, AgentId, AgentState, CockpitAttachment, CockpitConversation, CockpitEvent, CockpitItem, CockpitPast, CockpitUsage, DirectionEntry, DirectionKind, DirectionScope, DirectionUntil, Method, NewDataEvent, PaneId, Params, Result, ToolActivity, WindowId, Workspace, WorkspaceId } from "@cmd/protocol";
+import { approvalLabel, COCKPIT_TITLE } from "@cmd/protocol";
+import type { Agent, AgentId, AgentState, CockpitConversation, CockpitEvent, CockpitItem, CockpitPast, DirectionEntry, DirectionKind, DirectionUntil, Method, NewDataEvent, PaneId, Params, Result, ToolActivity, WindowId, Workspace, WorkspaceId } from "@cmd/protocol";
 import { logger } from "@cmd/protocol/node";
 import type { AgentCall, AgentResult, AgentRun } from "../ai/backends.ts";
 import type { ToolOutput } from "../magic/tools.ts";
-import { AiNotConfigured } from "../ai/service.ts";
-import { isDeniedPath, remotePrivatePaths } from "../lib/paths-deny.ts";
 import { TOOL_ACCESS } from "../tools/access.ts";
 import type { Approvals } from "../tools/approvals.ts";
-import { Refs, agentLine, clip } from "../tools/board.ts";
+import { agentLine, clip } from "../tools/board.ts";
 import { COCKPIT_TOOLS } from "../tools/cockpit.ts";
 import { TOOLS, type Approval, type Tool, type ToolContext } from "../tools/index.ts";
-import { agentIn, scoped, spanning, str, windowOf, type Input } from "../tools/kit.ts";
-import { agentName, briefDiff, briefLines, briefText, gather, keysOf } from "./brief.ts";
+import { scoped, spanning, type Input } from "../tools/kit.ts";
+import { briefDiff, briefLines, briefText, gather, keysOf } from "./brief.ts";
 import { DirectionStore, parseUntil } from "./direction.ts";
+import { applyDirect, checkAttachments, decisionItem, friendly, newsLine, plainLine, trimHistory, type Decided } from "./manage.ts";
 import { RULES_VERSION, systemPrompt, turnMessage } from "./prompt.ts";
-import { CockpitStore, type Saved } from "./store.ts";
+import { CockpitStore, conversationOf, savedOf, type Conversation, type Saved } from "./store.ts";
 
 const log = logger("cockpit");
 
@@ -79,56 +75,8 @@ export interface CockpitDeps {
   now?(): number;
 }
 
-interface Conversation {
-  id: string;
-  name: string | null;
-  items: CockpitItem[];
-  messages: ModelMessage[];
-  refs: Refs;
-  system: string | null;
-  rules: string | null;
-  usage: CockpitUsage;
-  model: string | null;
-  latency: CockpitConversation["latency"];
-  busy: boolean;
-  abort: AbortController | null;
-  queue: { text: string; selected: WindowId | null; attachments: CockpitAttachment[] }[];
-  /** Agents it started or messaged, and the state each was last reported in. */
-  agents: Map<AgentId, AgentState>;
-  /** Terminals running a command it started. */
-  commands: Map<PaneId, { label: string; url: string | null }>;
-  /** News not yet told: with the next tool result while a turn runs, else in a turn of its own. */
-  news: string[];
-  /** Its calls waiting for the person (ids in Approvals). */
-  approvals: Set<string>;
-  pending: Map<string, { ask: Approval; scopes: ApprovalScope[]; workspaceId: WorkspaceId }>;
-  denials: number;
-  decisions: number;
-  seen: Record<string, string> | null;
-}
 
-const zero = (): CockpitUsage => ({ input: 0, output: 0, cacheRead: 0 });
 
-const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|svg|avif)$/i;
-/** A dropped file's kind, by its extension. */
-export const attachmentKind = (p: string): CockpitAttachment["kind"] => (IMAGE.test(p) ? "image" : /\.pdf$/i.test(p) ? "pdf" : "file");
-
-/** Check dropped files: absolute, there, files, not private. Throws a message for the person. */
-export function checkAttachments(paths: readonly string[]): CockpitAttachment[] {
-  return paths.map((p) => {
-    if (typeof p !== "string" || !path.isAbsolute(p)) throw new Error(`attachments are absolute paths: ${String(p)}`);
-    const abs = path.resolve(p);
-    let st: fs.Stats;
-    try {
-      st = fs.statSync(abs);
-    } catch {
-      throw new Error(`${abs} isn't there`);
-    }
-    if (!st.isFile()) throw new Error(`${abs} isn't a file`);
-    if (isDeniedPath(abs, remotePrivatePaths())) throw new Error(`${abs} stays private: it can't be attached`);
-    return { path: abs, name: path.basename(abs), kind: attachmentKind(abs) };
-  });
-}
 
 export class CockpitService {
   #d: CockpitDeps;
@@ -142,7 +90,7 @@ export class CockpitService {
     this.#d = d;
     this.#store = new CockpitStore(d.db);
     this.direction = new DirectionStore(d.db);
-    this.#c = this.#load(this.#store.load());
+    this.#c = conversationOf(this.#store.load());
     d.onAgent?.((a) => this.#agentChanged(a));
     d.onCommandEnd?.((paneId, exitCode) => this.#commandEnded(paneId, exitCode));
     d.onServing?.((paneId, url) => this.#serving(paneId, url));
@@ -260,7 +208,7 @@ export class CockpitService {
   }
 
   /** The person edits direction (the Direction sheet): words, kind, end, or delete; without id, adds one. */
-  setDirection(p: { id?: string; text?: string; kind?: DirectionKind; until?: DirectionUntil; workspaceId?: WorkspaceId | null; delete?: boolean }): DirectionEntry | null {
+  setDirection(p: { id?: string; text?: string; kind?: DirectionKind; until?: DirectionUntil; workspaceId?: WorkspaceId | null; end?: boolean; delete?: boolean }): DirectionEntry | null {
     if (!p.id) {
       const text = p.text?.trim();
       if (!text) throw new Error("say what the direction is");
@@ -275,6 +223,11 @@ export class CockpitService {
       this.direction.delete(p.id);
       this.#broadcastDirection();
       return null;
+    }
+    if (p.end) {
+      const e = this.direction.end(p.id, this.#now()) ?? this.direction.get(p.id)!;
+      this.#directionChanged(e);
+      return e;
     }
     const e = this.direction.update(p.id, { text: p.text?.trim() || undefined, kind: p.kind, until: p.until === undefined ? undefined : parseUntil(p.until) }, this.#now())!;
     this.#directionChanged(e);
@@ -315,7 +268,7 @@ export class CockpitService {
       const selected = asked.map((a) => a.selected).filter((id): id is WindowId => !!id && open.has(id)).pop();
       const content = turnMessage({ asked: asked.map((a) => a.text).filter(Boolean), attachments: asked.flatMap((a) => a.attachments), selected: selected ? c.refs.of(selected) : null, direction: this.directions(), status, news });
       c.messages.push({ role: "user", content });
-      this.#trim();
+      trimHistory(c.messages, HISTORY_MAX);
       let current: Extract<CockpitItem, { kind: "text" }> | null = null;
       let flush: NodeJS.Timeout | null = null;
       const emitText = () => {
@@ -504,79 +457,22 @@ export class CockpitService {
 
   // ── direction and decisions ────────────────────────────
 
-  /** `direct`: add, change or end an entry, from the model's input; a row says what was noted. */
+  /** `direct`: add, change or end an entry (manage.ts); a row says what was noted. */
   async #direct(i: Input, b: ToolContext): Promise<string> {
-    const what = str(i.do);
-    const text = str(i.text)?.trim();
-    if (what === "end") {
-      const id = str(i.id) ?? "";
-      const e = this.direction.end(id, this.#now());
-      if (!e) throw new Error(this.direction.get(id) ? `${id} already ended` : `no direction ${id}: the ones in force are in <direction>`);
-      this.#directionChanged(e, "ended");
-      return `Ended ${e.id}.`;
-    }
-    // What it is about: an agent (its terminal), a workspace (named, or a window's), or everything.
-    const target = async (): Promise<{ scope: DirectionScope; workspaceId: WorkspaceId | null; agentId: AgentId | null; about: string | null }> => {
-      const scope = (str(i.scope) as DirectionScope | undefined) ?? (i.ref ? "agent" : i.workspace ? "workspace" : "global");
-      if (scope === "agent") {
-        if (!i.ref) throw new Error("scope agent needs the agent's terminal (ref)");
-        const a = await agentIn(b, await windowOf(b, i.ref));
-        if (!a) throw new Error(`${String(i.ref)} has no agent`);
-        return { scope, workspaceId: a.workspaceId, agentId: a.id, about: `${agentName(a)} in ${this.#wsName(a.workspaceId)}` };
-      }
-      if (scope === "workspace") {
-        const ws = b.workspace();
-        return { scope, workspaceId: ws.id, agentId: null, about: ws.name };
-      }
-      if (scope !== "global") throw new Error("scope is global, workspace or agent");
-      return { scope, workspaceId: null, agentId: null, about: null };
-    };
-    const kindOf = (v: unknown): DirectionKind | undefined => {
-      if (v === undefined || v === "strategic" || v === "tactical") return v;
-      throw new Error("kind is strategic or tactical");
-    };
-    if (what === "add") {
-      if (!text) throw new Error("give the direction's text, in the person's words");
-      const until = parseUntil(i.until);
-      const kind = kindOf(i.kind) ?? (until !== null ? "tactical" : "strategic");
-      const e = this.direction.add({ text, ...(await target()), kind, until: kind === "tactical" ? (until ?? (i.ref ? "agent-exits" : "done")) : null }, this.#now());
-      this.#directionChanged(e, "added");
-      return `Noted as ${e.id}.`;
-    }
-    if (what === "change") {
-      const id = str(i.id) ?? "";
-      const was = this.direction.get(id);
-      if (!was || was.endedAt) throw new Error(`no direction ${id} in force: the ones in force are in <direction>`);
-      const kind = kindOf(i.kind);
-      const e = this.direction.update(id, { text, kind, until: i.until === undefined ? undefined : parseUntil(i.until), ...(i.scope || i.ref || i.workspace ? await target() : {}) }, this.#now())!;
-      this.#directionChanged(e, "updated");
-      const over = str(i.overrules)?.trim();
-      if (over) this.#overrule(over, e);
-      return `Changed ${e.id}${over ? `; ${over} is marked overruled` : ""}.`;
-    }
-    throw new Error("do is add, change or end");
+    const r = await applyDirect(i, b, this.direction, this.#now(), (id) => this.#wsName(id));
+    this.#directionChanged(r.entry, r.change);
+    if (r.overrules) this.#overrule(r.overrules, r.entry);
+    return r.reply;
   }
 
+
   /** `decide`: a decision row, citing the direction it applied; the agent messaged reports back. */
-  #decide(d: { text: string; agent: Agent | null; workspace: Workspace | null; direction: string | null; extrapolated: boolean; message: string | null }): string {
+  #decide(d: Decided): string {
     const c = this.#c;
     const dir = d.direction ? this.direction.get(d.direction) : null;
     const ref = `dec${++c.decisions}`;
     const workspaceId = d.agent?.workspaceId ?? d.workspace?.id ?? null;
-    this.#add({
-      kind: "decision",
-      id: randomUUID(),
-      at: this.#now(),
-      ref,
-      text: d.text,
-      agent: d.agent ? agentName(d.agent) : null,
-      agentId: d.agent?.id ?? null,
-      workspaceId,
-      workspace: workspaceId ? this.#wsName(workspaceId) : null,
-      direction: dir ? { id: dir.id, text: dir.text } : null,
-      extrapolated: d.extrapolated,
-      ...(d.message ? { message: d.message } : {}),
-    });
+    this.#add(decisionItem(d, { ref, direction: dir, at: this.#now(), workspace: workspaceId ? this.#wsName(workspaceId) : null }));
     if (d.agent && d.message) this.watchAgent(d.agent.id, d.agent.state);
     this.#save();
     const missing = d.direction && !dir ? ` (${d.direction} isn't a direction entry: recorded without one)` : "";
@@ -638,22 +534,6 @@ export class CockpitService {
     }
   }
 
-  /** Old tool results go first when the history grows. */
-  #trim(): void {
-    const c = this.#c;
-    let size = JSON.stringify(c.messages).length;
-    for (const m of c.messages) {
-      if (size <= HISTORY_MAX) break;
-      if (m.role !== "tool" || !Array.isArray(m.content)) continue;
-      for (const part of m.content as { type: string; output?: { type: string; value: unknown } }[]) {
-        if (part.type !== "tool-result" || !part.output || part.output.type !== "text") continue;
-        const before = String(part.output.value).length;
-        if (before < 400) continue;
-        part.output = { type: "text", value: "(An earlier result, left out to save room: call the tool again if you need it.)" };
-        size -= before;
-      }
-    }
-  }
 
   // ── items and storage ──────────────────────────────────
 
@@ -681,39 +561,11 @@ export class CockpitService {
     this.#d.acting?.({ id: item.id, workspaceId: item.workspaceId, caller: this.#c.name ?? COCKPIT_TITLE, callerKind: "cockpit", callerWindowId: null, tool: item.tool, why: item.why, acts: item.acts, target: item.target, state: item.state, ...(approval ? { approval } : {}) });
   }
 
-  #load(saved: Saved | null): Conversation {
-    const c: Conversation = {
-      id: saved?.id ?? randomUUID(),
-      name: saved?.name ?? null,
-      items: saved?.items ?? [],
-      messages: saved?.messages ?? [],
-      refs: new Refs(saved?.refs),
-      system: saved?.system ?? null,
-      rules: saved?.rules ?? null,
-      usage: saved?.usage ?? zero(),
-      model: saved?.model ?? null,
-      latency: null,
-      busy: false,
-      abort: null,
-      queue: [],
-      agents: new Map(saved?.agents ?? []),
-      commands: new Map(saved?.commands ?? []),
-      news: [],
-      approvals: new Set(),
-      pending: new Map(),
-      denials: 0,
-      decisions: saved?.decisions ?? 0,
-      seen: saved?.seen ?? null,
-    };
-    // A turn that was running when the core stopped didn't finish.
-    for (const [i, it] of c.items.entries()) if (it.kind === "tool" && (it.state === "running" || it.state === "waiting")) c.items[i] = { ...it, state: "failed", output: "cmd restarted." };
-    return c;
-  }
 
   /** The conversation becomes `saved` (null: a new one), keeping what it waits on; the app is told. */
   #replace(saved: Saved | null): void {
     const was = this.#c;
-    const c = this.#load(saved);
+    const c = conversationOf(saved);
     // What the old one started still reports back, to this one.
     for (const [id, s] of was.agents) if (!c.agents.has(id)) c.agents.set(id, s);
     for (const [id, s] of was.commands) if (!c.commands.has(id)) c.commands.set(id, s);
@@ -728,32 +580,13 @@ export class CockpitService {
     if (!c.items.length) return;
     const requests = c.items.filter((i) => i.kind === "user");
     const title = (c.name ?? requests[0]?.text ?? c.items.find((i) => i.kind === "event")?.text ?? "Conversation").replace(/\s+/g, " ").slice(0, 120);
-    this.#store.putAway({ title, at: c.items.at(-1)!.at, requests: requests.length }, this.#saved(c));
+    this.#store.putAway({ title, at: c.items.at(-1)!.at, requests: requests.length }, savedOf(c));
   }
 
-  #saved(c: Conversation): Saved {
-    return { id: c.id, name: c.name, items: c.items, messages: c.messages, refs: c.refs.toJSON(), system: c.system, rules: c.rules, agents: [...c.agents], commands: [...c.commands], usage: c.usage, model: c.model, decisions: c.decisions, seen: c.seen };
-  }
 
   #save(): void {
     const c = this.#c;
-    this.#store.save(c.items.length || c.messages.length || c.agents.size || c.commands.size ? this.#saved(c) : null);
+    this.#store.save(c.items.length || c.messages.length || c.agents.size || c.commands.size ? savedOf(c) : null);
   }
 }
 
-/** News for the person: "Claude “Bug hunt” is done." */
-function newsLine(a: Agent): string {
-  const what = a.state === "done" ? "is done" : a.state === "needs_input" ? "needs input" : a.state === "failed" ? "failed" : "ended";
-  return `${agentName(a)} ${what}.`;
-}
-
-/** The start of an answer as one plain line, for a notification. */
-function plainLine(md: string): string {
-  const t = md.replace(/```[\s\S]*?```/g, " ").replace(/[*_`#>]|\[([^\]]*)\]\([^)]*\)/g, (_m, link) => link ?? "").replace(/\s+/g, " ").trim();
-  return t.length > 160 ? `${t.slice(0, 159)}…` : t;
-}
-
-function friendly(e: Error): string {
-  if (e instanceof AiNotConfigured) return "Set up AI first: Settings → AI.";
-  return `Something went wrong: ${e.message}`;
-}

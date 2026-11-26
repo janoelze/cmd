@@ -497,10 +497,8 @@ export type CoreEvent =
   /** New… changed (a window made, changed, renamed, deleted, put in or taken out of a workspace). */
   | { type: "widget.library"; entries: WidgetEntry[] }
   | ActionsEvent
-  | QuickEvent
-  | StatsEvent
-  | OperatorEvent
-  | CockpitEvent
+  | QuickEvent | StatsEvent
+  | OperatorEvent | CockpitEvent
   | ToolsEvent
   | PagesEvent
   | ArrangeEvent
