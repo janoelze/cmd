@@ -432,7 +432,7 @@ describe("service", () => {
     fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${path.join(main, ".git", "worktrees", "wt")}\n`);
     fs.writeFileSync(path.join(main, "package.json"), pkg);
     fs.writeFileSync(path.join(wt, "package.json"), pkg);
-    vi.spyOn(core.ai, "status").mockReturnValue({ ...core.ai.status(), ready: true });
+    vi.spyOn(core.ai, "ready").mockReturnValue(true);
     const object = vi.spyOn(core.ai, "object").mockResolvedValue({ value: { actions: [{ id: "npm:package.json:dev", description: "Start the dev server", kind: "dev", long: true, risky: false }], primary: null, suggested: [] } as never, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, model: "fast" });
     const at = (root: string) => core.actions.list(root);
     expect(at(main).actions[0]!.description).toBeUndefined();
@@ -456,7 +456,7 @@ describe("service", () => {
   it("uses the model's words when a provider is ready, and drops them when the setting is off", async () => {
     write({ "package.json": JSON.stringify({ scripts: { dev: "vite" } }) });
     const answer: Described = { actions: { "npm:package.json:dev": { description: "Start the dev server", kind: "dev", long: true, risky: false } }, primary: null, suggested: [{ name: "db", command: "make db", description: "Open the database" }] };
-    vi.spyOn(core.ai, "status").mockReturnValue({ ...core.ai.status(), ready: true });
+    vi.spyOn(core.ai, "ready").mockReturnValue(true);
     vi.spyOn(core.ai, "object").mockResolvedValue({ value: { actions: [{ id: "npm:package.json:dev", ...answer.actions["npm:package.json:dev"]! }], primary: null, suggested: answer.suggested } as never, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, model: "fast" });
     const service = core.actions as unknown as { list: typeof core.actions.list };
     expect(service.list(dir).actions[0]!.description).toBeUndefined();

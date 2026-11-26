@@ -2,10 +2,8 @@
 // each section one list of rows generated from SETTINGS_SCHEMA:
 // the title, a one-line description and an info button for the details on the
 // left, a control chosen from the key's type and display hints on the right.
-// The key itself (what `cmd settings set` takes) is the title's tooltip. Secrets (API keys, SECRETS) are rows too but
-// are stored by the core outside settings.json. Pages that aren't settings
-// (Browser's site permissions, Keyboard Shortcuts, Quick Commands, Updates & About) are added to
-// the sidebar here and draw themselves.
+// The key itself (what `cmd settings set` takes) is the title's tooltip. Secrets (API keys, SECRETS) are rows too but are stored by the core outside settings.json.
+// Pages that aren't settings (Browser's site permissions, Keyboard Shortcuts, Quick Commands, Updates & About) are added to the sidebar here and draw themselves.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -35,6 +33,7 @@ import { Button, Callout, EmptyState, FormActions, FormRow, FormSection, IconBut
 import { useSettings } from "./useSettings.ts";
 import { AiKeyRow, AiProviderChoice } from "../ai/Providers.tsx";
 import { useAiStatus } from "../ai/status.ts";
+import { ClaudePlan } from "../ai/Plan.tsx";
 import { About } from "./About.tsx";
 import { Remote, useAccessModes } from "./Remote.tsx";
 import { AgentHooks } from "./AgentHooks.tsx";
@@ -213,6 +212,7 @@ export function SettingsWindow() {
           );
           // cmd's hook goes before what needs it (Agent integration).
           if (s.items.some((it) => itemKey(it) === "agents.integration")) return [<AgentHooks key="hooks" />, section];
+          if (s.items.some((it) => itemKey(it) === "ai.claudeCode.enabled")) return [<ClaudePlan key="plan" />, section]; // the CLI and its account, before the switch
           // What was kept and denied, after the levels it goes with.
           if (s.items.some((it) => itemKey(it) === "agents.permissions.web")) return [section, <AgentPermissions key="permissions" />];
           // Whether macOS shows them at all, before what to notify about.

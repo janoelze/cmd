@@ -352,7 +352,7 @@ export class ClaudeCli {
 
   #spawn(s: Spawn): Promise<Outcome> {
     const bin = this.#o.bin();
-    if (!bin) return Promise.reject(new PlanError("missing", `${TITLE} isn't installed. Install it, then sign in with \`claude login\`.`));
+    if (!bin) return Promise.reject(new PlanError("missing", `${TITLE} isn't installed. Install it, then sign in with “claude login”.`));
     this.#ensureCwd();
     return new Promise<Outcome>((resolve, reject) => {
       const child = spawn(bin, s.args, { cwd: this.cwd, env: this.#env(), stdio: ["pipe", "pipe", "pipe"] });
@@ -386,7 +386,7 @@ export class ClaudeCli {
               out.model = typeof m.model === "string" ? m.model : null;
               if (m.apiKeySource !== "none") {
                 log.warn(`claude would use ${String(m.apiKeySource)}, not the plan: stopped`);
-                return fail(new PlanError("key", `${TITLE} would bill an API key (${String(m.apiKeySource)}) instead of your Claude plan, so cmd stopped it. Sign in with \`claude login\` and remove the key from Claude Code's settings.`));
+                return fail(new PlanError("key", `${TITLE} would bill an API key (${String(m.apiKeySource)}) instead of your Claude plan, so cmd stopped it. Sign in with “claude login” and remove the key from Claude Code's settings.`));
               }
               if (s.tools) {
                 const server = (m.mcp_servers as { name: string; status: string }[] | undefined)?.find((x) => x.name === SERVER);
@@ -397,7 +397,7 @@ export class ClaudeCli {
               const error = String(m.error ?? "");
               log.warn(`claude retries: ${error}`, { attempt: m.attempt, status: m.error_status });
               if (error === "authentication_failed") {
-                const message = `${TITLE} isn't signed in. Run \`claude login\` in a terminal.`;
+                const message = `${TITLE} isn't signed in. Run “claude login” in a terminal.`;
                 this.#o.onPlan({ type: "auth", message });
                 fail(new PlanError("auth", message));
               } else if (error === "billing_error") fail(new PlanError("billing", `Your Claude plan can't be used right now (billing). Check it at claude.ai.`));

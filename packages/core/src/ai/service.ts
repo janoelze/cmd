@@ -156,7 +156,7 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
     this.#file = o.stateDir ? path.join(o.stateDir, "ai-models.json") : null;
     this.#cache = this.#readCache();
     for (const p of AI_PROVIDER_IDS) this.#keyChanged(p);
-    if (o.plan) this.#plans = new Plans(o.plan, { settings: o.settings, bridge: this.bridge, changed: () => this.#emit() });
+    if (o.plan) this.usePlans(o.plan);
     o.secrets.on("updated", () => {
       if (AI_PROVIDER_IDS.map((p) => this.#keyChanged(p)).some(Boolean)) this.#emit();
     });
@@ -188,6 +188,11 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
   }
 
   // ── plans (docs/65) ────────────────────────────────────
+
+  /** Set up the plans (the core does with a state dir; tests with a fake CLI). */
+  usePlans(o: PlanOptions): void {
+    this.#plans = new Plans(o, { settings: this.#o.settings, bridge: this.bridge, changed: () => this.#emit() });
+  }
 
   /** Look for the agent CLIs again and ask whom they're signed in to. */
   async checkPlans(): Promise<AiStatus> {
@@ -493,13 +498,15 @@ const safeOutput = (fn: () => string) => {
 };
 
 /** The AI service (`core.ai`): every model call recorded in the log, settings applied live, clients told. */
-export function createAi(core: Pick<CoreContext, "settings" | "secrets" | "data" | "broadcast">, o: { stateDir: string | null; listModels?: AiServiceOptions["listModels"]; plan?: Omit<PlanOptions, "root"> }): AiService {
+export function createAi(core: Pick<CoreContext, "settings" | "secrets" | "data" | "broadcast">, o: { stateDir: string | null; listModels?: AiServiceOptions["listModels"]; cli?: string | null; socketPath?: string }): AiService {
+  const cli = o.cli;
   const ai = new AiService({
     settings: () => core.settings.settings,
     secrets: core.secrets,
     stateDir: o.stateDir,
     listModels: o.listModels,
-    plan: o.plan ? { ...o.plan, root: o.stateDir ? path.join(o.stateDir, "ai") : null } : undefined,
+    // A plan's runs (docs/65) reach cmd's tools through this core's own `cmd mcp`, on its socket.
+    plan: o.stateDir ? { root: path.join(o.stateDir, "ai"), mcp: () => (cli ? { command: cli, args: ["mcp"] } : null), socketPath: o.socketPath && path.isAbsolute(o.socketPath) ? o.socketPath : null } : undefined,
     // Every model call is a fact: what for, which model, how much; what was sent and what came back as the content.
     onCall: (c) => {
       const at = Date.now() - c.ms;

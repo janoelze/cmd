@@ -185,3 +185,9 @@ export function planServes(purposes: string, purpose: string): boolean {
     .filter(Boolean)
     .some((p) => p === "*" || purpose === p || purpose.startsWith(`${p}.`));
 }
+
+/** The plans' RPC methods, part of `Methods` (rpc.ts). */
+export interface AiPlanMethods {
+  /** Look for the agent CLIs again and ask whom they're signed in to (docs/65). */
+  "ai.plans.check": { params: {}; result: AiStatus };
+}

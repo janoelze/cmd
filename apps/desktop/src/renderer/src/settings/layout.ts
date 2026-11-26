@@ -27,6 +27,8 @@ export interface Page {
 /** A provider's model rows matter once it has a key; the choice between providers once both do. */
 const hasKey = (p: AiProvider) => (_: Settings, k: SecretsStatus | null) => !!k?.[`ai.${p}.apiKey`].set;
 const bothKeys = (s: Settings, k: SecretsStatus | null) => hasKey("anthropic")(s, k) && hasKey("openai")(s, k);
+/** The plan's rows matter once its switch is on (docs/65). */
+const planOn = (s: Settings) => !!s["ai.claudeCode.enabled"];
 
 export const SETTINGS_PAGES: Page[] = [
   {
@@ -97,6 +99,8 @@ export const SETTINGS_PAGES: Page[] = [
     icon: "sparkle",
     sections: [
       { title: "Providers", items: ["ai.anthropic.apiKey", "ai.openai.apiKey", { key: "ai.provider", when: bothKeys }] },
+      // Under the plan's status (ai/Plan.tsx, its own section titled "Claude Plan").
+      { items: ["ai.claudeCode.enabled", { key: "ai.claudeCode.model", when: planOn }, { key: "ai.plan.purposes", when: planOn }, { key: "ai.plan.fallback", when: planOn }] },
       {
         title: "Anthropic models",
         items: [

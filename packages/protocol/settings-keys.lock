@@ -22,8 +22,12 @@ agents.permissions.web
 agents.qwen.command
 ai.anthropic.fastModel
 ai.anthropic.model
+ai.claudeCode.enabled
+ai.claudeCode.model
 ai.openai.fastModel
 ai.openai.model
+ai.plan.fallback
+ai.plan.purposes
 ai.provider
 canvas.cardZoom
 canvas.maxZoom

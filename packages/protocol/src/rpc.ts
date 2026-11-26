@@ -3,7 +3,7 @@
 import type { Agent, AgentId, AgentKind, AgentState, AppNotification, AppWindow, ClosedWindow, FileEntry, GitStatus, HookTarget, WorktreeChanges, Pane, PaneId, ProcessStat, RemotePairRequest, RemoteStatus, RemoteTheme, Workspace, WorkspaceId, WidgetEntry, WindowId, WindowTypeInfo } from "./model.ts";
 import type { DataClassInfo, DataEvent, DataQuery, DataStats, NewDataEvent, SessionInfo, TurnRow, ViewQuery } from "./events.ts";
 import type { SettingKey, Settings } from "./settings.ts";
-import type { AiModel, AiStatus } from "./ai.ts";
+import type { AiModel, AiPlanMethods, AiStatus } from "./ai.ts";
 import type { MagicPreviewRequest, MagicPreviewShot, MagicProgress, MagicRuntime, MagicWidgetInfo } from "./magic.ts";
 import type { SecretsStatus } from "./secrets.ts";
 import type { ActivityEvent, ActivityExportHeader, AgentCoverage, AgentHome, AgentTurn } from "./activity.ts";
@@ -86,7 +86,7 @@ export interface Placement {
 }
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
-export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, CockpitMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
+export interface Methods extends AiPlanMethods, JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, CockpitMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
   /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). The app says `client: "app"` (plugins' rpc Caller). */
   "core.hello": { params: { client?: "app" }; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */
@@ -247,8 +247,6 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
   "ai.connect": { params: { provider: string; key: string | null }; result: AiStatus };
   /** The models a provider offers to the user's stored key, newest first (fails without a key); refresh: ask again. */
   "ai.models": { params: { provider: string; refresh?: boolean }; result: AiModel[] };
-  /** Look for the agent CLIs again and ask whom they're signed in to (docs/65). */
-  "ai.plans.check": { params: {}; result: AiStatus };
 
   /**
    * Open a window of a registered type. `input` is the type's create input:

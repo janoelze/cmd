@@ -15,7 +15,7 @@ const log = logger("ai");
 
 /** A plan without a fixed reset time is tried again after this long. */
 const LIMIT_RETRY_MS = 15 * 60_000;
-const NOT_SIGNED_IN = "Claude Code isn't signed in to a Claude plan. Run `claude login` in a terminal.";
+const NOT_SIGNED_IN = "Claude Code isn't signed in to a Claude plan. Run “claude login” in a terminal.";
 
 /** What the core gives the plans; tests swap the CLI and the server. */
 export interface PlanOptions {
