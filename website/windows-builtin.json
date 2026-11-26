@@ -128,12 +128,6 @@
       "icon": "chart-bar"
     },
     {
-      "id": "operator",
-      "title": "Operator",
-      "description": "Ask it to run your workspace: run the tests, start agents on what fails, wait for them and tell you. You watch every step and say yes before it types anything.",
-      "icon": "brain"
-    },
-    {
       "id": "resources",
       "title": "Resources",
       "description": "What each terminal uses: CPU and memory of everything running in it.",

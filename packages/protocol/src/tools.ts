@@ -19,7 +19,7 @@ export const PERMISSIONS = [
   { id: "run", title: "Run project commands", default: "allow", bySite: false, description: "Workspace Actions. Risky ones, like deploys, always ask." },
   { id: "agents", title: "Start agents", default: "allow", bySite: false, description: "Another coding agent, in a terminal of its own." },
   { id: "show", title: "Show things", default: "allow", bySite: false, description: "Open files, folders and terminals, focus and arrange windows." },
-  { id: "edit", title: "Edit files", default: "ask", bySite: false, description: "Only the Operator: agents edit files with their own tools." },
+  { id: "edit", title: "Edit files", default: "ask", bySite: false, description: "Only the Cockpit: agents edit files with their own tools." },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["id"];
@@ -40,7 +40,7 @@ export const PERMISSION_SETTINGS = {
   "agents.permissions.run": { title: "Run project commands", ...LEVELS, default: "allow", description: "Risky ones, like deploys, always ask." },
   "agents.permissions.agents": { title: "Start agents", ...LEVELS, default: "allow", description: "In a terminal of their own." },
   "agents.permissions.show": { title: "Show things", ...LEVELS, default: "allow", description: "Open files, folders and terminals, arrange windows." },
-  "agents.permissions.edit": { title: "Edit files", ...LEVELS, default: "ask", description: "The Operator only: agents edit files themselves." },
+  "agents.permissions.edit": { title: "Edit files", ...LEVELS, default: "ask", description: "The Cockpit only: agents edit files themselves." },
 } as const satisfies Record<`agents.permissions.${Permission}`, Def>;
 
 /** What a remembered or asked approval is about: a kind of action, and the site for those remembered by site. */
@@ -114,7 +114,7 @@ export interface ToolActivity {
   /** The window it acts on, else null. */
   target: WindowId | null;
   state: ToolCallState;
-  /** The caller's kind ("claude", "codex", "operator"), for its icon. */
+  /** The caller's kind ("claude", "codex", "cockpit"), for its icon. */
   callerKind?: string;
   /** While waiting: what it asks, in words and exactly, the kind of action and its site, and how long a yes may hold. */
   approval?: { title: string; exact?: string; permission: Permission; site?: string; risky?: boolean; scopes: ApprovalScope[] };

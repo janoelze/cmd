@@ -1,7 +1,7 @@
 // What the tools share (docs/54): the context they run with (ToolContext: the caller, the
 // workspace, its methods checked against TOOL_ACCESS, the window refs), the shape of a tool and
 // of an approval, the input schema every tool starts from (with its `why`), and helpers for
-// windows, agents and paths in the workspace. A caller in a pane (and the Operator) has one
+// windows, agents and paths in the workspace. A caller in a pane has one
 // workspace for every call; the Cockpit (docs/64) has none, and each of its calls gets the
 // workspace it names or the one of the window it acts on (scoped).
 

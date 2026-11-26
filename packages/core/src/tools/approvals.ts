@@ -25,7 +25,7 @@ export class Approvals {
   #db: DatabaseSync | null;
   #levels: () => Record<Permission, PermissionLevel>;
   #waiting = new Map<string, { workspaceId: WorkspaceId; resolve: (a: Answer) => void }>();
-  /** Per caller (a pane, the Operator's conversation), what it may do for the rest of its session. */
+  /** Per caller (a pane, the Cockpit's conversation), what it may do for the rest of its session. */
   #session = new Map<string, Set<string>>();
 
   constructor(db: DatabaseSync | null, levels: () => Record<Permission, PermissionLevel>) {

@@ -1,5 +1,6 @@
 // The Cockpit as one feature (docs/64; kernel/features.ts): its methods (CockpitMethods,
-// protocol cockpit.ts; cockpit.toggle only asks the app to show or hide its window) and its teardown. The service acts through the core's own methods
+// protocol cockpit.ts; cockpit.toggle only asks the app to show or hide its window), its startup
+// job (the Operator's conversations and windows, migrate.ts) and its teardown. The service acts through the core's own methods
 // (CoreContext.call), gated by TOOL_ACCESS (tools/), and asks the AI service for each turn on
 // the smart tier; it is made with the first call, one per core.
 
@@ -10,6 +11,7 @@ import type { HandlerSlice } from "../kernel/handlers.ts";
 import { toolsOf } from "../tools/feature.ts";
 import { checkName, NAME_SCHEMA, nameInput, nameSystem, type NamerAnswer } from "../agents/namer.ts";
 import { CockpitService } from "./service.ts";
+import { migrateOperator } from "./migrate.ts";
 
 const services = new WeakMap<CoreContext, CockpitService>();
 
@@ -62,5 +64,13 @@ export const cockpitFeature = {
     // `cmd cockpit`: the window is the app's (main/cockpit.ts), the core passes the request on.
     "cockpit.toggle": () => (core.broadcast({ type: "cockpit.toggle" }), null),
   }),
+  // The Operator's conversations become past ones here, once; its windows on the board go (docs/64, Retiring the Operator).
+  startup: {
+    label: "Moving the Operator into the Cockpit",
+    run: (core: CoreContext) => {
+      migrateOperator(core.store.db);
+      for (const w of core.windows.others()) if (w.kind === "operator") core.windows.close(w.id);
+    },
+  },
   dispose: (core: CoreContext) => services.get(core)?.dispose(),
 } satisfies Feature;

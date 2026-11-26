@@ -1,5 +1,5 @@
 // Asking the person before something happens on their behalf (docs/55): one sheet for every
-// approval, whoever asks (an agent's tool call, the Operator, a web page wanting the camera, a
+// approval, whoever asks (an agent's tool call, the Cockpit, a web page wanting the camera, a
 // device pairing, a risky action). Who asks, what in words, why in theirs, exactly what would
 // happen, and how long the answer holds; Return allows, Esc denies.
 

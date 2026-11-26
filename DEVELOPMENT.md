@@ -232,7 +232,8 @@ The host key and route live in `$CMD_HOME/remote/host.json`, paired devices in S
 - Packaging, CI and GitHub releases
 
 **In progress**
+- The Cockpit (docs/64): its floating window (`main/cockpit.ts`, `renderer/cockpit/`), the status column, `cmd cockpit`, and its conversation in the core (`core/src/cockpit/`: direction, decisions, a workspace per tool call) are in and replace the Operator; monitors (phase 3) and shepherding (phase 4) are next
 - Remote access (docs/13): crypto, relay, core gateway, policy, `cmd remote`, and in the app the Remote Access settings page, the approval sheet and the status bar indicator are in; the web client is a prototype (pair, Now, a terminal with key row and compose bar); next are hosting it, push, and fit-to-phone; direct access over Tailscale or your own URL (docs/38) is built and works on a real tailnet
 
 **Next**
-- Routines and monitors in the core (plugins are built: docs/61)
+- Routines in the core (plugins are built: docs/61); monitors come with the Cockpit (docs/64, phase 3)

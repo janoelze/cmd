@@ -48,7 +48,7 @@ import { since, until, type Attachment, type CockpitMonitor, type StatusTarget, 
 
 type Tool = Extract<CockpitItem, { kind: "tool" }>;
 
-/** Each tool's icon (as the Operator's). */
+/** Each tool's icon. */
 const ICONS: Record<string, IconName> = {
   look: "eye",
   read: "text-align-left",

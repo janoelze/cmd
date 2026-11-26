@@ -1,5 +1,5 @@
 // Tool calls waiting for the person (docs/55), oldest first: one queue for the approval sheet
-// (shell/Approvals.tsx), whoever asks (an agent's tool call, the Operator). From tool.acting;
+// (shell/Approvals.tsx), whoever asks (an agent's tool call, the Cockpit). From tool.acting;
 // a new core's waiting calls again after it connects (approvals.waiting).
 
 import { useSyncExternalStore } from "react";

@@ -184,12 +184,6 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "stats.query": "never",
   "stats.queryMany": "never",
   "stats.rebuild": "never",
-  "operator.get": "never", // the Operator is the Mac's for now (docs/51)
-  "operator.send": "never",
-  "operator.stop": "never",
-  "operator.reset": "never",
-  "operator.history": "never",
-  "operator.open": "never",
   "cockpit.get": "never", // the Cockpit is the Mac's for now (docs/64, phase 5: the phone)
   "cockpit.send": "never",
   "cockpit.stop": "never",
@@ -581,7 +575,6 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "window.typesChanged":
     case "themes.changed": // the Mac's own themes
     case "stats.changed":
-    case "operator.changed":
     case "cockpit.changed":
     case "tool.acting": // approvals are answered on this Mac
     case "browser.request": // to the Mac's app windows only
