@@ -33,7 +33,7 @@ import { Button, Callout, EmptyState, FormActions, FormRow, FormSection, IconBut
 import { useSettings } from "./useSettings.ts";
 import { AiKeyRow, AiProviderChoice } from "../ai/Providers.tsx";
 import { useAiStatus } from "../ai/status.ts";
-import { ClaudePlan } from "../ai/Plan.tsx";
+import { PlanSection, planOf } from "../ai/Plan.tsx";
 import { About } from "./About.tsx";
 import { Remote, useAccessModes } from "./Remote.tsx";
 import { AgentHooks } from "./AgentHooks.tsx";
@@ -212,7 +212,7 @@ export function SettingsWindow() {
           );
           // cmd's hook goes before what needs it (Agent integration).
           if (s.items.some((it) => itemKey(it) === "agents.integration")) return [<AgentHooks key="hooks" />, section];
-          if (s.items.some((it) => itemKey(it) === "ai.claudeCode.enabled")) return [<ClaudePlan key="plan" />, section]; // the CLI and its account, before the switch
+          const plan = s.items.map((it) => planOf(itemKey(it))).find(Boolean); if (plan) return <PlanSection key={plan} id={plan}>{section}</PlanSection>; // the CLI and its account, before its switch
           // What was kept and denied, after the levels it goes with.
           if (s.items.some((it) => itemKey(it) === "agents.permissions.web")) return [section, <AgentPermissions key="permissions" />];
           // Whether macOS shows them at all, before what to notify about.

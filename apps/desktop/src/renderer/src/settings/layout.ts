@@ -27,8 +27,10 @@ export interface Page {
 /** A provider's model rows matter once it has a key; the choice between providers once both do. */
 const hasKey = (p: AiProvider) => (_: Settings, k: SecretsStatus | null) => !!k?.[`ai.${p}.apiKey`].set;
 const bothKeys = (s: Settings, k: SecretsStatus | null) => hasKey("anthropic")(s, k) && hasKey("openai")(s, k);
-/** The plan's rows matter once its switch is on (docs/65). */
-const planOn = (s: Settings) => !!s["ai.claudeCode.enabled"];
+/** A plan's rows matter once its switch is on (docs/65); the shared ones once any is, the choice between plans once two are. */
+const on = (key: "ai.claudeCode.enabled" | "ai.codex.enabled" | "ai.geminiCli.enabled") => (s: Settings) => !!s[key];
+const planOn = (s: Settings) => on("ai.claudeCode.enabled")(s) || on("ai.codex.enabled")(s) || on("ai.geminiCli.enabled")(s);
+const plansOn = (s: Settings) => [on("ai.claudeCode.enabled"), on("ai.codex.enabled"), on("ai.geminiCli.enabled")].filter((f) => f(s)).length > 1;
 
 export const SETTINGS_PAGES: Page[] = [
   {
@@ -99,8 +101,11 @@ export const SETTINGS_PAGES: Page[] = [
     icon: "sparkle",
     sections: [
       { title: "Providers", items: ["ai.anthropic.apiKey", "ai.openai.apiKey", { key: "ai.provider", when: bothKeys }] },
-      // Under the plan's status (ai/Plan.tsx, its own section titled "Claude Plan").
-      { items: ["ai.claudeCode.enabled", { key: "ai.claudeCode.model", when: planOn }, { key: "ai.plan.purposes", when: planOn }, { key: "ai.plan.fallback", when: planOn }] },
+      // Under each plan's status (ai/Plan.tsx: sections titled "Claude Plan", "ChatGPT Plan", "Gemini Plan"); Codex's and Gemini's show once the CLI is found.
+      { items: ["ai.claudeCode.enabled", { key: "ai.claudeCode.model", when: on("ai.claudeCode.enabled") }] },
+      { items: ["ai.codex.enabled", { key: "ai.codex.model", when: on("ai.codex.enabled") }] },
+      { items: ["ai.geminiCli.enabled", { key: "ai.geminiCli.model", when: on("ai.geminiCli.enabled") }] },
+      { title: "Plans", items: [{ key: "ai.plan.provider", when: plansOn }, { key: "ai.plan.purposes", when: planOn }, { key: "ai.plan.fallback", when: planOn }] },
       {
         title: "Anthropic models",
         items: [

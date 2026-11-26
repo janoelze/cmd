@@ -24,9 +24,14 @@ ai.anthropic.fastModel
 ai.anthropic.model
 ai.claudeCode.enabled
 ai.claudeCode.model
+ai.codex.enabled
+ai.codex.model
+ai.geminiCli.enabled
+ai.geminiCli.model
 ai.openai.fastModel
 ai.openai.model
 ai.plan.fallback
+ai.plan.provider
 ai.plan.purposes
 ai.provider
 canvas.cardZoom

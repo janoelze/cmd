@@ -15,42 +15,25 @@
 // - Limits: rate_limit_event, system/api_retry and the "limit reached" texts (stream.ts) become
 //   the plan's state through onPlan; a reached limit stops the run.
 
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { AI_CLI_PROVIDERS, type AiPlanLimit } from "@cmd/protocol";
+import { AI_CLI_PROVIDERS } from "@cmd/protocol";
 import { logger, PANE_ENV } from "@cmd/protocol/node";
 import type { AgentResult, AgentRun, CompleteRequest, CompleteResult, ObjectRequest, Usage } from "../backends.ts";
-import type { RunBridge } from "./bridge.ts";
-import type { CliSessions } from "./sessions.ts";
+import { addUsage, ensureCwd, execText, findBinary, limitText, misfit, parseJson, PLAN_MARK, PlanError, runFiles, SERVER, TOOL_TIMEOUT_MS, type CliAccount, type CliOptions, type PlanEvent } from "./common.ts";
 import { limitInText, promptOf, readRateLimit, usageOfResult, type RateLimitInfo, type ResultUsage } from "./stream.ts";
 
 const log = logger("ai");
 
 export const PROVIDER = "claude-code";
-/** The file in cmd's folder for the CLI that marks it: sessions there are cmd's AI's, not the person's (search/builtin.ts). */
-export const PLAN_MARK = ".cmd-ai";
 const TITLE = AI_CLI_PROVIDERS[PROVIDER].title;
-/** cmd's MCP server's name: its tools reach the model as mcp__cmd__<name>. */
-const SERVER = "cmd";
-/** A tool call may wait for the person's approval in cmd (tools/runner.ts waits 15 min). */
-const TOOL_TIMEOUT_MS = 15 * 60_000;
+const PLAN = AI_CLI_PROVIDERS[PROVIDER].plan;
 
-/** Why a plan's call failed, for the service: a limit marks the plan limited, auth signs it out. */
-export class PlanError extends Error {
-  readonly kind: "limit" | "auth" | "key" | "billing" | "missing" | "resume" | "failed";
-  readonly limit?: AiPlanLimit;
-  constructor(kind: PlanError["kind"], message: string, limit?: AiPlanLimit) {
-    super(message);
-    this.kind = kind;
-    this.limit = limit;
-  }
-}
-
-/** What a run learned about the plan. */
-export type PlanEvent = { type: "limit"; limit: AiPlanLimit } | { type: "used"; used: Record<string, number> } | { type: "auth"; message: string };
+// Shared with the other CLI backends (common.ts), kept importable from here.
+export { limitText, misfit, PLAN_MARK, PlanError };
+export type { PlanEvent };
 
 // ── the environment ──────────────────────────────────────
 
@@ -68,33 +51,15 @@ export function planEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 // ── finding it ───────────────────────────────────────────
 
 /** Where `claude` may be: $PATH (a GUI app's is short), then where its installers put it. */
-export function findClaude(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string | null {
-  const dirs = [...(env.PATH ?? "").split(path.delimiter), path.join(home, ".local/bin"), path.join(home, ".claude/local"), "/opt/homebrew/bin", "/usr/local/bin", path.join(home, ".npm-global/bin"), path.join(home, ".bun/bin")];
-  for (const d of dirs) {
-    if (!d) continue;
-    const f = path.join(d, "claude");
-    try {
-      fs.accessSync(f, fs.constants.X_OK);
-      if (fs.statSync(f).isFile()) return f;
-    } catch {
-      // not here
-    }
-  }
-  return null;
-}
+export const findClaude = (env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string | null => findBinary("claude", env, home, [path.join(home, ".claude/local")]);
 
-export interface ClaudeAccount {
-  version?: string;
-  signedIn: boolean;
-  /** Signed in to a plan (claude.ai), not a Console key. */
-  plan: boolean;
-  email?: string;
-  planName?: string;
-  error?: string;
-}
+export type ClaudeAccount = CliAccount;
 
 const run = (bin: string, args: string[], o: { env: NodeJS.ProcessEnv; cwd: string }) =>
-  new Promise<string>((resolve, reject) => execFile(bin, args, { ...o, timeout: 15_000, encoding: "utf8" }, (e, stdout, stderr) => (e && !stdout ? reject(new Error(stderr.trim() || e.message)) : resolve(stdout))));
+  execText(bin, args, o).then(({ out, err }) => {
+    if (!out) throw new Error(err.trim());
+    return out;
+  });
 
 /** Its version and whom it's signed in to (`claude auth status`); never its credentials. */
 export async function claudeAccount(bin: string, o: { env: NodeJS.ProcessEnv; cwd: string }): Promise<ClaudeAccount> {
@@ -117,21 +82,7 @@ const planName = (type?: string, tier?: string): string | undefined => {
 
 // ── runs ─────────────────────────────────────────────────
 
-export interface ClaudeCliOptions {
-  /** The binary (found by the service); null: not installed. */
-  bin: () => string | null;
-  /** cmd's MCP server as a command (the core's own `cmd mcp`); null: runs get no tools. */
-  mcp: () => { command: string; args: string[] } | null;
-  /** The core's socket, for `cmd mcp` to call back on. */
-  socketPath: string | null;
-  /** cmd's folder for the CLI: <root>/claude is its cwd (kept empty), <root>/runs the per-run files. */
-  root: string;
-  sessions: CliSessions;
-  bridge: RunBridge;
-  onPlan: (e: PlanEvent) => void;
-  /** The environment it starts from (default: the core's). */
-  env?: () => NodeJS.ProcessEnv;
-}
+export type ClaudeCliOptions = CliOptions;
 
 interface Spawn {
   args: string[];
@@ -184,10 +135,7 @@ export class ClaudeCli {
   }
 
   #ensureCwd(): void {
-    const mark = path.join(this.cwd, PLAN_MARK);
-    if (fs.existsSync(mark)) return;
-    fs.mkdirSync(this.cwd, { recursive: true });
-    fs.writeFileSync(mark, "cmd's AI runs Claude Code here (docs/65). Its sessions aren't yours: transcript search leaves them out.\n");
+    ensureCwd(this.cwd, "Claude Code");
   }
 
   #env(): NodeJS.ProcessEnv {
@@ -200,18 +148,8 @@ export class ClaudeCli {
     return claudeAccount(bin, { env: this.#env(), cwd: this.cwd });
   }
 
-  /** Files for one run (the system prompt, the MCP config), 0600, removed when it ends. */
-  #files(): { write: (name: string, text: string) => string; remove: () => void } {
-    const dir = path.join(this.#o.root, "runs", randomUUID());
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    return {
-      write: (name, text) => {
-        const f = path.join(dir, name);
-        fs.writeFileSync(f, text, { mode: 0o600 });
-        return f;
-      },
-      remove: () => fs.rmSync(dir, { recursive: true, force: true }),
-    };
+  #files() {
+    return runFiles(this.#o.root);
   }
 
   /** What every run gets: the model, cmd's prompt instead of Claude Code's, no built-in tools, none of the person's settings, hooks or servers. */
@@ -344,7 +282,7 @@ export class ClaudeCli {
     const limit = limitInText(text);
     if (limit) {
       this.#o.onPlan({ type: "limit", limit });
-      throw new PlanError("limit", limitText(limit), limit);
+      throw new PlanError("limit", limitText(limit, PLAN), limit);
     }
     if (/no conversation found/i.test(text)) throw new PlanError("resume", text);
     throw new PlanError("failed", `${TITLE} stopped: ${text.split("\n")[0]}`);
@@ -410,7 +348,7 @@ export class ClaudeCli {
             if (r.limit) {
               log.warn("claude plan limit reached", { info });
               this.#o.onPlan({ type: "limit", limit: r.limit });
-              fail(new PlanError("limit", limitText(r.limit), r.limit));
+              fail(new PlanError("limit", limitText(r.limit, PLAN), r.limit));
             }
             return;
           }
@@ -431,7 +369,7 @@ export class ClaudeCli {
               const limit = limitInText(text);
               if (limit) {
                 this.#o.onPlan({ type: "limit", limit });
-                fail(new PlanError("limit", limitText(limit), limit));
+                fail(new PlanError("limit", limitText(limit, PLAN), limit));
               }
             }
             return;
@@ -474,7 +412,7 @@ export class ClaudeCli {
         const limit = limitInText(stderr);
         if (limit) {
           this.#o.onPlan({ type: "limit", limit });
-          return fail(new PlanError("limit", limitText(limit), limit));
+          return fail(new PlanError("limit", limitText(limit, PLAN), limit));
         }
         fail(new PlanError("failed", `${TITLE} stopped without an answer${code ? ` (exit ${code})` : ""}${said ? `: ${said}` : "."}`));
       });
@@ -483,56 +421,4 @@ export class ClaudeCli {
       else child.stdin.end(s.input.text);
     });
   }
-}
-
-/** A reached limit as people read it: "Your Claude plan's session limit is reached, resets 18:00." */
-export function limitText(l: AiPlanLimit): string {
-  const what = l.window === "five_hour" ? "session limit" : l.window?.startsWith("seven_day") ? "weekly limit" : "limit";
-  const at = l.resetsAt ? new Date(l.resetsAt) : null;
-  const when = at ? (at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : at.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })) : null;
-  return `Your Claude plan hit its ${what}${when ? `; it resets ${when}` : ""}.`;
-}
-
-const addUsage = (a: Usage, b: Usage): Usage => ({
-  input: a.input + b.input,
-  output: a.output + b.output,
-  cacheRead: a.cacheRead + b.cacheRead,
-  cacheWrite: a.cacheWrite + b.cacheWrite,
-  ...(a.estimateUSD !== undefined || b.estimateUSD !== undefined ? { estimateUSD: (a.estimateUSD ?? 0) + (b.estimateUSD ?? 0) } : {}),
-});
-
-/** JSON in a model's text: the whole of it, or the first {…} in it (a fenced block, a sentence around it). */
-function parseJson(text: string): unknown {
-  const t = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  try {
-    return JSON.parse(t);
-  } catch {
-    const a = t.indexOf("{");
-    const b = t.lastIndexOf("}");
-    if (a < 0 || b <= a) return undefined;
-    try {
-      return JSON.parse(t.slice(a, b + 1));
-    } catch {
-      return undefined;
-    }
-  }
-}
-
-const typeOf = (v: unknown) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v === "number" ? (Number.isInteger(v) ? "integer" : "number") : typeof v);
-
-/** Why `value` doesn't fit `schema` at its top level (an object with its required properties of their types), else null. */
-export function misfit(schema: Record<string, unknown>, value: unknown): string | null {
-  if (value === undefined) return "no JSON";
-  if (schema.type === "object" && typeOf(value) !== "object") return "not an object";
-  if (typeOf(value) !== "object") return null;
-  const v = value as Record<string, unknown>;
-  for (const k of (schema.required as string[] | undefined) ?? []) if (!(k in v)) return `no "${k}"`;
-  const props = (schema.properties ?? {}) as Record<string, { type?: string | string[] }>;
-  for (const [k, p] of Object.entries(props)) {
-    if (!(k in v) || !p?.type) continue;
-    const want = Array.isArray(p.type) ? p.type : [p.type];
-    const got = typeOf(v[k]);
-    if (!want.includes(got) && !(got === "integer" && want.includes("number"))) return `"${k}" is ${got}, not ${want.join(" or ")}`;
-  }
-  return null;
 }

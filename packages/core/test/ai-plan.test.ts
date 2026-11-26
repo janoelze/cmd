@@ -38,7 +38,7 @@ beforeAll(async () => {
   core.ai.usePlans({
     root: null,
     socketPath: path.join(dir, "core.sock"),
-    find: () => FAKE,
+    find: { "claude-code": () => FAKE },
     mcp: () => ({ command: process.execPath, args: ["--no-warnings", MAIN, "mcp"] }),
     // What must not reach the CLI: another home, a key, another provider, a pane.
     env: () => ({ ...process.env, FAKE_CLAUDE_STATE: state, CLAUDE_CONFIG_DIR: "/elsewhere", ANTHROPIC_API_KEY: "sk-ant-x", ANTHROPIC_BASE_URL: "http://proxy", CLAUDE_CODE_USE_BEDROCK: "1", CMD_PANE_ID: "p1", CMD_PANE_TOKEN: "t" }),
@@ -249,7 +249,7 @@ const alive = (pid: number) => {
 /** A core of its own (a limit from another test doesn't carry over). */
 async function freshPlan(): Promise<Core> {
   const c = new Core({ socketPath: path.join(dir, `c${Math.random().toString(36).slice(2, 6)}.sock`), dbPath: null, settingsPath: null, terminals: fakeFactory().factory, pollMs: 0 });
-  c.ai.usePlans({ root: null, socketPath: null, find: () => FAKE, mcp: () => null, env: () => ({ ...process.env, FAKE_CLAUDE_STATE: state }) });
+  c.ai.usePlans({ root: null, socketPath: null, find: { "claude-code": () => FAKE }, mcp: () => null, env: () => ({ ...process.env, FAKE_CLAUDE_STATE: state }) });
   await c.call("settings.set", { key: "ai.claudeCode.enabled", value: true });
   return c;
 }

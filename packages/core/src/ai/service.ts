@@ -37,7 +37,7 @@ import {
 import type { SecretsService } from "../kernel/secrets.ts";
 import { aiBackend, completeObject, completeText, runAgent, type AgentResult, type AgentRun, type AiBackendOptions, type Backend, type CompleteRequest, type CompleteResult, type ObjectRequest, type Usage } from "./backends.ts";
 import { RunBridge } from "./cli/bridge.ts";
-import { PlanError } from "./cli/claude.ts";
+import { PlanError } from "./cli/common.ts";
 import { Plans, type PlanOptions } from "./cli/plans.ts";
 import { FALLBACK_MODELS, KeyRejected, listModels, pickModel } from "./models.ts";
 import type { CoreContext } from "../kernel/context.ts";
@@ -164,7 +164,7 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
 
   /** Check keys never checked or not lately, now and every few hours (the core calls this; the CLI doesn't). */
   start(): void {
-    if (this.#plans?.on()) void this.checkPlans();
+    if (this.#plans?.on()) void this.#plans.checkNew();
     const check = () => {
       for (const p of AI_PROVIDER_IDS) {
         const c = this.#cache[p];
@@ -183,7 +183,7 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
   /** Settings that change what tiers resolve to changed (the core binds ai.*). */
   settingsChanged(): void {
     // Switched on: find out whom the CLI is signed in to.
-    if (this.#plans?.on() && !this.#plans.checked) void this.checkPlans();
+    if (this.#plans?.on() && !this.#plans.checked) void this.#plans.checkNew();
     this.#emit();
   }
 
@@ -202,7 +202,8 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
 
   /** Whether a call for `purpose` can run now (a feature asks before it builds a prompt). */
   ready(purpose: string): boolean {
-    if (this.#plans?.serves({ purpose })) return !this.#plans.refusal() || (!!this.#o.settings()["ai.plan.fallback"] && this.provider() !== null);
+    const plan = this.#plans?.serves({ purpose });
+    if (plan) return !this.#plans!.plan(plan).refusal() || (!!this.#o.settings()["ai.plan.fallback"] && this.provider() !== null);
     return this.provider() !== null;
   }
 
@@ -210,30 +211,32 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
   #route(o: CallOptions): Route {
     const plan = this.#plans?.serves(o);
     if (!plan) return { key: this.#choose(o) };
-    const no = this.#plans!.refusal();
-    if (!no) return { plan, model: o.model?.trim() || this.#plans!.model(o.tier).id };
+    const p = this.#plans!.plan(plan);
+    const no = p.refusal();
+    if (!no) return { plan, model: o.model?.trim() || p.model(o.tier).id };
     if (!this.#o.settings()["ai.plan.fallback"] || !this.provider()) throw no;
-    log.info(`${o.purpose}: the Claude plan can't (${no.kind}), using a key`);
+    log.info(`${o.purpose}: the ${plan} plan can't (${no.kind}), using a key`);
     return { key: this.#choose(o) };
   }
 
   /** A plan's call: once the account is known, logged like a key's; what it says about the plan marks it. */
-  async #planCall<T>(o: CallOptions, model: string, fn: () => Promise<{ usage: Usage; model: string } & T>, io?: { input: string; output: (r: T) => string }): Promise<T & { usage: Usage; model: string }> {
-    await this.#plans!.signedIn();
+  async #planCall<T>(o: CallOptions, plan: AiCliProvider, model: string, fn: () => Promise<{ usage: Usage; model: string } & T>, io?: { input: string; output: (r: T) => string }): Promise<T & { usage: Usage; model: string }> {
+    const p = this.#plans!.plan(plan);
+    await p.signedIn();
     try {
-      const r = await this.#call(o, { provider: "claude-code", model }, fn, io);
-      this.#plans!.ended(null);
+      const r = await this.#call(o, { provider: plan, model }, fn, io);
+      p.ended(null);
       return r;
     } catch (e) {
-      this.#plans!.ended(e);
+      p.ended(e);
       throw e;
     }
   }
 
   /** A one-shot call on the plan; at its limit, on a key instead when that's allowed. */
-  async #planOnce<T>(o: CallOptions, model: string, plan: () => Promise<CompleteResult<T>>, key: (b: AiBackendOptions) => Promise<CompleteResult<T>>, io: { input: string; output: (r: CompleteResult<T>) => string }): Promise<CompleteResult<T>> {
+  async #planOnce<T>(o: CallOptions, plan: AiCliProvider, model: string, run: () => Promise<CompleteResult<T>>, key: (b: AiBackendOptions) => Promise<CompleteResult<T>>, io: { input: string; output: (r: CompleteResult<T>) => string }): Promise<CompleteResult<T>> {
     try {
-      return await this.#planCall(o, model, plan, io as never);
+      return await this.#planCall(o, plan, model, run, io as never);
     } catch (e) {
       if (!(e instanceof PlanError && e.kind === "limit" && this.#o.settings()["ai.plan.fallback"] && this.provider())) throw e;
       const b = this.#choose(o);
@@ -247,8 +250,8 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
     const providers = Object.fromEntries(AI_PROVIDER_IDS.map((p) => [p, this.#providerStatus(p)])) as AiStatus["providers"];
     const provider = this.provider();
     if (!this.#plans) return { ready: provider !== null, provider, providers };
-    const plan = this.#plans.status();
-    return { ready: provider !== null || plan.state === "ready", provider, providers, plans: { "claude-code": plan } };
+    const plans = this.#plans.status();
+    return { ready: provider !== null || Object.values(plans).some((p) => p.state === "ready"), provider, providers, plans };
   }
 
   /** The provider calls use: ai.provider if its key is usable, else another one that is. */
@@ -436,13 +439,13 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
   backend(o: CallOptions): Backend {
     const route = this.#route(o);
     if ("plan" in route) {
-      const claude = this.#plans!.claude;
+      const cli = this.#plans!.plan(route.plan).cli;
       return {
         name: route.plan,
         model: route.model,
         run: (r) =>
-          this.#planCall(o, route.model, async () => {
-            const res = await claude.agent(route.model, { system: r.system, messages: r.messages, tools: r.tools, exec: (c) => r.exec(c.name, c.input), maxSteps: r.maxSteps, signal: r.signal, onText: r.onText, onStep: r.onTurn, effort: o.effort });
+          this.#planCall(o, route.plan, route.model, async () => {
+            const res = await cli.agent(route.model, { system: r.system, messages: r.messages, tools: r.tools, exec: (c) => r.exec(c.name, c.input), maxSteps: r.maxSteps, signal: r.signal, onText: r.onText, onStep: r.onTurn, effort: o.effort });
             const last = res.messages.at(-1);
             return { text: typeof last?.content === "string" ? last.content : "", usage: res.usage, model: res.model };
           }),
@@ -464,7 +467,7 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
       input: `${o.system}\n\n---\n\n${typeof last?.content === "string" ? last.content : JSON.stringify(last?.content ?? "")}`,
       output: (r: AgentResult) => r.messages.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n"),
     };
-    if ("plan" in route) return this.#planCall(o, route.model, () => this.#plans!.claude.agent(route.model, o), io as never);
+    if ("plan" in route) return this.#planCall(o, route.plan, route.model, () => this.#plans!.plan(route.plan).cli.agent(route.model, o), io as never);
     const b = route.key;
     return this.#call(o, b, () => runAgent(b, o), io as never);
   }
@@ -473,7 +476,7 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
   complete(o: CallOptions & CompleteRequest): Promise<CompleteResult<string>> {
     const route = this.#route(o);
     const io = { input: inputText(o), output: (r: CompleteResult<string>) => r.value };
-    if ("plan" in route) return this.#planOnce(o, route.model, () => this.#plans!.claude.completeText(route.model, o), (b) => completeText(b, o), io);
+    if ("plan" in route) return this.#planOnce(o, route.plan, route.model, () => this.#plans!.plan(route.plan).cli.completeText(route.model, o), (b) => completeText(b, o), io);
     const b = route.key;
     return this.#call(o, b, () => completeText(b, o), io as never);
   }
@@ -482,7 +485,7 @@ export class AiService extends EventEmitter<{ updated: [AiStatus] }> {
   object<T>(o: CallOptions & ObjectRequest<T>): Promise<CompleteResult<T>> {
     const route = this.#route(o);
     const io = { input: inputText(o), output: (r: CompleteResult<T>) => JSON.stringify(r.value) };
-    if ("plan" in route) return this.#planOnce(o, route.model, () => this.#plans!.claude.completeObject<T>(route.model, o), (b) => completeObject<T>(b, o), io);
+    if ("plan" in route) return this.#planOnce(o, route.plan, route.model, () => this.#plans!.plan(route.plan).cli.completeObject<T>(route.model, o), (b) => completeObject<T>(b, o), io);
     const b = route.key;
     return this.#call(o, b, () => completeObject<T>(b, o), io as never);
   }
@@ -515,6 +518,6 @@ export function createAi(core: Pick<CoreContext, "settings" | "secrets" | "data"
     },
   });
   ai.on("updated", (status) => core.broadcast({ type: "ai.updated", status }));
-  core.settings.bind(["ai.provider", "ai.anthropic.model", "ai.anthropic.fastModel", "ai.openai.model", "ai.openai.fastModel", "ai.claudeCode.enabled", "ai.claudeCode.model", "ai.plan.purposes", "ai.plan.fallback"], () => ai.settingsChanged());
+  core.settings.bind(["ai.provider", "ai.anthropic.model", "ai.anthropic.fastModel", "ai.openai.model", "ai.openai.fastModel", "ai.claudeCode.enabled", "ai.claudeCode.model", "ai.codex.enabled", "ai.codex.model", "ai.geminiCli.enabled", "ai.geminiCli.model", "ai.plan.provider", "ai.plan.purposes", "ai.plan.fallback"], () => ai.settingsChanged());
   return ai;
 }

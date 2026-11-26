@@ -3,7 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { PLAN_MARK } from "../ai/cli/claude.ts";
+import { PLAN_MARK } from "../ai/cli/common.ts";
 import { shq } from "../terminals/shell.ts";
 import { parseClaude, parseCodex, parseCopilot, parseQwen, type Obj } from "./parser.ts";
 import { realDir, type LocateContext, type TranscriptRoot, type TranscriptSource, type TranscriptSources } from "./sources.ts";
@@ -83,7 +83,11 @@ export const codexSource: TranscriptSource = {
     return null;
   },
   sniff: (head) => head.some((o) => o.type === "session_meta" || (typeof o.type === "string" && typeof o.payload === "object")),
-  parse: parseCodex,
+  // cmd's own AI on the ChatGPT plan (docs/65) runs in a folder of its own, as Claude's does.
+  parse: (text, file) => {
+    const doc = parseCodex(text, file);
+    return doc?.cwd && fs.existsSync(path.join(doc.cwd, PLAN_MARK)) ? null : doc;
+  },
   forks: true,
   resume: (id, fork, settings) => `${settings["agents.codex.command"]} ${fork ? "fork" : "resume"} ${shq(id)}`,
 };

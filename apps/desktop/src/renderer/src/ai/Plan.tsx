@@ -1,10 +1,11 @@
-// Settings → AI → Claude Plan (docs/65): whether Claude Code is installed, the account it's
-// signed in to, and the plan's state while cmd uses it (ready, or at its limit until it resets).
-// The switch and the rest are ordinary settings rows under it (layout.ts). Asks the core to look
-// again when shown (ai.plans.check), since signing in happens outside cmd.
+// Settings → AI → Claude Plan, ChatGPT Plan, Gemini Plan (docs/65): whether each agent CLI is
+// installed, the account it's signed in to (when it says), and the plan's state while cmd uses it
+// (ready, or at its limit until it resets). The switch and the rest are ordinary settings rows
+// under it (layout.ts). Asks the core to look again when shown (ai.plans.check), since signing in
+// happens outside cmd.
 
-import { useEffect, useState } from "react";
-import type { AiPlanStatus } from "@cmd/protocol";
+import { useEffect, useState, type ReactNode } from "react";
+import { AI_CLI_PROVIDER_IDS, AI_CLI_PROVIDERS, type AiCliProvider, type AiPlanStatus } from "@cmd/protocol";
 import { Button, FormRow, FormSection } from "@cmd/ui";
 import { cmd } from "../lib/bridge.ts";
 import { useAiStatus } from "./status.ts";
@@ -18,16 +19,20 @@ export function resetText(at: number, now = Date.now()): string {
   return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString([], { weekday: "short" })} ${time}`;
 }
 
+/** The section's title: "Claude Plan". */
+export const planTitle = (id: AiCliProvider) => ({ "claude-code": "Claude Plan", codex: "ChatGPT Plan", "gemini-cli": "Gemini Plan" })[id];
+
 /** The row's note: what the plan's state means for cmd, and its tone. */
-export function planNote(st: AiPlanStatus): { text: string; tone: "accent" | "warning" | "danger" | "dim" } {
+export function planNote(st: AiPlanStatus, id: AiCliProvider = "claude-code"): { text: string; tone: "accent" | "warning" | "danger" | "dim" } {
+  const def = AI_CLI_PROVIDERS[id];
   const who = st.account ? `Signed in as ${st.account}${st.plan ? ` (${st.plan})` : ""}.` : "Signed in.";
   switch (st.state) {
     case "missing":
-      return { text: "Not installed. Install Claude Code, then run “claude login” in a terminal.", tone: "dim" };
+      return { text: `Not installed. Install ${def.title}, then run “${def.login}” in a terminal.`, tone: "dim" };
     case "signedOut":
-      return { text: st.error && /API key/.test(st.error) ? `${st.error} Run “claude login” to use your plan.` : "Not signed in to a Claude plan. Run “claude login” in a terminal.", tone: "warning" };
+      return { text: st.error && /API key/.test(st.error) ? `${st.error} Run “${def.login}” to use your plan.` : `Not signed in to a ${def.plan}. Run “${def.login}” in a terminal.`, tone: "warning" };
     case "error":
-      return { text: `Couldn't ask Claude Code who's signed in${st.error ? `: ${st.error}` : "."}`, tone: "danger" };
+      return { text: `Couldn't ask ${def.title} who's signed in${st.error ? `: ${st.error}` : "."}`, tone: "danger" };
     case "limited":
       return { text: `${who} Limit reached${st.limit?.resetsAt ? `, resets ${resetText(st.limit.resetsAt)}` : ""}.`, tone: "warning" };
     case "off":
@@ -45,8 +50,9 @@ export function usedText(used: Record<string, number> | undefined): string | nul
   return parts.length ? `${parts.join(" · ")} used` : null;
 }
 
-export function ClaudePlan() {
-  const st = useAiStatus()?.plans?.["claude-code"];
+/** One CLI's status row; Codex and Gemini show only once found (a person without them has nothing to switch on). */
+export function CliPlan({ id }: { id: AiCliProvider }) {
+  const st = useAiStatus()?.plans?.[id];
   const [busy, setBusy] = useState(false);
   const check = () => {
     if (!cmd.has("ai.plans.check")) return; // an older core
@@ -54,16 +60,31 @@ export function ClaudePlan() {
     void cmd.call("ai.plans.check", {}).finally(() => setBusy(false));
   };
   useEffect(check, []);
-  if (!st) return null;
-  const note = planNote(st);
+  if (!st || (id !== "claude-code" && st.state === "missing" && !st.enabled)) return null;
+  const note = planNote(st, id);
   const used = st.enabled ? usedText(st.used) : null;
   return (
-    <FormSection title="Claude Plan">
-      <FormRow title="Claude Code" description={[st.version ? `Version ${st.version}` : null, used].filter(Boolean).join(" · ") || undefined} note={note.text} noteTone={note.tone}>
+    <FormSection title={planTitle(id)}>
+      <FormRow title={AI_CLI_PROVIDERS[id].title} description={[st.version ? `Version ${st.version}` : null, used].filter(Boolean).join(" · ") || undefined} note={note.text} noteTone={note.tone}>
         <Button disabled={busy} onClick={check}>
           Check Again
         </Button>
       </FormRow>
     </FormSection>
+  );
+}
+
+/** The plan whose switch is this setting key, if it is one. */
+export const planOf = (key: string): AiCliProvider | undefined => AI_CLI_PROVIDER_IDS.find((p) => AI_CLI_PROVIDERS[p].enabled === key);
+
+/** A plan's settings section with its status before it; Codex's and Gemini's are left out while the CLI isn't found (unless it's switched on). */
+export function PlanSection({ id, children }: { id: AiCliProvider; children: ReactNode }) {
+  const st = useAiStatus()?.plans?.[id];
+  if (st?.state === "missing" && !st.enabled && id !== "claude-code") return null;
+  return (
+    <>
+      <CliPlan id={id} />
+      {children}
+    </>
   );
 }

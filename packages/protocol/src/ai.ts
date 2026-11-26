@@ -96,10 +96,34 @@ export const AI_CLI_PROVIDERS = {
     plan: "Claude plan",
     models: "Claude",
     command: "claude",
+    /** The command that signs in, for copy. */
+    login: "claude login",
     enabled: "ai.claudeCode.enabled",
     /** The smart tier's model (an alias the CLI takes); the fast tier is `fast`. */
     model: "ai.claudeCode.model",
     fast: "haiku",
+  },
+  codex: {
+    kind: "cli",
+    title: "Codex",
+    plan: "ChatGPT plan",
+    models: "GPT",
+    command: "codex",
+    login: "codex login",
+    enabled: "ai.codex.enabled",
+    model: "ai.codex.model",
+    fast: "gpt-5.6-luna",
+  },
+  "gemini-cli": {
+    kind: "cli",
+    title: "Gemini CLI",
+    plan: "Gemini plan",
+    models: "Gemini",
+    command: "gemini",
+    login: "gemini",
+    enabled: "ai.geminiCli.enabled",
+    model: "ai.geminiCli.model",
+    fast: "flash",
   },
 } as const;
 export type AiCliProvider = keyof typeof AI_CLI_PROVIDERS;
@@ -111,7 +135,7 @@ export function isAiCliProvider(p: string): p is AiCliProvider {
   return Object.hasOwn(AI_CLI_PROVIDERS, p);
 }
 
-/** A plan's limit, from the CLI's rate_limit_event or its "limit reached" message. */
+/** A plan's limit, from the CLI's rate limit event or its "limit reached" message. */
 export interface AiPlanLimit {
   /** When it lifts, ms; absent when the CLI didn't say. */
   resetsAt?: number;
@@ -133,7 +157,7 @@ export interface AiPlanStatus {
   /** The binary cmd runs, and its version. */
   path?: string;
   version?: string;
-  /** The account it is signed in to (`claude auth status`): an email, and the plan's name. */
+  /** The account it is signed in to (`claude auth status`, Gemini's account list; Codex doesn't say): an email, and the plan's name. */
   account?: string;
   plan?: string;
   error?: string;
@@ -141,6 +165,12 @@ export interface AiPlanStatus {
   /** How much of each limit window is used, 0–1, as the last run reported it. */
   used?: Record<string, number>;
   models: Record<AiTier, AiModelChoice>;
+}
+
+/** Which plan serves first when several are on: this one, then the others in AI_CLI_PROVIDER_IDS order. */
+export function planOrder(first: string | undefined): AiCliProvider[] {
+  const f = first && isAiCliProvider(first) ? first : AI_CLI_PROVIDER_IDS[0]!;
+  return [f, ...AI_CLI_PROVIDER_IDS.filter((p) => p !== f)];
 }
 
 /** The plans' settings, part of SETTINGS_SCHEMA (settings.ts). */
@@ -160,20 +190,59 @@ export const AI_PLAN_SETTINGS = {
     labels: { sonnet: "Sonnet", opus: "Opus" },
     description: "Opus uses your limits faster. Quick tasks use Haiku.",
   },
+  "ai.codex.enabled": {
+    title: "Use my ChatGPT plan for cmd's AI",
+    type: "boolean",
+    default: false,
+    description: "Shares limits with your own Codex sessions.",
+    details: "cmd runs your own `codex`, signed in as you in its default home (`~/.codex`), with a read-only sandbox, no shell and only cmd's tools, and never reads its sign-in. A run that would bill an API key instead of your ChatGPT plan stops and says so.",
+  },
+  "ai.codex.model": {
+    title: "Model",
+    type: "string",
+    default: "gpt-5.6-terra",
+    placeholder: "gpt-5.6-terra",
+    code: true,
+    description: "Quick tasks use gpt-5.6-luna.",
+  },
+  "ai.geminiCli.enabled": {
+    title: "Use my Gemini plan for cmd's AI",
+    type: "boolean",
+    default: false,
+    description: "Shares limits with your own Gemini sessions.",
+    details: "cmd runs your own `gemini`, signed in with Google as you in its default home (`~/.gemini`), with its own tools off, and never reads its sign-in. It ignores a Gemini API key or Vertex settings in the environment.",
+  },
+  "ai.geminiCli.model": {
+    title: "Model",
+    type: "enum",
+    default: "pro",
+    options: ["pro", "flash"],
+    labels: { pro: "Pro", flash: "Flash" },
+    description: "Quick tasks use Flash.",
+  },
+  "ai.plan.provider": {
+    title: "Use first",
+    type: "enum",
+    default: "claude-code",
+    options: ["claude-code", "codex", "gemini-cli"],
+    labels: { "claude-code": "Claude", codex: "ChatGPT", "gemini-cli": "Gemini" },
+    description: "The plan that serves first when several are on.",
+    details: "A plan that is limited or signed out hands over to the next one that's on: Claude, then ChatGPT, then Gemini.",
+  },
   "ai.plan.purposes": {
-    title: "Use the plan for",
+    title: "Use plans for",
     placeholder: "cockpit, magic",
     code: true,
     type: "string",
     default: "cockpit, magic",
-    description: "Features that run on your plan; the rest use your key.",
+    description: "Features that run on your plans; the rest use your key.",
     details: "Each name covers its parts too: `magic` includes `magic.lab`. Names: `cockpit`, `magic`, `operator`, `agents.summary`, `session.name`, `journal`, `notify`, `actions.describe`, `jam.change`. `*` sends everything.",
   },
   "ai.plan.fallback": {
     title: "Fall back to my API key",
     type: "boolean",
     default: false,
-    description: "When the plan hits its limit or isn't signed in.",
+    description: "When no plan can serve: limit reached or signed out.",
   },
 } as const satisfies Record<string, Def>;
 
