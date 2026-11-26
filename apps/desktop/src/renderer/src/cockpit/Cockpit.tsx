@@ -131,7 +131,7 @@ export function Cockpit(p: CockpitProps) {
             {p.name ? ` · ${p.name}` : ""}
           </ToolbarText>
           <ToolbarSpacer />
-          {p.cost && <ToolbarText>{p.cost} today</ToolbarText>}
+          {p.cost && <ToolbarText>{p.cost}</ToolbarText>}
           <Hide above="regular">
             <ToolbarButton icon="list-dashes" label={p.showStatus ? "Show Conversation" : "Show Workspaces"} pressed={p.showStatus} onClick={() => p.onShowStatus?.(!p.showStatus)} />
           </Hide>
