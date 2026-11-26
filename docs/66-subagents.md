@@ -1,6 +1,6 @@
 # Subagents: Claude Code's workers in the tree
 
-**Status:** partly built (2026-11-26), branch `subagents`: phase 0 (a worker's failure is its own) and phase 1 (identity and tree, `packages/core/src/agents/workers.ts`) are built; phases 2 to 4 are the plan.
+**Status:** partly built (2026-11-26), branch `subagents`: phases 0 to 3 (a worker's failure is its own; identity and tree; a reducer per worker; the lifecycle) are built in the core (`packages/core/src/agents/workers.ts`); phase 4 (the UI) is being built.
 
 Claude Code runs subagents ("workers" here) inside its own process: the Agent tool starts one, in the foreground or, now by default, in the background. cmd showed them as virtual children named after their type ("general-purpose"), with no detail, a flat tree, and a lifecycle that dropped them before anyone saw a result. This doc says what Claude sends, what cmd makes of it, and the order the work is done in. Tree and turns in general: [18](18-agent-activity.md); hooks: [05](05-agent-integration.md); the host API: [08](08-host-agents.md).
 
@@ -26,8 +26,13 @@ Read from a release event log (about 140 000 worker tool events, 1 464 starts) o
 - **A worker is an `Agent`** with `paneId: null`, `kind: "claude"`, `spawn.source: "claude-subagent"`, `native.claudeAgentId` = its `agent_id` and `native.transcriptPath` = its own `agent-<id>.jsonl`.
 - **Identity**: `name` = the Agent call's description, `nameBy: "spawn"` (cmd's AI naming and worktree names leave it alone; the person's rename wins). `spawn` keeps `prompt`, `agentType`, `model`, `background`, `toolUseId` (all optional fields: no `PROTOCOL` bump). `Agent.model` = the meta file's `pickedEffortModel`.
 - **Tree**: its parent is the worker that launched it (the launching PreToolUse's `agent_id`, else `meta.parentAgentId`), else the host; `rootId` is always the host. Removing a worker removes its workers; the host's exit removes the whole tree.
-- **State** (phase 2 onwards): each worker gets its own reducer over the events that carry its `agent_id`, so its row says what it does now, and its turns are its own.
-- **Lifecycle** (phase 3): a worker ends when it says so (SubagentStop), when its task notification arrives, or when its host's Stop no longer lists it in `background_tasks`. A finished worker stays until it is seen or a TTL passes, and survives a core restart while its host runs.
+- **State**: each worker has its own reducer over the events that carry its `agent_id`, so its row says what it does now, and its turns are its own.
+  - working: `detail` = the current tool's label, null between tools.
+  - needs_input: its own PermissionRequest, `detail` = the question; its host goes needs_input too (only the host notifies). The call's end, its next event, or its end puts it back to working.
+  - done: `lastMessage` = its result (SubagentStop's last message, or the notification's `<result>`).
+  - failed: `detail` = the error's first line, `lastMessage` all of it.
+  - exited, `detail` "Stopped": killed (the notification's status).
+- **Lifecycle**: a worker ends with its SubagentStop or its task notification, whichever comes first; the notification is the word that counts. A finished worker stays until it was seen and its host was prompted again, or 30 minutes passed, and survives a core restart while its host runs.
 
 ## 3. Phases
 
@@ -45,16 +50,16 @@ Read from a release event log (about 140 000 worker tool events, 1 464 starts) o
 - An event from a worker cmd never saw start (the core restarted mid-run) makes it, from its meta file. Replayed events make nothing; `ev.subagentType` tells a worker from a helper, also for a SubagentStop that arrives without a start.
 - `restore.ts` keeps a nested worker while its root's process runs.
 
-### Phase 2: a reducer per worker
+### Phase 2: a reducer per worker (built)
 
-The tracker gives each worker an `ActivityReducer` of its own and feeds it the host's events whose `ev.subagent` is the worker (`#applyReduction` in `tracker.ts`, where `ev.subagent` is matched to `workers.find` today; the host's reducer already skips them). Its `detail` is the current tool's label, its turn opens at SubagentStart with the Agent call's prompt and closes at SubagentStop or failure, its asks put it in needs_input (beside the host). Turn files go through the same `saveTurn` under the worker's id.
+`#applyReduction` in `tracker.ts` hands each event whose `ev.subagent` is a known worker to `Workers.reduce`, which feeds the worker's own `ActivityReducer` (the tracker's `#reducerFor`, so a restarted core resumes it from its last saved turn and replays only later events) a copy without the subagent fields: SubagentStart becomes a prompt (the Agent call's), SubagentStop a stop, its StopFailure a fail. A start while its turn is open adds nothing; a start after it ended (a resume) opens the next turn. A stop or failure after it ended (a notification came first) is ignored. Turns are saved under the worker's id, so the Activity views and `agent.turns` work for workers. The host's reducer keeps skipping the worker's calls. Replayed events reach only workers that exist (restored ones), past their saved turn.
 
-### Phase 3: lifecycle
+### Phase 3: lifecycle (built)
 
-- Parse `<task-notification>` prompts (normalize: task id, tool use id, status, summary, result) and end the worker they name: done or failed, `lastMessage` the result. "Was resumed" sets it working.
-- Reconcile on the host's Stop: a worker not in `background_tasks` (and not just started) is over.
-- Keep finished workers until seen (`seenAt`) or a TTL, not until the host's turn ends; failed ones too (today a failed worker stays until its host exits).
-- Restore finished workers of a running host, and read their meta and transcript again.
+- `normalize.ts` reads a host prompt that starts with `<task-notification>` (`taskNotification`) into `ActivityEvent.notify` `{id, status, toolUseId, summary, result}` when its task id looks like a worker's (`a` and 16 hex digits) or its summary starts `Agent "`; shell and monitor tasks stay plain prompts. It stays kind `prompt`, auto: Claude answers it in a turn of its own. `Workers.notify` ends the worker it names (completed → done, failed → failed, killed → exited "Stopped", resumed → working with a new turn), closing its turn when open.
+- A host Stop's running `background_tasks` of type subagent (`ActivityEvent.workers`) makes the workers cmd doesn't know (named from the description) and names unnamed ones. That a worker is missing from the list doesn't end it: the notification does.
+- `Workers.sweep` (every tick, and at each prompt the person types): a finished worker goes once seen since it finished and its host was prompted since, or after `subagentDoneTtlMs` (30 min); at every depth; its running workers move up to its parent first.
+- `restore.ts` keeps a worker whose root's pane came back while it runs, or finished within the TTL (`workerOutlives`).
 
 ### Phase 4: UI
 
