@@ -1,6 +1,6 @@
 // Core API over newline-delimited JSON-RPC 2.0 on a Unix socket; every method is reachable from the UI, the `cmd` CLI and MCP.
 
-import type { Agent, AgentId, AgentKind, AgentState, AppNotification, AppWindow, ClosedWindow, FileEntry, GitStatus, HookTarget, WorktreeChanges, Pane, PaneId, ProcessStat, RemotePairRequest, RemoteStatus, RemoteTheme, TranscriptEntry, Workspace, WorkspaceId, WidgetEntry, WindowId, WindowTypeInfo } from "./model.ts";
+import type { Agent, AgentId, AgentKind, AgentState, AppNotification, AppWindow, ClosedWindow, FileEntry, GitStatus, HookTarget, WorktreeChanges, Pane, PaneId, ProcessStat, RemotePairRequest, RemoteStatus, RemoteTheme, Workspace, WorkspaceId, WidgetEntry, WindowId, WindowTypeInfo, WorkersMethods } from "./model.ts";
 import type { DataClassInfo, DataEvent, DataQuery, DataStats, NewDataEvent, SessionInfo, TurnRow, ViewQuery } from "./events.ts";
 import type { SettingKey, Settings } from "./settings.ts";
 import type { AiModel, AiStatus } from "./ai.ts";
@@ -86,7 +86,7 @@ export interface Placement {
 }
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
-export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
+export interface Methods extends JournalMethods, WorkersMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
   /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). The app says `client: "app"` (plugins' rpc Caller). */
   "core.hello": { params: { client?: "app" }; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */
@@ -423,8 +423,6 @@ export interface Methods extends JournalMethods, ActionsMethods, QuickMethods, R
   "search.status": { params: {}; result: SearchStatus };
   /** Rebuild the transcript index from scratch; progress arrives as search.status events. Fails when search is off. */
   "search.reindex": { params: {}; result: null };
-  /** The last `limit` (40) steps of an agent's own transcript, e.g. a worker's (docs/66); none when it has no transcript of its own. */
-  "transcript.tail": { params: { agentId: AgentId; limit?: number }; result: { entries: TranscriptEntry[] } };
   /** Resume (or fork) a past session in a new pane, typed into the user's shell. */
   /**
    * Shell command that resumes an agent's session from anywhere (cd + env + the

@@ -6,7 +6,7 @@ export type Bucket = "needs" | "unseen" | "rest";
 
 /** A Claude Code subagent, a "worker" (docs/66): it runs in its host's terminal and reports to its host. */
 export function isWorker(agent: Agent | null | undefined): boolean {
-  return agent?.spawn.source === "claude-subagent";
+  return agent?.spawn?.source === "claude-subagent";
 }
 
 /**
