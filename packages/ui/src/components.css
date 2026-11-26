@@ -1168,6 +1168,9 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 .ui-menu-list[data-inline] .ui-menu-label { flex: none; max-width: 100%; }
 .ui-menu-list[data-inline] .ui-menu-detail { flex: 0 1 auto; min-width: 0; }
 .ui-menu-accessory { flex: none; display: grid; place-items: center; }
+/* MenuItemProps.onMore: the row's ⋯, its room kept so rows don't shift; shown on the highlighted row. */
+.ui-menu-item > .ui-menu-more { flex: none; margin: calc(-1 * var(--space-0-5)) calc(-1 * var(--space-1)) calc(-1 * var(--space-0-5)) 0; visibility: hidden; }
+.ui-menu-item[data-active] > .ui-menu-more { visibility: visible; color: inherit; }
 .ui-menu-sep { height: 1px; margin: var(--space-1) var(--space-1-5); background: var(--separator); }
 /* A heading starts where the items' labels do: the item's inset, the check column (12px), its gap. */
 .ui-menu-heading { padding: var(--space-1-5) var(--space-2) var(--space-0-5) calc(var(--space-1) + var(--space-3) + var(--space-1-5)); font: 600 var(--text-xs) var(--font-ui); color: var(--text-dim); }

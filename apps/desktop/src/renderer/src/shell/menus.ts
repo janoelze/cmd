@@ -1,5 +1,5 @@
 // Right-click menus of the shell: a row (a window, an agent: the Navigator, title bars), a
-// workspace in the switcher, a terminal. What is also an app command is that command, run for
+// workspace in the switcher (shown in the app, WorkspaceBar.tsx), a terminal. What is also an app command is that command, run for
 // the row it is on (registry.ts commandItem): same label, shortcut and enablement as in the
 // menu bar. The rest are one-off entries.
 
@@ -89,21 +89,24 @@ export function rowMenu(r: SidebarRow): void {
   ]);
 }
 
-/** Right-click on a workspace in the switcher. */
-export function workspaceMenu(sp: Workspace): void {
-  const here = getState().workspaceId;
+/**
+ * What can be done to a workspace: the switcher's row actions (its ⋯, → or a right-click, and
+ * a right-click on the switcher itself). Show and New App Window only for one not shown here.
+ */
+export function workspaceActions(sp: Workspace): MenuEntry[] {
+  const shown = sp.id === getState().workspaceId;
   const t: Target = { workspaceId: sp.id };
-  void showContextMenu([
-    { label: "Show", run: () => showWorkspace(sp.id), enabled: sp.id !== here },
-    { label: "Open in New App Window", run: () => showWorkspace(sp.id, { newWindow: true }), enabled: sp.id !== here },
-    "-",
+  return [
+    ...(shown
+      ? []
+      : [{ label: "Show", run: () => showWorkspace(sp.id) }, { label: "Open in New App Window", run: () => showWorkspace(sp.id, { newWindow: true }) }, "-" as const]),
     commandItem("workspace.rename", t, { label: "Rename…" }),
     commandItem("workspace.icon", t, { label: "Change Icon…" }),
     commandItem("workspace.reveal", t, { label: "Show Folder in Finder" }),
-    { label: "Copy Path", run: () => copy(sp.root) },
-    "-",
-    commandItem("workspace.close", t),
-  ]);
+    commandItem("workspace.copyPath", t, { label: "Copy Path" }),
+    // Home can't be closed: no entry rather than a disabled one.
+    ...(sp.home ? [] : ["-" as const, commandItem("workspace.close", t)]),
+  ];
 }
 
 export function terminalMenu(paneId: PaneId): void {

@@ -9,6 +9,7 @@ import { agentName } from "@cmd/protocol";
 import { cmd } from "../lib/bridge.ts";
 import { byActivity, byProject, shortPath, workspaceDetail } from "../lib/model.ts";
 import { getState, onState, useStoreValue } from "../lib/store.ts";
+import type { MenuItemProps } from "@cmd/ui";
 import { Keys, type Palette, type PaletteItem } from "./Palette.tsx";
 
 /** workspace: ⌘O; with newWindow (New Window…), ↵ opens the workspace in a window of its own. */
@@ -114,6 +115,13 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
 
   // Closed workspaces and the folders of recent agent sessions, fetched when a picker opens.
   const kind = picker?.kind;
+  /** A Recent row's actions: Remove from Recent forgets the closed workspace (`cmd workspace forget`). */
+  const forget = (sp: Workspace): MenuItemProps[] => [
+    {
+      label: "Remove from Recent",
+      onSelect: () => void cmd.call("workspace.forget", { id: sp.id }).then(() => setRecent((l) => l.filter((x) => x.id !== sp.id)), () => {}),
+    },
+  ];
   useEffect(() => {
     if (kind !== "workspace" && kind !== "move") return;
     let live = true;
@@ -179,7 +187,7 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
     return {
       items: [
         ...open.filter((sp) => sp.id !== from).map((sp) => ({ id: `sp-${sp.id}`, group: "Workspaces" as const, label: sp.name, meta: workspaceDetail(sp), run: () => move(sp.id) })),
-        ...byProject(recent).map((sp) => ({ id: `re-${sp.id}`, group: "Recent" as const, label: sp.name, meta: workspaceDetail(sp), run: () => void moveToFolder(sp.root) })),
+        ...byProject(recent).map((sp) => ({ id: `re-${sp.id}`, group: "Recent" as const, label: sp.name, meta: workspaceDetail(sp), run: () => void moveToFolder(sp.root), actions: forget(sp) })),
       ],
       onClose: close,
       placeholder: "Move the window to a workspace, or type a folder",
@@ -189,15 +197,16 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
     };
   }
 
-  // New Window…: ↵ does what ⌘↵ does in ⌘O; the workspace shown here has its window already.
+  // New Window…: ↵ does what ⌘↵ does in ⌘O.
   const apart = !!picker.newWindow;
+  // The shown workspace isn't listed: choosing it would do nothing.
   const items: PaletteItem[] = [
     ...open
-      .filter((sp) => !apart || sp.id !== here)
+      .filter((sp) => sp.id !== here)
       .map((sp) => ({
         id: `sp-${sp.id}`,
         group: "Workspaces" as const,
-        label: sp.id === here ? `${sp.name} (shown)` : sp.name,
+        label: sp.name,
         meta: workspaceDetail(sp),
         run: () => showWorkspace(sp.id, { newWindow: apart }),
         runAlt: () => showWorkspace(sp.id, { newWindow: true }),
@@ -209,6 +218,7 @@ export function usePickers(picker: Picker | null, close: () => void): PalettePro
       meta: workspaceDetail(sp),
       run: () => void openWorkspace(sp.root, apart),
       runAlt: () => void openWorkspace(sp.root, true),
+      actions: forget(sp),
     })),
     ...folders
       .filter((f) => !known.has(f))

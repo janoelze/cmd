@@ -1,9 +1,11 @@
 // The workspace switcher in the top bar (docs/11-workspaces.md, 21-sidebars.md): a button
 // with the shown workspace's icon and name that drops down a menu of the open workspaces in
 // the switcher's order (⌃1–9; rows never move, a dot says where something happened), one line
-// each: icon, name, folder, and a dot when something in it needs you or finished unseen.
-// Then the three most recently closed (Recent) and Open Workspace… (⌘O). The
-// button carries the same mark for the other workspaces, so a background workspace that
+// each: icon, name, folder, and a dot when something in it needs you or finished unseen. Each
+// row has a ⋯ (also → and a right-click) for what can be done to that workspace, shown as a
+// second menu in the same place (menus.ts workspaceActions; a right-click on the button opens
+// the shown one's). Then Open Workspace… (⌘O: also where closed ones are reopened) and Close.
+// The button carries the same mark for the other workspaces, so a background workspace that
 // wants you shows without opening the menu.
 
 import { useRef, useState } from "react";
@@ -12,7 +14,9 @@ import { Badge, Icon, ICON, Menu, type MenuItemProps, StatusDot } from "@cmd/ui"
 import type { Workspace, WorkspaceId } from "@cmd/protocol";
 import { WorkspaceIcon } from "./WorkspaceIcon.tsx";
 import { workspaceDetail } from "../lib/model.ts";
-import { openWorkspace, recentLabels, useRecentWorkspaces } from "./workspaces.tsx";
+import { menuItems } from "../lib/context.ts";
+import { commandItem } from "./commands/registry.ts";
+import { workspaceActions } from "./menus.ts";
 
 type Attention = "needs" | "unseen";
 
@@ -21,14 +25,14 @@ interface Props {
   current: WorkspaceId;
   attention: Map<WorkspaceId, Attention>;
   onShow: (id: WorkspaceId, opts?: { newWindow?: boolean }) => void;
-  onMenu: (workspace: Workspace) => void;
   /** "Open Workspace…" at the end of the menu: the workspace picker (⌘O). */
   onPicker: () => void;
 }
 
 export function WorkspaceBar(p: Props) {
   const [open, setOpen] = useState(false);
-  const recent = recentLabels(useRecentWorkspaces(), 3);
+  // The workspace whose actions show (its row's ⋯), in a menu of their own under the button.
+  const [acting, setActing] = useState<Workspace | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const name = useRef<HTMLSpanElement>(null);
   const shown = p.workspaces.find((sp) => sp.id === p.current);
@@ -51,18 +55,13 @@ export function WorkspaceBar(p: Props) {
       className: "workspace-item",
       // ⌘-click: the workspace in a new window.
       onSelect: ({ metaKey }) => (sp.id !== p.current || metaKey) && p.onShow(sp.id, metaKey ? { newWindow: true } : undefined),
-      onContextMenu: () => p.onMenu(sp),
+      onMore: () => setActing(sp),
     };
   });
-  // Recent: ↵ reopens the closed workspace here, ⌘↵ in a new window.
-  const recentItems: MenuItemProps[] = recent.map(({ workspace: sp, label }) => ({
-    label,
-    text: label,
-    detail: `\u200e${workspaceDetail(sp)}\u200e`,
-    icon: <WorkspaceIcon workspace={sp} />,
-    className: "workspace-recent",
-    onSelect: ({ metaKey }) => void openWorkspace(sp.root, metaKey),
-  }));
+  // Close: the counterpart of Open, for the shown workspace (Home can't be).
+  const close = shown && !shown.home ? menuItems([commandItem("workspace.close", { workspaceId: shown.id }, { label: `Close “${shown.name}”…` })]) : [];
+  // Read from the store when it opens: renamed or closed meanwhile.
+  const actingNow = acting && p.workspaces.find((sp) => sp.id === acting.id);
   // No workspaces yet: the core hasn't sent its first snapshot (there's always Home
   // after it), so there is nothing to pick and the picker couldn't open one.
   if (!p.workspaces.length)
@@ -80,7 +79,7 @@ export function WorkspaceBar(p: Props) {
         aria-expanded={open}
         data-tip={shown ? workspaceDetail(shown) : undefined}
         onClick={() => setOpen(!open)}
-        onContextMenu={(e) => (e.preventDefault(), setOpen(false), shown && p.onMenu(shown))}
+        onContextMenu={(e) => (e.preventDefault(), setOpen(false), shown && setActing(shown))}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") e.preventDefault(), setOpen(true);
         }}
@@ -108,10 +107,21 @@ export function WorkspaceBar(p: Props) {
         maxWidth={400}
         items={[
           ...items,
-          ...(recentItems.length ? [null, "Recent", ...recentItems] : []),
           null,
           { label: "Open Workspace…", icon: "plus", shortcut: "⌘O", className: "workspace-item workspace-item-open", onSelect: p.onPicker },
+          ...close.map((it): MenuItemProps | null => it && { ...it, icon: "x", className: "workspace-item workspace-item-close" }),
         ]}
+      />
+      <Menu
+        anchor={button}
+        open={!!actingNow}
+        onClose={() => setActing(null)}
+        label={actingNow ? `${actingNow.name} actions` : undefined}
+        className="workspace-actions"
+        placement="below"
+        align="center"
+        width="content"
+        items={actingNow ? [actingNow.name, ...menuItems(workspaceActions(actingNow))] : []}
       />
     </div>
   );

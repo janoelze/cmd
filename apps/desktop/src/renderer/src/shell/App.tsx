@@ -27,7 +27,7 @@ import { reopenClosed, useRememberClosed } from "./closed.ts";
 import { commandContext, runCommand, MenuStateSync, useWindowShortcuts } from "./commands/registry.ts";
 import { Feedback } from "./Feedback.tsx";
 import { useLaunch } from "./launch.ts";
-import { homeOf, rowMenu, terminalMenu, workspaceMenu } from "./menus.ts";
+import { homeOf, rowMenu, terminalMenu } from "./menus.ts";
 import { NewPicker } from "./NewPicker.tsx";
 import { openItems } from "./newItems.ts";
 import { useDock, useNotifications } from "./notifications.ts";
@@ -132,7 +132,7 @@ export function App() {
       }}
     >
       <TopBar
-        workspaceBar={<WorkspaceBar workspaces={ctx.workspaces} current={all.workspaceId} attention={waiting} onShow={showWorkspace} onMenu={workspaceMenu} onPicker={() => openSheet({ kind: "picker", picker: { kind: "workspace" } })} />}
+        workspaceBar={<WorkspaceBar workspaces={ctx.workspaces} current={all.workspaceId} attention={waiting} onShow={showWorkspace} onPicker={() => openSheet({ kind: "picker", picker: { kind: "workspace" } })} />}
         mode={board.mode}
         sidebars={anySideShown(board.docks)}
         run={run}
