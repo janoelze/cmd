@@ -5,7 +5,7 @@
 // info button shows the worker itself, docs/66). The counts are
 // the title bar's status, and its menu switches the scope.
 
-import { Button, type DotState, ICON, IconButton, List, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Stack, Text, View, type IconName } from "@cmd/ui";
+import { Button, type DotState, ICON, IconButton, List, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Stack, Text, treeRails, View, type IconName } from "@cmd/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { bucketOf, isWorker, workersRunning, type Agent } from "@cmd/protocol";
 import { newAgent, selectPane } from "../../lib/actions.ts";
@@ -132,6 +132,7 @@ export interface ActivityLine {
 
 /** The list, drawn (AgentActivity.story.tsx shows every state). */
 export function AgentActivityView({ lines, scope, onNew }: { lines: ActivityLine[]; scope: "all" | "workspace"; onNew: () => void }) {
+  const rails = treeRails(lines.map((l) => ({ depth: l.depth, live: l.light === "working" })));
   return (
     <View
       state={
@@ -141,11 +142,12 @@ export function AgentActivityView({ lines, scope, onNew }: { lines: ActivityLine
       }
     >
       <List>
-        {lines.map((l) => (
+        {lines.map((l, i) => (
           <ListRow
             key={l.key}
             flipKey={l.key}
-            depth={l.depth}
+            // Workers hang off their host's rail, a working one's tinted.
+            rails={rails[i]}
             onClick={l.onClick}
           >
             <ListRowIcon icon={l.icon} light={l.light} />

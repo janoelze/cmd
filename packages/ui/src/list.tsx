@@ -3,6 +3,8 @@
 // line, an end that gives way to actions on hover), one set for every window; and
 // the Panel frame of the file browser's sidebar (a PanelHeader: a name that opens
 // a menu, a summary, actions shown on hover). Chip is the coloured project label.
+// Rows in a tree (an agent's workers) hang off rails drawn from the row structure
+// (ListRails: treeRails for a flat list, childRails for rows rendered recursively).
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { timing, useFlip } from "./motion.ts";
@@ -172,11 +174,19 @@ export function ListGroup({ children }: { children: ReactNode }) {
 export function Mark({ icon, light, tone }: { icon: IconLike; light?: DotState; tone?: DotState | "dim" }) {
   return (
     <span className={cls("ui-mark", light && "has-light")} data-tone={tone}>
+      <MarkLayers icon={icon} light={light} />
+    </span>
+  );
+}
+
+function MarkLayers({ icon, light }: { icon: IconLike; light?: DotState }) {
+  return (
+    <>
       <span className="ui-mark-icon">{iconNode(icon, ICON.small)}</span>
       <span className="ui-mark-light">
         <StatusDot state={light ?? "off"} />
       </span>
-    </span>
+    </>
   );
 }
 
@@ -186,26 +196,30 @@ export interface ListRowProps extends Omit<HTMLAttributes<HTMLDivElement>, "onCl
   active?: boolean;
   /** Faded: not among what a search found (Settings' pages while searching). */
   dim?: boolean;
-  /** Indent, for a row under another (subagents). */
+  /** Indent, for a row under another (subagents): one --list-lane per level with `rails`, else a step per level. */
   depth?: number;
+  /** The tree's lines through this row (treeRails, childRails): the row is a node in a tree drawn like a simple git graph, its depth taken from them. */
+  rails?: ListRails;
   onClick?: (e: MouseEvent<HTMLDivElement>) => void;
   onDoubleClick?: (e: MouseEvent<HTMLDivElement>) => void;
   onContextMenu?: (e: MouseEvent<HTMLDivElement>) => void;
   tip?: string;
   /** Its identity across renders, for a list that moves its rows (useFlip). */
   flipKey?: string;
-  /** The row's parts, in order: Twisty or TwistySpace, ListRowIcon, ListRowContent, ListRowEnd, ListRowActions. */
+  /** The row's parts, in order: Twisty or TwistySpace (not with rails: the node folds), ListRowIcon, ListRowContent, ListRowEnd, ListRowActions. */
   children: ReactNode;
 }
 
 /** A row. Its height follows its content: one line, or two when ListRowContent has a detail. */
-export function ListRow({ selected, active, dim, depth, className, onClick, onDoubleClick, onContextMenu, tip, flipKey, style, children, ...rest }: ListRowProps) {
+export function ListRow({ selected, active, dim, depth, rails, className, onClick, onDoubleClick, onContextMenu, tip, flipKey, style, children, ...rest }: ListRowProps) {
+  if (rails) depth = railsDepth(rails);
   return (
     <div
       className={cls("ui-list-row", selected && "sel", active && "active", className)}
       data-key={flipKey}
       data-dim={dim || undefined}
       data-tip={tip}
+      data-rails={rails ? "" : undefined}
       style={depth ? ({ ...style, "--depth": depth } as CSSProperties) : style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -218,14 +232,109 @@ export function ListRow({ selected, active, dim, depth, className, onClick, onDo
       }
       {...rest}
     >
+      {rails && <Rails r={rails} />}
       {children}
     </div>
   );
 }
 
-/** A row's icon (Mark): it gives way to a status light; `tone` colours it. */
-export function ListRowIcon(p: { icon: IconLike; light?: DotState; tone?: DotState | "dim" }) {
-  return <Mark {...p} />;
+/** A rail's colour: `line` (quiet) or `live` (on its way to a working row: the working tint). */
+export type Rail = "line" | "live";
+
+/**
+ * A tree row's rails, one lane per level: each level's rail runs down from a node (the
+ * row's ListRowIcon) to its last child, each child joining it with a rounded elbow into
+ * its own node. Made by treeRails (a flat list with depths) or childRails (a parent's
+ * rows rendered recursively), not by hand.
+ */
+export interface ListRails {
+  /** Lanes 0 … depth − 2: an ancestor's rail passing by on its way to a later row of its own (null: none). */
+  pass: (Rail | null)[];
+  /** The elbow from the parent's rail into this row's node; none at the root. */
+  join?: Rail;
+  /** The parent's rail goes on below this row, to a later sibling. */
+  next?: Rail | null;
+  /** A stem from this row's node down to its first child: its children show. */
+  stem?: Rail | null;
+}
+
+const railsDepth = (r: ListRails) => (r.join ? r.pass.length + 1 : 0);
+const toneOf = (live: boolean): Rail => (live ? "live" : "line");
+
+/** A root row's rails: only its stem, when its children show (`live`: one of them works). */
+export const rootRails = (stem?: Rail | null): ListRails => ({ pass: [], stem });
+
+/**
+ * The rails of a parent's children (each `live` when it works), for rows rendered from a
+ * tree recursively; each child adds its own `stem` when its children show.
+ */
+export function childRails(parent: ListRails, live: boolean[]): ListRails[] {
+  const pass = parent.join ? [...parent.pass, parent.next ?? null] : [];
+  return live.map((l, i) => {
+    const later = live.slice(i + 1);
+    return { pass, join: toneOf(l), next: later.length ? toneOf(later.some(Boolean)) : null };
+  });
+}
+
+/** The rails of a flat list of rows in tree order, each with its depth (a child right under its parent) and whether it works. */
+export function treeRails(rows: { depth: number; live?: boolean }[]): ListRails[] {
+  // Lane a past row i: a later row at depth a + 1 before the tree climbs to a or above.
+  const lane = (i: number, a: number): Rail | null => {
+    let found: Rail | null = null;
+    for (let j = i + 1; j < rows.length && rows[j]!.depth > a; j++) if (rows[j]!.depth === a + 1) found = rows[j]!.live ? "live" : (found ?? "line");
+    return found;
+  };
+  return rows.map((r, i) => ({
+    pass: Array.from({ length: Math.max(0, r.depth - 1) }, (_, a) => lane(i, a)),
+    join: r.depth > 0 ? toneOf(!!r.live) : undefined,
+    next: r.depth > 0 ? lane(i, r.depth - 1) : null,
+    stem: lane(i, r.depth),
+  }));
+}
+
+/** The lines through a row: absolutely placed in it, so they move with it (useFlip) and reach up across the gap to the row above. */
+function Rails({ r }: { r: ListRails }) {
+  const d = railsDepth(r);
+  const lane = (n: number) => ({ "--lane": n }) as CSSProperties;
+  const up = r.join && (r.join === "live" || r.next === "live" ? "live" : "line");
+  return (
+    <span className="ui-list-rails" aria-hidden>
+      {r.pass.map((p, a) => p && <i key={a} className="pass" data-rail={p} style={lane(a)} />)}
+      {r.join && (
+        <>
+          <i className="up" data-rail={up} style={lane(d - 1)} />
+          <i className="elbow" data-rail={r.join} style={lane(d - 1)} />
+          {r.next && <i className="down" data-rail={r.next} style={lane(d - 1)} />}
+        </>
+      )}
+      {r.stem && <i className="stem" data-rail={r.stem} style={lane(d)} />}
+    </span>
+  );
+}
+
+/**
+ * A row's icon (Mark): it gives way to a status light; `tone` colours it. With `onToggle`
+ * it is the node that folds the row's children (a tree with rails): a button that shows a
+ * caret while the pointer is on it, so the tree needs no disclosure column.
+ */
+export function ListRowIcon({ open, onToggle, ...p }: { icon: IconLike; light?: DotState; tone?: DotState | "dim"; open?: boolean; onToggle?: () => void }) {
+  if (!onToggle) return <Mark {...p} />;
+  return (
+    <button
+      type="button"
+      className={cls("ui-mark", "ui-mark-fold", p.light && "has-light", open && "open")}
+      data-tone={p.tone}
+      aria-label={open ? "Collapse" : "Expand"}
+      data-tip={open ? "Collapse" : "Expand"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+    >
+      <MarkLayers icon={p.icon} light={p.light} />
+      <span className="ui-mark-caret">{iconNode("caret-right", ICON.disclosure)}</span>
+    </button>
+  );
 }
 
 /**

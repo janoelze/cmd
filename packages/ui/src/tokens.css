@@ -66,6 +66,8 @@
   --list-gap: var(--space-0-5);
   /* A list row's icon (or mark) to its label. */
   --list-icon-gap: var(--space-2);
+  /* One level of a list's tree: a child row's node (its icon or light) from its parent's, the lane its rail runs in (ListRow depth and rails). */
+  --list-lane: var(--space-4);
   /* Between sections of a grouped list, panes of an inspector. */
   --section-gap: var(--space-4);
   /* A grouped list's section heading to its first row. */
@@ -113,6 +115,10 @@
   --bg-hover: color-mix(in srgb, var(--ink) 6%, transparent);
   --bg-selected: color-mix(in srgb, var(--ink) 10%, transparent);
   --separator: color-mix(in srgb, var(--ink) 9%, transparent);
+  /* A list tree's rails (ListRow rails): the lines from a row's node to its children's. Quiet, a little stronger than a separator, since a line is thinner than an edge it divides. */
+  --rail: color-mix(in srgb, var(--ink) 20%, transparent);
+  /* A list tree's rail on the way to a working row: the working tint, held back so it doesn't outshine the row's own light. */
+  --rail-live: color-mix(in srgb, var(--state-working) 55%, transparent);
   /* text on an accent background */
   --on-accent: #ffffff;
   --folder: var(--link);

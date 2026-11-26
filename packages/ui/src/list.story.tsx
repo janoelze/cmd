@@ -1,10 +1,11 @@
 // Lists as the Commands widget and the sidebar draw them: a Panel with its header (a name
 // that opens a menu, a summary, actions on hover), sections of rows built from slots (an
 // icon that gives way to a status light, the content, an end that gives way to actions on
-// hover, Chips for projects), a folding section, nesting with twisties, and Mark alone.
+// hover, Chips for projects), a folding section, a tree with rails, twisties, and Mark alone.
 import { useState } from "react";
 import { IconButton } from "./button.tsx";
-import { Chip, List, ListHeading, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, ListSection, ListValue, Mark, Panel, PanelBody, PanelHeader, PanelSummary, Twisty, TwistySpace } from "./list.tsx";
+import { Chip, List, ListHeading, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, ListSection, ListValue, Mark, Panel, PanelBody, PanelHeader, PanelSummary, treeRails, Twisty, TwistySpace } from "./list.tsx";
+import type { DotState } from "./status.tsx";
 
 /** The Commands widget: running, then finished (it folds); a failed run in red with Run Again on hover. */
 export const Commands = () => {
@@ -60,32 +61,100 @@ export const Commands = () => {
   );
 };
 
-/** Rows under rows (an agent's workers): a twisty where there are children, the same space where there aren't; a worker's type as its `kind`. */
+/**
+ * Rows under rows (an agent's workers, and theirs): rails from each node (the light) to its
+ * children's, like a simple git graph, a working child's in the working tint. The host's node
+ * folds its workers (hover it); folded, its end says how many still run. A plain terminal
+ * beside them takes no lane.
+ */
 export const Nested = () => {
   const [open, setOpen] = useState(true);
+  const rows: TreeRow[] = [
+    { key: "host", depth: 0, light: "working", title: "Review the branch", detail: "Done · 2 of 4 workers running", fold: true },
+    ...(open
+      ? ([
+          { key: "w1", depth: 1, light: "working", title: "Read the diff", kind: "Explore", detail: "Grep “tracker” in packages" },
+          { key: "w1a", depth: 2, light: "working", title: "Find the callers", kind: "Explore", detail: "Read tracker.ts" },
+          { key: "w2", depth: 1, light: "done", title: "Check the docs", detail: "Done 2m ago" },
+          { key: "w3", depth: 1, light: "off", title: "Run the e2e suite", detail: "Failed: API Error: 529 Overloaded", tone: "danger" },
+        ] satisfies TreeRow[])
+      : []),
+    { key: "term", depth: 0, icon: "terminal-window", title: "zsh", place: "~/src/cmd" },
+    { key: "host2", depth: 0, light: "needs", title: "Release notes", detail: "Wants to run pnpm release", tone: "needs" },
+    { key: "w4", depth: 1, light: "done", title: "Collect the changes", kind: "Explore", detail: "Done 5m ago" },
+  ];
+  const rails = treeRails(rows.map((r) => ({ depth: r.depth, live: r.light === "working" })));
   return (
     <div style={{ width: 320 }}>
       <List>
         <ListHeading title="Agents" count={3} />
+        {rows.map((r, i) => (
+          <ListRow key={r.key} flipKey={r.key} rails={rails[i]} selected={r.key === "w2"}>
+            <ListRowIcon icon={r.icon ?? "sparkle"} light={r.light} open={r.fold ? open : undefined} onToggle={r.fold ? () => setOpen(!open) : undefined} />
+            <ListRowContent title={r.title} kind={r.kind} place={r.place} detail={r.detail} tone={r.tone} />
+            {r.fold && !open && (
+              <ListRowEnd>
+                <ListValue>2 running</ListValue>
+              </ListRowEnd>
+            )}
+          </ListRow>
+        ))}
+      </List>
+    </div>
+  );
+};
+
+interface TreeRow {
+  key: string;
+  depth: number;
+  icon?: "terminal-window";
+  light?: DotState;
+  title: string;
+  kind?: string;
+  place?: string;
+  detail?: string;
+  tone?: "needs" | "danger";
+  fold?: boolean;
+}
+
+/** The same tree folded: the host's node keeps its light, its end counts the workers still running. */
+export const NestedFolded = () => {
+  const rails = treeRails([{ depth: 0 }, { depth: 0 }]);
+  return (
+    <div style={{ width: 320 }}>
+      <List>
+        <ListRow rails={rails[0]}>
+          <ListRowIcon icon="sparkle" light="working" open={false} onToggle={() => {}} />
+          <ListRowContent title="Review the branch" detail="Done · 2 of 4 workers running" />
+          <ListRowEnd>
+            <ListValue>2 running</ListValue>
+          </ListRowEnd>
+        </ListRow>
+        <ListRow rails={rails[1]}>
+          <ListRowIcon icon="terminal-window" />
+          <ListRowContent title="zsh" place="~/src/cmd" />
+        </ListRow>
+      </List>
+    </div>
+  );
+};
+
+/** Rows that fold without a tree (a file's diff under it): a twisty where there are children, the same space where there aren't. */
+export const Disclosure = () => {
+  const [open, setOpen] = useState(true);
+  return (
+    <div style={{ width: 320 }}>
+      <List>
         <ListRow>
           <Twisty open={open} onToggle={() => setOpen(!open)} />
-          <ListRowIcon icon="sparkle" light="working" />
-          <ListRowContent title="Review the branch" detail="Done · 1 of 2 workers running" />
+          <ListRowIcon icon="file" />
+          <ListRowContent title="list.tsx" place="packages/ui/src" />
         </ListRow>
-        {open && (
-          <>
-            <ListRow depth={1}>
-              <TwistySpace />
-              <ListRowIcon icon="sparkle" light="done" />
-              <ListRowContent title="Read the diff" kind="Explore" detail="Done 2m ago" />
-            </ListRow>
-            <ListRow depth={1}>
-              <TwistySpace />
-              <ListRowIcon icon="sparkle" light="needs" />
-              <ListRowContent title="Run the tests" tone="needs" detail="Wants to run pnpm test" />
-            </ListRow>
-          </>
-        )}
+        <ListRow>
+          <TwistySpace />
+          <ListRowIcon icon="file" />
+          <ListRowContent title="README.md" place="packages/ui" />
+        </ListRow>
       </List>
     </div>
   );

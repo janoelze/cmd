@@ -2,14 +2,14 @@
 // transcript index (HistoryRow) and closed windows (ClosedRow), in the
 // Navigator's ListSections.
 
-import { Chip, Highlight, ICON, IconButton, iconOrImage, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Text, Twisty, TwistySpace } from "@cmd/ui";
-import { memo, type ReactNode } from "react";
+import { childRails, Chip, Highlight, ICON, IconButton, iconOrImage, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, Text, type ListRails } from "@cmd/ui";
+import { memo, useMemo, type ReactNode } from "react";
 import { isWorker, type Agent, type ClosedWindow, type GitPlace, type PaneId, type SearchHit, type WindowId } from "@cmd/protocol";
 import { usePersisted, useStoreValue } from "../lib/store.ts";
 import { DirtyDot, Slot } from "./Slot.tsx";
 import { useFields } from "../shell/TileTitle.tsx";
 import { showWorker } from "../shell/menus.ts";
-import { ago, cleanTitle, isActive, labelOf, project, shortPath, whereOf, windowIdOf, type SidebarRow } from "../lib/model.ts";
+import { ago, cleanTitle, isActive, labelOf, ledOf, project, shortPath, whereOf, windowIdOf, type SidebarRow } from "../lib/model.ts";
 import { RemoteBadge } from "./Remote.tsx";
 import { typeFor } from "../windows/registry.ts";
 import { countRender } from "../lib/perf.ts";
@@ -38,10 +38,10 @@ export const SessionRow = memo(function SessionRow(props: {
   onMenu: (r: SidebarRow) => void;
   onClose: (r: SidebarRow) => void;
   shortcutOf: Map<string, number>;
-  /** Search results: no children, active row of the keyboard selection. */
+  /** Search results: no children and no rails, active row of the keyboard selection. */
   flat?: boolean;
-  /** Reserve the disclosure column (some row in the list has children). */
-  gutter?: boolean;
+  /** The tree's lines into this row from its parent's (childRails); a root row has none. */
+  rails?: ListRails;
   active?: boolean;
 }) {
   countRender("SessionRow");
@@ -52,9 +52,16 @@ export const SessionRow = memo(function SessionRow(props: {
   const setOpen = (o: boolean) => setCollapsed((c) => (o ? c.filter((k) => k !== row.key) : [...c, row.key].slice(-200)));
   const f = useFields(row, now)!;
   const kids = props.flat ? [] : row.children;
-  // Collapsed, a row says how many of its children still run, else how many finished.
-  const runningKids = kids.filter((c) => c.agent && isActive(c.agent)).length;
-  const doneKids = kids.filter((c) => c.agent && ["done", "exited", "failed"].includes(c.agent.state)).length;
+  // Collapsed, a row says how many of what it folds (workers' workers too, as its status counts them) still run, else how many finished.
+  const folded = kids.flatMap(function all(c): SidebarRow[] {
+    return [c, ...c.children.flatMap(all)];
+  });
+  const runningKids = folded.filter((c) => c.agent && isActive(c.agent)).length;
+  const doneKids = folded.filter((c) => c.agent && ["done", "exited", "failed"].includes(c.agent.state)).length;
+  // The tree is drawn as rails (a simple git graph): its node folds its children, a working child's rail is tinted.
+  const live = kids.map((c) => !!c.agent && ledOf(c.agent) === "working").join();
+  const rails = useMemo<ListRails | undefined>(() => (props.flat ? undefined : { ...(props.rails ?? { pass: [] }), stem: open && kids.length ? (live.includes("true") ? "live" : "line") : null }), [props.flat, props.rails, open, kids.length, live]);
+  const kidRails = useMemo(() => (rails ? childRails(rails, live ? live.split(",").map((x) => x === "true") : []) : []), [rails, live]);
   const winId = windowIdOf(row);
   const isSel = !!winId && winId === selected;
   // Agents and terminals that want you get a second line for their status;
@@ -75,6 +82,7 @@ export const SessionRow = memo(function SessionRow(props: {
       <ListRow
         flipKey={row.key}
         depth={depth}
+        rails={rails}
         selected={isSel}
         active={props.active}
         // A tree item named like its window's tile (labelOf), with its status as the description.
@@ -90,8 +98,7 @@ export const SessionRow = memo(function SessionRow(props: {
         tip={worker ? workerTip(worker) : undefined}
         data-tip-side={worker ? "right" : undefined}
       >
-        {kids.length > 0 ? <Twisty open={open} onToggle={() => setOpen(!open)} /> : (props.gutter || depth > 0) && <TwistySpace />}
-        <ListRowIcon icon={iconOrImage(f.icon, f.iconUrl, ICON.small)} light={f.light} tone={f.tone} />
+        <ListRowIcon icon={iconOrImage(f.icon, f.iconUrl, ICON.small)} light={f.light} tone={f.tone} open={open} onToggle={kids.length > 0 ? () => setOpen(!open) : undefined} />
         <ListRowContent
           title={
             <>
@@ -109,7 +116,7 @@ export const SessionRow = memo(function SessionRow(props: {
         <ListRowEnd>
           {kids.length > 0 && !open && (
             <Text size="2xs" tone="dim">
-              {runningKids ? `${runningKids} running` : `${doneKids}/${kids.length}`}
+              {runningKids ? `${runningKids} running` : `${doneKids}/${folded.length}`}
             </Text>
           )}
           <RemoteBadge id={winId} compact />
@@ -141,8 +148,8 @@ export const SessionRow = memo(function SessionRow(props: {
         </ListRowActions>
       </ListRow>
       {open &&
-        kids.map((c) => (
-          <SessionRow key={c.key} {...props} row={c} depth={depth + 1} active={false} />
+        kids.map((c, i) => (
+          <SessionRow key={c.key} {...props} row={c} depth={depth + 1} rails={kidRails[i]} active={false} />
         ))}
     </>
   );

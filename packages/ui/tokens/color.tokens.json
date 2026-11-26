@@ -48,6 +48,30 @@
       }
     }
   },
+  "rail": {
+    "$description": "A list tree's rails (ListRow rails): the lines from a row's node to its children's. Quiet, a little stronger than a separator, since a line is thinner than an edge it divides.",
+    "$type": "color",
+    "$value": "{ink}",
+    "$extensions": {
+      "org.cmd.mix": {
+        "space": "srgb",
+        "amount": 0.2,
+        "with": "transparent"
+      }
+    }
+  },
+  "rail-live": {
+    "$description": "A list tree's rail on the way to a working row: the working tint, held back so it doesn't outshine the row's own light.",
+    "$type": "color",
+    "$value": "{state.working}",
+    "$extensions": {
+      "org.cmd.mix": {
+        "space": "srgb",
+        "amount": 0.55,
+        "with": "transparent"
+      }
+    }
+  },
   "on": {
     "accent": {
       "$description": "text on an accent background",

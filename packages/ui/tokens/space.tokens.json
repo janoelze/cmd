@@ -131,6 +131,10 @@
     "$description": "A list row's icon (or mark) to its label.",
     "$value": "{space.2}"
   },
+  "list-lane": {
+    "$description": "One level of a list's tree: a child row's node (its icon or light) from its parent's, the lane its rail runs in (ListRow depth and rails).",
+    "$value": "{space.4}"
+  },
   "section-gap": {
     "$description": "Between sections of a grouped list, panes of an inspector.",
     "$value": "{space.4}"

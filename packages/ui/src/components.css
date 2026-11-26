@@ -1007,6 +1007,21 @@ button.ui-panel-title:hover { color: var(--text); background: var(--bg-hover); }
 .ui-list-row { --depth: 0; display: flex; align-items: center; gap: var(--list-icon-gap); margin: 0 var(--list-inset, var(--space-1-5)); padding: 0 var(--list-pad) 0 calc(var(--list-pad) + var(--depth) * var(--space-3)); border-radius: var(--radius); cursor: default; }
 .ui-list-row { height: 28px; }
 .ui-list-row + .ui-list-row { margin-top: var(--list-gap); } /* a hovered or selected row stands apart from the next */
+/* A tree's rows (ListRow rails): one lane per level instead of an indent and a disclosure
+   column. Each row draws the rails through itself, from its top less the gap above it (so
+   they reach the row above) to its bottom: an ancestor's rail passing by, the elbow from its
+   parent's rail into its node (the Mark, centred in the row), the parent's rail going on to
+   a later sibling, and a stem down to its own first child. In the row, they move with it. */
+.ui-list-row[data-rails] { position: relative; padding-left: calc(var(--list-pad) + var(--depth) * var(--list-lane)); }
+.ui-list-rails { --mid: calc(50% + var(--list-gap) / 2); --clear: 7px; --bend: var(--radius-sm); position: absolute; top: calc(-1 * var(--list-gap)); bottom: 0; left: 0; width: 0; pointer-events: none; }
+.ui-list-rails > i { position: absolute; left: calc(var(--list-pad) + var(--lane) * var(--list-lane) + 7.5px); width: 0; border-left: 1px solid var(--rail); }
+.ui-list-rails > i[data-rail="live"] { border-color: var(--rail-live); z-index: 1; }
+.ui-list-rails > .pass { top: 0; bottom: 0; }
+.ui-list-rails > .up { top: 0; height: calc(var(--mid) - var(--bend)); }
+.ui-list-rails > .elbow { top: calc(var(--mid) - var(--bend)); height: calc(var(--bend) + 0.5px); width: calc(var(--list-lane) - var(--clear) + 0.5px); border-bottom: 1px solid var(--rail); border-bottom-left-radius: var(--bend); }
+.ui-list-rails > .elbow[data-rail="live"] { border-bottom-color: var(--rail-live); }
+.ui-list-rails > .down { top: var(--mid); bottom: 0; }
+.ui-list-rails > .stem { top: calc(var(--mid) + var(--clear)); bottom: 0; }
 .ui-list-row:has(> .ui-list-row-content > .ui-list-row-detail) { height: 44px; padding-top: var(--space-1); padding-bottom: var(--space-1); } /* two lines */
 .ui-list-row:hover { background: var(--bg-hover); }
 .ui-list-row.sel { background: var(--bg-selected); }
@@ -1043,6 +1058,14 @@ button.ui-panel-title:hover { color: var(--text); background: var(--bg-hover); }
 .ui-mark.has-light .ui-mark-light { opacity: 1; transform: none; }
 .ui-mark.has-light .ui-mark-icon { opacity: 0; transform: scale(0.6); }
 @media (prefers-reduced-motion: reduce) { .ui-mark > * { transform: none !important; } }
+/* A node that folds its children (ListRowIcon onToggle): a caret takes the light's place under the pointer. */
+.ui-mark-fold { padding: 0; border: 0; background: none; color: inherit; font: inherit; border-radius: var(--radius-xs); }
+.ui-mark-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-mark-caret { color: var(--text-dim); opacity: 0; transform: scale(0.6); }
+.ui-mark-caret > * { transition: transform var(--dur-fast) var(--ease); }
+.ui-mark-fold.open .ui-mark-caret > * { transform: rotate(90deg); }
+.ui-mark-fold:is(:hover, :focus-visible) .ui-mark-caret { opacity: 1; transform: none; }
+.ui-mark-fold:is(:hover, :focus-visible) > :not(.ui-mark-caret) { opacity: 0 !important; transform: scale(0.6); }
 
 .ui-twisty { flex: none; display: grid; place-items: center; width: 12px; height: 12px; padding: 0; border: 0; background: none; color: var(--text-dim); transition: transform var(--dur-fast) var(--ease); }
 .ui-twisty.open { transform: rotate(90deg); }

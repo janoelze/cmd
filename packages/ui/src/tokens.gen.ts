@@ -429,6 +429,11 @@ export const TOKENS: readonly TokenInfo[] = [
     "description": "A list row's icon (or mark) to its label."
   },
   {
+    "name": "--list-lane",
+    "value": "var(--space-4)",
+    "description": "One level of a list's tree: a child row's node (its icon or light) from its parent's, the lane its rail runs in (ListRow depth and rails)."
+  },
+  {
     "name": "--section-gap",
     "value": "var(--space-4)",
     "description": "Between sections of a grouped list, panes of an inspector."
@@ -558,6 +563,18 @@ export const TOKENS: readonly TokenInfo[] = [
     "name": "--separator",
     "type": "color",
     "value": "color-mix(in srgb, var(--ink) 9%, transparent)"
+  },
+  {
+    "name": "--rail",
+    "type": "color",
+    "value": "color-mix(in srgb, var(--ink) 20%, transparent)",
+    "description": "A list tree's rails (ListRow rails): the lines from a row's node to its children's. Quiet, a little stronger than a separator, since a line is thinner than an edge it divides."
+  },
+  {
+    "name": "--rail-live",
+    "type": "color",
+    "value": "color-mix(in srgb, var(--state-working) 55%, transparent)",
+    "description": "A list tree's rail on the way to a working row: the working tint, held back so it doesn't outshine the row's own light."
   },
   {
     "name": "--on-accent",

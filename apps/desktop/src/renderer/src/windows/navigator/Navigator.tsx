@@ -172,7 +172,7 @@ function Navigator(p: NavigatorData) {
                     onToggle={g.id === "needs" ? undefined : () => toggle(g.id)}
                   >
                     {g.rows.map((r) => (
-                      <SessionRow key={r.key} row={r} depth={0} gutter={g.rows.some((x) => x.children.length > 0)} {...rowProps} />
+                      <SessionRow key={r.key} row={r} depth={0} {...rowProps} />
                     ))}
                   </ListSection>
                 ),
