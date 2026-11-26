@@ -1,6 +1,8 @@
 # AI on the person's subscriptions
 
-**Status:** research: what the terms allow, how each agent's CLI can be driven, and a proposal for agent CLIs as AI providers; nothing built.
+**Status:** research: what the terms allow, how each agent's CLI can be driven, and a proposal for agent CLIs as AI providers; a first spike worked, nothing built.
+
+> Decided (2026-11-26, Jan): cmd is a tool for personal use, and driving the person's own signed-in `claude` is acceptable to him; the rule that cmd never touches a credential stays, and the switch stays opt-in. Spike the same day, from a script (Claude Code 2.1.332, Haiku): `claude -p --output-format stream-json --verbose --tools "" --strict-mcp-config --mcp-config <cmd mcp> --allowedTools mcp__cmd__look --setting-sources project --system-prompt … --no-session-persistence`, run in a folder of its own, **ran on the plan** (`init.apiKeySource: "none"`), with only cmd's tools (`mcp__cmd__*`, server `connected`), called `look` and answered, in about 3 s. Without `--setting-sources` the person's own SessionStart hooks ran (three `hook_started` events); with `--setting-sources project` (or `local`) in an empty folder none did, sign-in still worked and the model saw no CLAUDE.md. A `rate_limit_event` comes in the stream (undocumented; its fields to be read in the next spike). The `cmd mcp` it started took the caller from the pane the script ran in: in the core it needs the caller token below.
 
 Date: 2026-11-26. From Jan, while planning the Cockpit (docs/64): "the AI service is not making use of users' AI subscriptions, API tokens often cost more; look into a way to allow cmd to use the users' active subscriptions. Any workarounds are appreciated."
 
