@@ -11,6 +11,8 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import {
   AiField,
+  Button,
+  Callout,
   ChatApproval,
   ChatAttachment,
   ChatAttachments,
@@ -41,7 +43,10 @@ import {
   useStickToEnd,
   type IconName,
 } from "@cmd/ui";
-import { since, until, type Attachment, type CockpitItem, type CockpitMonitor, type StatusTarget, type StatusWorkspace } from "./model.ts";
+import type { CockpitItem, WindowId, WorkspaceId } from "@cmd/protocol";
+import { since, until, type Attachment, type CockpitMonitor, type StatusTarget, type StatusWorkspace } from "./model.ts";
+
+type Tool = Extract<CockpitItem, { kind: "tool" }>;
 
 /** Each tool's icon (as the Operator's). */
 const ICONS: Record<string, IconName> = {
@@ -71,7 +76,7 @@ const where = (workspace: string | null | undefined, target: string | null | und
 export interface CockpitProps {
   /** The conversation's name, in the title bar after "Cockpit". */
   name?: string | null;
-  /** What it cost today ("$0.42"). */
+  /** What it used: the conversation's tokens ("12k tokens"). */
   cost?: string | null;
   /** null while it loads. */
   items: CockpitItem[] | null;
@@ -81,8 +86,14 @@ export interface CockpitProps {
   monitors: CockpitMonitor[];
   /** The time the column counts from. */
   now: number;
-  /** The composer takes messages (phase 2): until then it's shown, disabled. */
+  /** The composer takes messages (it's off while the core can't hold a conversation). */
   canSend?: boolean;
+  /** No AI model to talk to yet: a callout to set one up over the composer. */
+  needsAi?: boolean;
+  /** A window's name as the board shows it (a step's target); null once it's closed. */
+  windowName?: (id: WindowId) => string | null;
+  /** A workspace's name, for news that names only its id. */
+  workspaceName?: (id: WorkspaceId) => string | null;
   /** What goes with the next message (dropped or pasted files). */
   attachments: Attachment[];
   /** Files are held over the conversation, which would take them. */
@@ -99,7 +110,11 @@ export interface CockpitProps {
   onPaste?: (e: ClipboardEvent<HTMLDivElement>) => void;
   onShow: (t: StatusTarget) => void;
   onCancelMonitor?: (id: string) => void;
-  onAnswer?: (itemId: string, allow: boolean, reason?: string, remember?: boolean) => void;
+  /** An approval answered: the step it was for (approvals.answer takes its workspace). */
+  onAnswer?: (item: Tool, allow: boolean, reason?: string, remember?: boolean) => void;
+  /** Stop the running turn (Stop in the composer, Esc there). */
+  onStop?: () => void;
+  onSetUpAi?: () => void;
   /** The conversation's menu: New Conversation, Past Conversations, Direction, Remembered Approvals. */
   onMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onShowStatus?: (on: boolean) => void;
@@ -155,6 +170,7 @@ function ConversationPane(p: CockpitProps) {
     if (p.focusKey) field.current?.focus();
   }, [p.focusKey]);
   const send = (text: string) => {
+    if (p.needsAi) return p.onSetUpAi?.();
     setDraft("");
     setHistory((h) => [text, ...h.filter((x) => x !== text)].slice(0, 50));
     toEnd();
@@ -172,13 +188,18 @@ function ConversationPane(p: CockpitProps) {
             !p.items
               ? { kind: "loading" }
               : empty
-                ? { kind: "empty", icon: "gauge", title: "Every workspace at a glance", text: p.canSend ? "Ask where things stand, or say where the work should go. The Cockpit keeps the agents moving that way." : "Talking to the Cockpit comes next. Until then, the column beside this shows what every workspace and agent is doing." }
+                ? { kind: "empty", icon: "gauge", title: "Every workspace at a glance", text: "Ask where things stand, or say where the work should go. The Cockpit keeps the agents moving that way and brings you what's yours to decide." }
                 : null
           }
         >
           {p.items && <Conversation {...p} items={p.items} busy={!!p.busy} />}
         </View>
         <ChatComposer dropping={p.dropping} onPaste={p.onPaste}>
+          {p.needsAi && (
+            <Callout compact tone="accent" icon="sparkle" actions={<Button size="sm" onClick={p.onSetUpAi}>Set Up AI…</Button>}>
+              The Cockpit needs an AI model. Connect Anthropic or OpenAI first.
+            </Callout>
+          )}
           {p.attachments.length > 0 && (
             <ChatAttachments>
               {p.attachments.map((a) => (
@@ -191,10 +212,11 @@ function ConversationPane(p: CockpitProps) {
             value={draft}
             onChange={setDraft}
             onSubmit={send}
+            onStop={p.onStop}
             state={p.busy ? "thinking" : "idle"}
             history={history}
             disabled={!p.canSend}
-            placeholder={p.canSend ? "Ask, or give direction…" : "The Cockpit's conversation arrives next"}
+            placeholder={p.busy ? "Working…" : "Ask, or give direction…"}
             aria-label="Ask the Cockpit"
           />
         </ChatComposer>
@@ -261,32 +283,74 @@ function Item({ item, streaming, ...p }: CockpitProps & { item: CockpitItem; str
           <div dangerouslySetInnerHTML={{ __html: markdown(item.text) }} />
         </ChatMessage>
       );
-    case "note":
-      return <ChatNote tone={item.tone}>{item.text}</ChatNote>;
-    case "event":
-      return <ChatStep icon="bell" title={item.text} state="done" target={item.workspace ?? undefined} time={clock(item.at)} />;
+    case "error":
+      return <ChatNote tone={item.text === "Stopped." ? undefined : "danger"}>{item.text}</ChatNote>;
+    case "event": {
+      const ws = item.workspaceId ? p.workspaceName?.(item.workspaceId) : null;
+      return <ChatStep icon="bell" title={item.text} state="done" target={ws ?? undefined} onTarget={item.workspaceId ? () => p.onShow({ workspaceId: item.workspaceId! }) : undefined} time={clock(item.at)} />;
+    }
     case "monitor-fire":
-      return <ChatStep icon="alarm" title={item.then ? `${item.text} → ${item.then}` : item.text} state="done" time={clock(item.at)} />;
-    case "direction":
-      return <ChatDecision icon="compass" title={<>Noted as direction: {item.text}</>} time={clock(item.at)} />;
+      return <ChatStep icon="alarm" title={item.text} state="done" time={clock(item.at)} />;
+    case "direction": {
+      const said = item.change === "ended" ? "Direction ended" : item.change === "updated" ? "Direction changed" : "Noted as direction";
+      return <ChatDecision icon="compass" title={`${said}: ${item.entry.text}`} overruled={item.change === "ended"} target={item.entry.about ?? undefined} time={clock(item.at)} />;
+    }
     case "decision":
-      return <ChatDecision title={item.text} basis={item.applied ?? undefined} extrapolated={item.extrapolated} overruled={item.overruled} target={where(item.workspace, item.target)} time={clock(item.at)} />;
-    case "tool":
       return (
-        <ChatStep icon={ICONS[item.tool] ?? "gear"} title={item.why} state={item.state} target={where(item.workspace, item.target)} time={item.ms !== undefined ? `${(item.ms / 1000).toFixed(1)} s` : undefined}>
-          {item.output ? <CodeBlock tone={item.state === "failed" ? "danger" : undefined}>{item.output}</CodeBlock> : undefined}
-        </ChatStep>
-      );
-    case "approval":
-      return (
-        <ChatApproval
-          title={item.workspace ? `${item.title} in ${item.workspace}` : item.title}
-          exact={item.exact}
-          always={item.always}
-          onAnswer={(allow, reason, remember) => p.onAnswer?.(item.id, allow, reason, remember)}
+        <ChatDecision
+          title={item.text}
+          basis={item.overruled ? item.direction?.text : (item.direction?.text ?? undefined)}
+          extrapolated={item.extrapolated}
+          overruled={!!item.overruled}
+          target={where(item.workspace, item.agent)}
+          onTarget={item.workspaceId ? () => p.onShow({ workspaceId: item.workspaceId! }) : undefined}
+          time={clock(item.at)}
         />
       );
+    case "tool":
+      return item.state === "waiting" && item.ask ? <Approval item={item} {...p} /> : <Step item={item} {...p} />;
   }
+}
+
+function Step({ item, ...p }: CockpitProps & { item: Tool }) {
+  const target = item.target ? (p.windowName?.(item.target) ?? "Closed window") : null;
+  const input = Object.keys(item.input).length ? JSON.stringify(item.input, null, 2) : null;
+  return (
+    <ChatStep
+      icon={ICONS[item.tool] ?? "gear"}
+      title={item.why}
+      state={item.state}
+      quiet={!item.acts && item.state !== "running"}
+      target={where(item.workspace, target)}
+      onTarget={item.workspaceId ? () => p.onShow({ workspaceId: item.workspaceId!, windowId: item.target ?? undefined }) : undefined}
+      time={item.ms !== undefined ? `${(item.ms / 1000).toFixed(1)} s` : undefined}
+    >
+      {(input || item.output || item.ask) && (
+        <>
+          {item.remembered ? <Text size="sm">Ran without asking: you allow {item.remembered} here.</Text> : item.ask && <Text size="sm">Asked: {item.ask}</Text>}
+          {item.exact && <CodeBlock>{item.exact}</CodeBlock>}
+          {input && <CodeBlock>{input}</CodeBlock>}
+          {item.output && <CodeBlock tone={item.state === "failed" ? "danger" : undefined}>{item.output}</CodeBlock>}
+        </>
+      )}
+    </ChatStep>
+  );
+}
+
+function Approval({ item, ...p }: CockpitProps & { item: Tool }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <ChatApproval
+      title={item.workspace ? `${item.ask} in ${item.workspace}` : item.ask}
+      exact={item.exact}
+      always={item.offer}
+      busy={busy}
+      onAnswer={(allow, reason, remember) => {
+        setBusy(true);
+        p.onAnswer?.(item, allow, reason, remember);
+      }}
+    />
+  );
 }
 
 const ATTENTION_LIGHT = { needs: "needs", unseen: "unseen" } as const;

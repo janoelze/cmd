@@ -1,42 +1,16 @@
-// The Cockpit's view model (docs/64): what its conversation shows (CockpitItem, until the
-// core's conversation service says it itself) and its status column, built from the core's
+// The Cockpit's view model (docs/64): its conversation is the core's (protocol CockpitItem);
+// here are its attachments, monitors (phase 3) and its status column, built from the core's
 // workspaces, agents, terminals and windows: workspaces by activity, each with its agents and
 // what runs in its terminals, the quiet ones folded to a line. Pure, so stories and tests
 // build it from fixtures.
 
-import type { Agent, AppWindow, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
+import type { Agent, AppWindow, CockpitAttachment, Pane, Workspace, WorkspaceId } from "@cmd/protocol";
 import { workspaceIcon } from "@cmd/protocol";
-import { iconOr, type ChatStepState, type DotState, type IconName } from "@cmd/ui";
+import { iconOr, type DotState, type IconName } from "@cmd/ui";
 import { agentStatus, byActivity, ledOf, workspaceAttention } from "../lib/model.ts";
 
-/** A file going with a message: sent on as its path. */
-export interface Attachment {
-  path: string;
-  name: string;
-  kind: "image" | "pdf" | "file";
-}
-
-/**
- * One row of the conversation. `workspace` names the workspace a row is about, as people say it
- * ("cmd-tours"); `target` the agent or window in it ("Parser").
- */
-export type CockpitItem =
-  | { kind: "user"; id: string; at: number; text: string; attachments?: Attachment[] }
-  /** What the Cockpit says (Markdown): an answer, a standup. */
-  | { kind: "text"; id: string; at: number; text: string }
-  | { kind: "tool"; id: string; at: number; tool: string; why: string; workspace: string | null; target?: string | null; state: ChatStepState; ms?: number; output?: string }
-  /** A step waiting for the person: what it wants in words, exactly, and what Always would remember. */
-  | { kind: "approval"; id: string; at: number; workspace: string | null; title: string; exact?: string; always?: string }
-  /** A quiet line: Stopped, an error. */
-  | { kind: "note"; id: string; at: number; text: string; tone?: "danger" }
-  /** News from a workspace: an agent finished, a command failed. */
-  | { kind: "event"; id: string; at: number; text: string; workspace?: string | null }
-  /** Direction the person gave, as the Cockpit noted it. */
-  | { kind: "direction"; id: string; at: number; text: string }
-  /** What the Cockpit decided for the person: `applied` is the direction it followed (null: none), `extrapolated` when it only nearly covered the case. */
-  | { kind: "decision"; id: string; at: number; text: string; workspace?: string | null; target?: string | null; applied: string | null; extrapolated?: boolean; overruled?: boolean }
-  /** A monitor fired: what happened, and what the Cockpit does about it. */
-  | { kind: "monitor-fire"; id: string; at: number; text: string; then?: string };
+/** A file going with a message: sent on as its path (the core's CockpitAttachment). */
+export type Attachment = CockpitAttachment;
 
 /** A monitor the Cockpit set itself: what it waits for, when it fires next (null: on an event, not a time). */
 export interface CockpitMonitor {

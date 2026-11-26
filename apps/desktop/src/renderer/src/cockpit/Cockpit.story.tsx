@@ -1,12 +1,15 @@
 // The Cockpit's window (docs/64) with stand-in conversations and workspaces: a busy morning
 // (a standup, the person's direction, decisions made on it and one extrapolated, a monitor
-// firing, steps in workspaces, an approval), files going with messages, the first run, and
-// the window narrow, where the workspaces take the conversation's place behind a button.
+// firing, steps in workspaces, an approval), files going with messages, the first run, no AI
+// set up, the Direction sheet, and the window narrow, where the workspaces take the
+// conversation's place behind a button. Items are the core's (protocol CockpitItem).
 
 import { Window, WindowBody, WindowFrame } from "@cmd/ui";
 import { useState, type ReactNode } from "react";
 import { Cockpit, type CockpitProps } from "./Cockpit.tsx";
-import type { Attachment, CockpitItem, CockpitMonitor, StatusWorkspace } from "./model.ts";
+import type { CockpitItem, DirectionEntry } from "@cmd/protocol";
+import type { Attachment, CockpitMonitor, StatusWorkspace } from "./model.ts";
+import { DirectionSheet } from "./DirectionSheet.tsx";
 
 const NOW = Date.now();
 const MIN = 60_000;
@@ -66,6 +69,16 @@ const MONITORS: CockpitMonitor[] = [
 
 let n = 0;
 const id = () => `i${n++}`;
+type Tool = Extract<CockpitItem, { kind: "tool" }>;
+const tool = (o: Partial<Tool> & Pick<Tool, "tool" | "why">): Tool => ({ kind: "tool", id: id(), at: ago(10), acts: false, workspaceId: "w1", workspace: "cmd-tours", target: null, state: "done", input: {}, ...o });
+const entry = (id: string, text: string, o: Partial<DirectionEntry> = {}): DirectionEntry => ({ id, text, scope: "global", workspaceId: null, agentId: null, about: null, kind: "tactical", until: "done", at: ago(38), updatedAt: ago(38), endedAt: null, ...o });
+const FLAKY = entry("dir1", "flaky e2e tests get skipped and logged until CI is fixed");
+const DOCS = entry("dir2", "Docs can merge when tests pass", { scope: "workspace", workspaceId: "w1", about: "cmd-tours" });
+const DIRECTION: DirectionEntry[] = [FLAKY, DOCS, entry("dir3", "the tours release is what matters this week", { kind: "strategic", until: null })];
+const decision = (text: string, agent: string, o: Partial<Extract<CockpitItem, { kind: "decision" }>> = {}): CockpitItem => ({ kind: "decision", id: id(), at: ago(37), ref: `dec${n}`, text, agent, agentId: null, workspaceId: "w1", workspace: "cmd-tours", direction: { id: FLAKY.id, text: "skip flaky tests for now" }, extrapolated: false, ...o });
+/** Window names the steps point at. */
+const NAMES: Record<string, string> = { p1: "Parser", p2: "Docs", t1: "pnpm test" };
+
 const MORNING: CockpitItem[] = [
   {
     kind: "text",
@@ -74,19 +87,19 @@ const MORNING: CockpitItem[] = [
     text: "**Standup, 14:05**\n\n- **cmd-tours**: Parser is stuck on the flaky e2e shard 2 (third retry). Docs is done and waits for review.\n- **cmd-cockpit**: Window and Status column are working; nothing in their way.\n\n**Decision for you:** Parser, skip shard 2 or fix it? I'd skip it and note it in the PR.",
   },
   { kind: "user", id: id(), at: ago(38), text: "skip flaky tests for now, fixing CI is next week. Docs can merge if tests pass." },
-  { kind: "direction", id: id(), at: ago(38), text: "flaky e2e tests get skipped and logged until CI is fixed" },
-  { kind: "direction", id: id(), at: ago(38), text: "Docs can merge when tests pass" },
-  { kind: "decision", id: id(), at: ago(37), text: "Told Parser: skip shard 2, note it in the PR", workspace: "cmd-tours", target: "Parser", applied: "skip flaky tests for now" },
-  { kind: "tool", id: id(), at: ago(37), tool: "watch", why: "Watching Docs' tests", workspace: "cmd-tours", target: "Docs", state: "done", ms: 40 },
-  { kind: "monitor-fire", id: id(), at: ago(12), text: "Parser is done", then: "checking" },
-  { kind: "tool", id: id(), at: ago(12), tool: "read", why: "Reading what Parser changed", workspace: "cmd-tours", target: "Parser", state: "done", ms: 300 },
-  { kind: "decision", id: id(), at: ago(11), text: "Told Docs to skip flaky.test.ts too", workspace: "cmd-tours", target: "Docs", applied: "skip flaky tests for now", extrapolated: true },
-  { kind: "event", id: id(), at: ago(5), text: "Tests failed in cmd-cockpit: 2 of 312", workspace: "cmd-cockpit" },
-  { kind: "tool", id: id(), at: ago(4), tool: "run", why: "Running the tests again", workspace: "cmd-cockpit", target: "pnpm test", state: "running" },
-  { kind: "approval", id: id(), at: ago(1), workspace: "cmd-tours", title: "Push Docs' branch", exact: "git push origin docs-tours", always: "pushes from cmd-tours" },
+  { kind: "direction", id: id(), at: ago(38), change: "added", entry: FLAKY },
+  { kind: "direction", id: id(), at: ago(38), change: "added", entry: DOCS },
+  decision("Told Parser: skip shard 2, note it in the PR", "Parser"),
+  tool({ tool: "watch", why: "Watching Docs' tests", target: "p2", ms: 40 }),
+  { kind: "monitor-fire", id: id(), at: ago(12), monitorId: "m1", text: "Parser is done → checking" },
+  tool({ tool: "read", why: "Reading what Parser changed", target: "p1", ms: 300 }),
+  decision("Told Docs to skip flaky.test.ts too", "Docs", { at: ago(11), extrapolated: true }),
+  { kind: "event", id: id(), at: ago(5), text: "Tests failed in cmd-cockpit: 2 of 312", workspaceId: "w2" },
+  tool({ tool: "run", why: "Running the tests again", acts: true, workspaceId: "w2", workspace: "cmd-cockpit", target: "t1", state: "running" }),
+  tool({ tool: "run", why: "Pushing Docs' branch", acts: true, target: "p2", state: "waiting", ask: "Push Docs' branch", exact: "git push origin docs-tours", offer: "pushes from cmd-tours" }),
 ];
 
-const base: CockpitProps = { name: "Tours release", cost: "$0.42", items: MORNING, workspaces: WORKSPACES, monitors: MONITORS, now: NOW, canSend: true, attachments: [], thumb, onShow: () => {}, onCancelMonitor: () => {}, onMenu: () => {} };
+const base: CockpitProps = { name: "Tours release", cost: "48.2k tokens", windowName: (id) => NAMES[id] ?? null, workspaceName: (id) => WORKSPACES.find((w) => w.id === id)?.name ?? null, items: MORNING, workspaces: WORKSPACES, monitors: MONITORS, now: NOW, canSend: true, attachments: [], thumb, onShow: () => {}, onCancelMonitor: () => {}, onMenu: () => {} };
 
 /** Attachments as the composer holds them: × takes one off. */
 function WithFiles(p: Omit<CockpitProps, "attachments" | "onRemoveAttachment"> & { initial: Attachment[] }) {
@@ -132,10 +145,10 @@ export const Dropping = () => (
   </Frame>
 );
 
-/** The first run (phase 1): no conversation yet, the composer off, every workspace beside it; no monitors, so no Monitors section. */
+/** The first run: nothing said yet, every workspace beside it; no monitors, so no Monitors section. */
 export const FirstRun = () => (
   <Frame>
-    <Cockpit {...base} name={null} cost={null} items={[]} monitors={[]} canSend={false} onMenu={undefined} workspaces={[WORKSPACES[2]!, { ...WORKSPACES[3]!, at: ago(3) }]} />
+    <Cockpit {...base} name={null} cost={null} items={[]} monitors={[]} workspaces={[WORKSPACES[2]!, { ...WORKSPACES[3]!, at: ago(3) }]} />
   </Frame>
 );
 
@@ -157,5 +170,20 @@ export const Narrow = () => (
 export const NarrowStatus = () => (
   <Frame width={420} height={620}>
     <Toggling {...base} showStatus />
+  </Frame>
+);
+
+/** No AI model yet: the composer says how to set one up, and sending opens Settings → AI & Agents. */
+export const NoAi = () => (
+  <Frame>
+    <Cockpit {...base} name={null} cost={null} items={[]} monitors={[]} needsAi />
+  </Frame>
+);
+
+/** The Direction sheet: what the Cockpit keeps from what you said, to reword, end or delete. */
+export const Direction = () => (
+  <Frame>
+    <Cockpit {...base} />
+    <DirectionSheet open entries={DIRECTION} onClose={() => {}} onAdd={() => {}} onEdit={() => {}} onEnd={() => {}} onDelete={() => {}} />
   </Frame>
 );

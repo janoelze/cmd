@@ -1,7 +1,8 @@
 // The Cockpit page's view of the core: every workspace, agent, terminal and window, kept
 // current through a subscription to just those events (not the app's store, which follows
-// every terminal's output), plus the settings for the theme. The status column is built
-// from it (model.ts statusOf).
+// every terminal's output), plus the settings for the theme, the conversation's changes
+// (conversation.ts) and the AI's status (ai/status.ts). The status column is built from it
+// (model.ts statusOf).
 
 import { useSyncExternalStore } from "react";
 import type { CoreEvent } from "@cmd/protocol";
@@ -18,7 +19,7 @@ let live: Live = { connected: false, workspaces: new Map(), agents: new Map(), p
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((fn) => fn());
 
-const TYPES = ["workspace.updated", "workspace.removed", "agent.updated", "agent.removed", "pane.updated", "pane.removed", "window.updated", "window.removed", "settings.updated"] as const satisfies CoreEvent["type"][];
+const TYPES = ["workspace.updated", "workspace.removed", "agent.updated", "agent.removed", "pane.updated", "pane.removed", "window.updated", "window.removed", "settings.updated", "cockpit.changed", "ai.updated"] as const satisfies CoreEvent["type"][];
 
 /** A copy of one map with `key` set (or removed: undefined). */
 function put<V>(m: Map<string, V>, key: string, v: V | undefined): Map<string, V> {
