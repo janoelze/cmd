@@ -86,7 +86,7 @@ export function AlertDialog<V extends string = string>({
       ))}
     >
       <div className="ui-alert-main" data-tone={tone}>
-        <span className="ui-alert-badge">{iconNode(icon ?? TONE_ICON[tone], 18, "fill")}</span>
+        <span className="ui-alert-badge">{iconNode(icon ?? TONE_ICON[tone], 14, "fill")}</span>
         <div className="ui-alert-column">
           <div className="ui-alert-text">
             <div className="ui-alert-title">{title}</div>

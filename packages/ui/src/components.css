@@ -1231,15 +1231,15 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
    beside it for the title, what it means, a preview and a checkbox; the buttons across the foot. */
 .ui-alert { --dialog-pad: var(--space-6); }
 .ui-alert .ui-dialog-body[data-padded] { padding-bottom: var(--space-6); }
-.ui-alert-main { display: flex; align-items: flex-start; gap: var(--space-3); }
+.ui-alert-main { display: flex; align-items: flex-start; gap: var(--space-2); }
 .ui-alert-main[data-tone="info"] { --tone: var(--accent); }
 .ui-alert-main[data-tone="warning"] { --tone: var(--warning); }
 .ui-alert-main[data-tone="danger"] { --tone: var(--danger); }
-.ui-alert-badge { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.ui-alert-badge { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
 .ui-alert-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .ui-alert-text { display: flex; flex-direction: column; gap: var(--space-1-5); }
-/* 32px badge, 20px line: 6px down puts the title's first line on the badge's middle. */
-.ui-alert-title { padding-top: var(--space-1-5); font-size: var(--text-lg); font-weight: 600; line-height: 20px; text-wrap: balance; overflow-wrap: anywhere; }
+/* 24px badge, 20px line: 2px down puts the title's first line on the badge's middle. */
+.ui-alert-title { padding-top: var(--space-0-5); font-size: var(--text-lg); font-weight: 600; line-height: 20px; text-wrap: balance; overflow-wrap: anywhere; }
 .ui-alert-detail { color: var(--text-dim); text-wrap: pretty; overflow-wrap: anywhere; }
 .ui-alert-preview { margin: 0; max-height: 140px; overflow: auto; padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--field-bg); box-shadow: inset 0 0 0 1px var(--field-edge); font: var(--text-sm) / 1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui-alert .ui-dialog-foot .ui-button[data-destructive] { color: var(--danger); }
