@@ -1227,6 +1227,19 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
   box-shadow: var(--sheet-shadow);
   outline: none;
 }
+/* An alert (alert.tsx): the tone's icon beside a title and what it means; a preview of the text it is about under them. */
+.ui-alert-main { display: flex; align-items: flex-start; gap: var(--space-3); }
+.ui-alert-main[data-tone="info"] { --tone: var(--accent); }
+.ui-alert-main[data-tone="warning"] { --tone: var(--warning); }
+.ui-alert-main[data-tone="danger"] { --tone: var(--danger); }
+.ui-alert-icon { flex: none; display: flex; color: var(--tone); }
+.ui-alert-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); padding-top: 2px; }
+.ui-alert-title { font-weight: 600; overflow-wrap: anywhere; }
+.ui-alert-detail { color: var(--text-dim); overflow-wrap: anywhere; }
+.ui-alert-preview { margin: 0; max-height: 140px; overflow: auto; padding: var(--space-2); border-radius: var(--radius); background: var(--field-bg); box-shadow: inset 0 0 0 1px var(--field-edge); font: var(--text-sm) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ui-alert .ui-dialog-foot .ui-button[data-destructive] { color: var(--danger); }
+.ui-alert .ui-dialog-foot > .ui-button[data-destructive]:first-child { margin-right: auto; }
+
 /* One inset for the title row, the body and the footer, so every sheet lines up the same way. */
 .ui-dialog-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0 var(--dialog-pad); }
 .ui-dialog-title { flex: 1; min-width: 0; font: 600 var(--text-base) var(--font-ui); }
