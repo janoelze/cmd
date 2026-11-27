@@ -1229,8 +1229,7 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
 }
 /* An alert (alert.tsx): the tone's icon in a badge, centred on the title's first line; one column
    beside it for the title, what it means, a preview and a checkbox; the buttons across the foot. */
-.ui-alert { --dialog-pad: var(--space-6); }
-.ui-alert .ui-dialog-body[data-padded] { padding-bottom: var(--space-6); }
+.ui-alert .ui-dialog-body[data-padded] { padding-bottom: var(--space-5); }
 .ui-alert-main { display: flex; align-items: flex-start; gap: var(--space-3); }
 .ui-alert-main[data-tone="info"] { --tone: var(--accent); }
 .ui-alert-main[data-tone="warning"] { --tone: var(--warning); }
