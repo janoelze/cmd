@@ -1,5 +1,6 @@
 import type { Method, Params, Result } from "@cmd/protocol";
 import type { CmdBridge } from "../../../preload/index.ts";
+import { alert, confirm } from "./dialogs.ts";
 
 declare global {
   interface Window {
@@ -22,4 +23,5 @@ async function call<M extends Method>(method: M, params: Params<M>): Promise<Res
   }
 }
 
-export const cmd: CmdBridge = { ...window.cmd, call };
+/** The preload's bridge, with core calls that say where they came from and the app's own alerts (dialogs.ts). */
+export const cmd = { ...window.cmd, call, confirm, alert } satisfies CmdBridge & Record<string, unknown>;

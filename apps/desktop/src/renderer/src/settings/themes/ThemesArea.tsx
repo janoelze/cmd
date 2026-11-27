@@ -11,6 +11,7 @@ import { Badge, Button, FormActions, FormRow, FormSection, Icon, IconButton, Inl
 import { useThemes } from "@cmd/ui/themes";
 import { blockedBy, BUILTIN_THEME_IDS, themePreview, type ThemeData, type ThemeEntry, type UserTheme } from "@cmd/protocol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ConfirmOptions } from "../../lib/dialogs.ts";
 import { entryProps } from "../useFocusEntry.ts";
 import { ago, matchesQuery } from "../catalog.ts";
 import type { ThemesState } from "./themes.ts";
@@ -27,7 +28,7 @@ export interface ThemesAreaProps {
   appearance?: "auto" | Look;
   /** Make a theme the one for its appearance (theme.dark or theme.light). */
   onUse: (appearance: Look, id: string) => void;
-  confirm: (o: { message: string; detail?: string; confirm: string }) => Promise<boolean>;
+  confirm: (o: ConfirmOptions) => Promise<boolean>;
   menu: (items: ({ label: string; run: () => void; enabled?: boolean } | "-")[]) => void;
   reveal?: (path: string) => void;
   onInstalled?: (title: string) => void;
@@ -82,7 +83,7 @@ export function ThemesArea({ state, chosen, appearance, onUse, confirm, menu, re
   const uninstall = async (t: UserTheme) => {
     const title = t.theme?.title ?? t.id;
     const inUse = t.theme && chosen[t.theme.appearance] === t.id;
-    const ok = await confirm({ message: `Uninstall ${title}?`, detail: inUse ? `Its file is deleted, and cmd goes back to the ${LOOK[t.theme!.appearance]} theme.` : "Its file is deleted.", confirm: "Uninstall" });
+    const ok = await confirm({ message: `Uninstall ${title}?`, detail: inUse ? `Its file is deleted, and cmd goes back to the ${LOOK[t.theme!.appearance]} theme.` : "Its file is deleted.", confirm: "Uninstall", tone: "danger" });
     if (ok) await state.uninstall(t.id);
   };
   const more = (t: UserTheme) =>

@@ -105,7 +105,7 @@ export function TaskManager({ open = true, onClose }: { open?: boolean; onClose:
         error={error}
         onShow={(p) => (onClose(), cmd.showPane(p.workspaceId, p.id))}
         onEnd={async (name, p) => {
-          if (!(await cmd.confirm({ message: `End “${name}”?`, detail: "Its terminal and every process in it are stopped.", confirm: "End Terminal" }))) return false;
+          if (!(await cmd.confirm({ message: `End “${name}”?`, detail: "Its terminal and every process in it are stopped.", confirm: "End Terminal", tone: "danger" }))) return false;
           void cmd.call("pane.kill", { paneId: p.id });
           return true;
         }}

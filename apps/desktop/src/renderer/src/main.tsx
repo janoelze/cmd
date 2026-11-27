@@ -15,7 +15,7 @@ import { TOPBAR_HEIGHT } from "../../shared/chrome.ts";
 import { cmd } from "./lib/bridge.ts";
 import { installErrorReporting, reportRenderError } from "./lib/errors.ts";
 import { installDrops } from "./lib/drops.ts";
-import { ErrorBoundary, installScrollbars, installTooltips } from "@cmd/ui";
+import { Alerts, ErrorBoundary, installScrollbars, installTooltips } from "@cmd/ui";
 import "@cmd/ui/themes/builtin";
 import { bootTheme } from "@cmd/ui/themes";
 
@@ -35,6 +35,7 @@ createRoot(document.getElementById("root")!, { onCaughtError: reportRenderError,
   // A window that breaks shows its own fallback (WindowContent); this one is for the rest of the shell.
   <ErrorBoundary text="Your terminals keep running." onReload={() => location.reload()}>
     <App />
+    <Alerts />
   </ErrorBoundary>,
 );
 

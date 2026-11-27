@@ -9,6 +9,7 @@
 import { Badge, Button, FormActions, FormRow, FormSection, Icon, IconButton, Inline, Presence, SearchField, Spinner, Switch, Text } from "@cmd/ui";
 import { PLUGIN_PERMISSIONS, apiMismatch, blockedBy, satisfiesApi, wantsNewerApi, type PluginInfo, type RegistryEntry } from "@cmd/protocol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ConfirmOptions } from "../../lib/dialogs.ts";
 import { entryProps } from "../useFocusEntry.ts";
 import { InstallDialog } from "./InstallDialog.tsx";
 import { PluginIcon } from "./PluginIcon.tsx";
@@ -21,7 +22,7 @@ export interface PluginsAreaProps {
   /** The API version this cmd speaks: entries outside it are shown as needing another cmd. */
   api: string;
   /** Ask before something that can't be undone; resolves true to go ahead. */
-  confirm: (o: { message: string; detail?: string; confirm: string }) => Promise<boolean>;
+  confirm: (o: ConfirmOptions) => Promise<boolean>;
   /** A plugin's context menu (Reload, Show in Finder, Uninstall…). */
   menu: (items: ({ label: string; run: () => void; enabled?: boolean } | "-")[]) => void;
   openUrl?: (url: string) => void;
@@ -52,7 +53,7 @@ export function PluginsArea({ state, api, confirm, menu, openUrl, reveal, onInst
   const community = (registry?.entries ?? []).filter((e) => matchesQuery([e.title, e.id, e.author, e.description, ...e.contributes.windows.map((w) => w.title), ...e.contributes.commands], query));
 
   const uninstall = async (p: PluginInfo) => {
-    const ok = await confirm({ message: `Uninstall ${p.title}?`, detail: "Its windows close and its folder is deleted. Its settings stay, in case you install it again.", confirm: "Uninstall" });
+    const ok = await confirm({ message: `Uninstall ${p.title}?`, detail: "Its windows close and its folder is deleted. Its settings stay, in case you install it again.", confirm: "Uninstall", tone: "danger" });
     if (ok) await state.uninstall(p.id);
   };
   /** An update that asks for more than the installed version is confirmed again, as installing was. */

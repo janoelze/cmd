@@ -2,11 +2,12 @@
 // AlertDialog draws one; ask() opens one from anywhere and resolves with the button
 // pressed (an <Alerts/> mounted once per page shows them, one at a time, in order).
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { Checkbox } from "./choice.tsx";
 import { iconNode, type IconLike } from "./icon.tsx";
 import { Dialog } from "./overlay.tsx";
+import { MOTION, reducedMotion } from "./motion.ts";
 
 /** What an alert is about: something to know, something to weigh, or something that can't be undone or went wrong. */
 export type AlertTone = "info" | "warning" | "danger";
@@ -15,7 +16,7 @@ export interface AlertButton<V extends string = string> {
   /** What it returns when pressed. */
   value: V;
   label: string;
-  /** The answer the alert recommends: drawn as the primary (danger in a danger alert), Return presses it, it takes focus. */
+  /** The answer the alert recommends: drawn as the primary (danger in a danger alert, unless it is the cancel: a failure's OK), Return presses it, it takes focus. */
   primary?: boolean;
   /** Not the primary's colour even in a danger alert ("Don't Save" beside "Save"). */
   destructive?: boolean;
@@ -80,7 +81,7 @@ export function AlertDialog<V extends string = string>({
       className="ui-alert"
       label={typeof title === "string" ? title : undefined}
       actions={buttons.map((b) => (
-        <Button key={b.value} variant={b === primary ? (tone === "danger" ? "danger" : "primary") : undefined} data-destructive={b.destructive || undefined} autoFocus={b === primary} onClick={() => onAnswer(b.value)}>
+        <Button key={b.value} variant={b === primary ? (tone === "danger" && b.value !== esc ? "danger" : "primary") : undefined} data-destructive={b.destructive || undefined} autoFocus={b === primary} onClick={() => onAnswer(b.value)}>
           {b.label}
         </Button>
       ))}
@@ -104,12 +105,55 @@ export function AlertDialog<V extends string = string>({
   );
 }
 
+/**
+ * An alert that asks before doing something: Cancel and the verb (`confirm`), the
+ * verb red when it can't be undone (`danger`). `children` say what happens, `preview`
+ * shows the text it is about (a command, a link). For a question asked from code
+ * rather than a view, ask() (or the app's cmd.confirm).
+ */
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  preview,
+  confirm = "OK",
+  danger,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: ReactNode;
+  children?: ReactNode;
+  preview?: ReactNode;
+  confirm?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <AlertDialog
+      open={open}
+      tone={danger ? "danger" : "warning"}
+      title={title}
+      detail={children}
+      preview={preview}
+      buttons={[
+        { value: "cancel", label: "Cancel" },
+        { value: "ok", label: confirm, primary: true },
+      ]}
+      onAnswer={(v) => (v === "ok" ? onConfirm() : onCancel())}
+    />
+  );
+}
+
 // ── ask() ──────────────────────────────────────────────
 
 interface Pending {
   id: number;
   opts: AlertOptions;
   resolve: (a: { value: string | null; checked: boolean }) => void;
+  /** Answered: fading out, then gone, and the next one shows. */
+  leaving?: boolean;
 }
 let queue: Pending[] = [];
 let nextId = 1;
@@ -128,27 +172,38 @@ export function ask<V extends string = string>(opts: AlertOptions<V>): Promise<{
   });
 }
 
-/** Shows what ask() opens, the first in line; mount it once per page, like the Toaster. */
+/** Mounted <Alerts/>, oldest first: only that one shows them. */
+const hosts: object[] = [];
+
+/** Shows what ask() opens, the first in line; mount it once per page, like the Toaster (a second one mounted stays empty while the first is there). */
 export function Alerts() {
+  const [me] = useState(() => ({}));
+  useEffect(() => {
+    hosts.push(me);
+    emit();
+    return () => void (hosts.splice(hosts.indexOf(me), 1), emit());
+  }, []);
   const list = useSyncExternalStore(
     (fn) => (listeners.add(fn), () => listeners.delete(fn)),
     () => queue,
   );
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const head = list[0];
-  if (!head) return null;
+  if (!head || hosts[0] !== me) return null;
   const isChecked = checked[head.id] ?? !!head.opts.check?.checked;
   return (
     <AlertDialog
       key={head.id}
-      open
+      open={!head.leaving}
       {...head.opts}
       checked={isChecked}
       onCheck={(v) => setChecked((c) => ({ ...c, [head.id]: v }))}
       onAnswer={(value) => {
-        queue = queue.filter((p) => p !== head);
+        if (head.leaving) return;
+        queue = queue.map((p) => (p === head ? { ...p, leaving: true } : p));
         emit();
         head.resolve({ value, checked: isChecked });
+        setTimeout(() => ((queue = queue.filter((p) => p.id !== head.id)), emit()), reducedMotion() ? 0 : MOTION.exit.ms);
       }}
     />
   );

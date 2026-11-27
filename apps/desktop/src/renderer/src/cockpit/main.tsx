@@ -6,7 +6,7 @@ import "../styles.css";
 import { cmd } from "../lib/bridge.ts";
 import { installErrorReporting, reportRenderError } from "../lib/errors.ts";
 import { installDrops } from "../lib/drops.ts";
-import { ErrorBoundary, installScrollbars, installTooltips } from "@cmd/ui";
+import { Alerts, ErrorBoundary, installScrollbars, installTooltips } from "@cmd/ui";
 import "@cmd/ui/themes/builtin";
 import { bootTheme } from "@cmd/ui/themes";
 import { followUserThemes } from "../lib/user-themes.ts";
@@ -32,5 +32,6 @@ document.documentElement.classList.add(navigator.platform.startsWith("Mac") ? "p
 createRoot(document.getElementById("root")!, { onCaughtError: reportRenderError, onUncaughtError: reportRenderError }).render(
   <ErrorBoundary onReload={() => location.reload()}>
     <CockpitPage />
+    <Alerts />
   </ErrorBoundary>,
 );

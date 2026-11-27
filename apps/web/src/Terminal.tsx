@@ -356,8 +356,7 @@ export function TerminalScreen({ conn, item, control, onBack, fit = false }: Ter
           onClosed={() => (setMenu(false), onBack())}
         />
       </Dialog>
-      <ConfirmDialog open={link !== null} title="Open this link?" confirm="Open" onCancel={() => setLink(null)} onConfirm={() => (link && window.open(link, "_blank", "noopener,noreferrer"), setLink(null))}>
-        <span className="term-link">{link}</span>
+      <ConfirmDialog open={link !== null} title="Open this link?" confirm="Open" preview={link} onCancel={() => setLink(null)} onConfirm={() => (link && window.open(link, "_blank", "noopener,noreferrer"), setLink(null))}>
       </ConfirmDialog>
     </div>
   );

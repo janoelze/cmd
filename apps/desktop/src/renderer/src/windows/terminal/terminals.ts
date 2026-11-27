@@ -413,7 +413,7 @@ class Terminals {
     const t = this.#hosts.get(paneId)?.term;
     if (!t || !text) return;
     const risk = this.#settings["terminal.pasteProtection"] ? pasteRisk(text, t.modes.bracketedPasteMode) : null;
-    if (risk && !(await cmd.confirm({ message: "Paste this text?", detail: `${risk}\n\n${preview(text)}`, confirm: "Paste" }))) return;
+    if (risk && !(await cmd.confirm({ message: "Paste this text?", detail: risk, preview: preview(text), confirm: "Paste" }))) return;
     t.paste(text);
     t.focus();
   }

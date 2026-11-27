@@ -751,18 +751,6 @@ ipcMain.on("focus", (e) => {
   }
 });
 
-ipcMain.handle("alert", async (e, o: { message: string; detail?: string }) => {
-  const opts = { type: "warning" as const, message: o.message, detail: o.detail, buttons: ["OK"] };
-  const win = winOf(e);
-  await (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
-});
-ipcMain.handle("confirm", async (e, o: { message: string; detail?: string; confirm: string }) => {
-  const opts = { type: "warning" as const, message: o.message, detail: o.detail, buttons: [o.confirm, "Cancel"], defaultId: 0, cancelId: 1 };
-  const win = winOf(e);
-  const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
-  return r.response === 0;
-});
-
 const widgetFrames = new Map<string, string[]>(); // token → allowed media origins
 /** A widget frame's URL: cmd-widget://frame/<kit>/<token>; the kit picks its CSS, the token its CSP. */
 ipcMain.handle("widget-frame", (_e, media: unknown, kit: unknown) => {

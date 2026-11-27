@@ -328,10 +328,6 @@ const api = {
   chooseSavePath: (defaultPath: string): Promise<string | null> => ipcRenderer.invoke("choose-save-path", defaultPath),
   /** Write bytes the renderer made (a Jam rendered to audio) to a path from chooseSavePath. */
   writeFile: (file: string, data: Uint8Array): Promise<void> => ipcRenderer.invoke("write-file", file, data),
-  /** Native sheet; resolves true when confirmed. */
-  confirm: (o: { message: string; detail?: string; confirm: string }): Promise<boolean> => ipcRenderer.invoke("confirm", o),
-  /** Native sheet with only OK: something couldn't be done, and why. */
-  alert: (o: { message: string; detail?: string }): Promise<void> => ipcRenderer.invoke("alert", o),
   /** The URL of a Magic widget frame whose CSP allows media from these origins (cmd-widget://, main process). */
   widgetFrame: (media: string[], kit?: number): Promise<string> => ipcRenderer.invoke("widget-frame", media, kit),
   /** The modules plugins import from the app, by file name ("react.js"): main serves them at cmd-plugin://host/ (renderer/src/plugins/host.ts). */

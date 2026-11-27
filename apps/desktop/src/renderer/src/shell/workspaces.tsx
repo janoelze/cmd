@@ -25,7 +25,7 @@ async function openFolder(path: string): Promise<Workspace | null> {
   try {
     return (await cmd.call("workspace.open", { path })).workspace;
   } catch (err) {
-    await cmd.confirm({ message: "Can't open that as a workspace", detail: (err as Error).message, confirm: "OK" });
+    await cmd.alert({ message: "Can't open that as a workspace", detail: (err as Error).message });
     return null;
   }
 }
@@ -90,6 +90,7 @@ export async function closeWorkspace(workspace: Workspace): Promise<void> {
         (agents.length ? ` ${plural(agents.length, "agent")} will end; Claude and Codex sessions can be resumed.` : "") +
         ` It stays under Recent, to open again later.`,
       confirm: "Close Workspace",
+      tone: "danger",
     });
     if (!ok) return;
   }

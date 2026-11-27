@@ -100,7 +100,7 @@ export const OpenLink = () => (
   />
 );
 
-/** ask() from anywhere: resolves with the button pressed; two asked at once show one after the other. */
+/** ask() from anywhere: resolves with the button pressed; two asked at once show one after the other (the page's first <Alerts/> shows them: here the UI Workbench's, as the app's pages mount one; this second one stays empty). */
 export const Asking = () => {
   const [said, setSaid] = useState("");
   const go = async () => {

@@ -138,17 +138,16 @@ check(after === before + 1, "only one window opened");
 await dropOn(".statusbar", { files: [out("page.txt")] });
 check(win.url() === startUrl && (await windows()).length === after, "a file dropped outside the board (the status bar) is refused");
 
-// ── guards: native alerts and confirmations (dialogs stubbed: record, answer with __answer) ──
-await app.evaluate(({ dialog }) => {
-  globalThis.__dialogs = [];
-  dialog.showMessageBox = async (...args) => {
-    const o = args.at(-1);
-    globalThis.__dialogs.push({ message: o.message, detail: o.detail, buttons: o.buttons });
-    return { response: globalThis.__answer ?? 0, checkboxChecked: false };
-  };
-});
-const dialogs = () => app.evaluate(() => globalThis.__dialogs.splice(0));
-const answer = (n) => app.evaluate((_e, n) => (globalThis.__answer = n), n);
+// ── guards: alerts and confirmations (the page's own: read one as it shows, answer by pressing a button) ──
+const alertShown = async () => {
+  const a = win.locator(".ui-alert");
+  await a.waitFor({ timeout: 5000 });
+  return a.evaluate((el) => ({ message: el.querySelector(".ui-alert-title")?.textContent, detail: el.querySelector(".ui-alert-detail")?.textContent ?? "", buttons: [...el.querySelectorAll(".ui-dialog-foot button")].map((b) => b.textContent) }));
+};
+const press = async (label) => {
+  await win.locator(".ui-alert").getByRole("button", { name: label, exact: true }).click();
+  await win.locator(".ui-alert").waitFor({ state: "detached" });
+};
 await select(files.id);
 {
   // A file that's gone by the time it's dropped.
@@ -158,20 +157,20 @@ await select(files.id);
   for (const type of ["dragEnter", "dragOver"]) await cdp.send("Input.dispatchDragEvent", { type, ...at });
   fs.rmSync(out("ghost.txt"));
   await cdp.send("Input.dispatchDragEvent", { type: "drop", ...at });
-  await win.waitForTimeout(500);
 }
-let shown = await dialogs();
-check(shown.length === 1 && shown[0].message === "Couldn't move “ghost.txt”" && /isn't there anymore/.test(shown[0].detail), `a move the core refuses explains why in an alert (${JSON.stringify(shown)})`);
+let shown = await alertShown();
+await press("OK");
+check(shown.message === "Couldn't move “ghost.txt”" && /isn't there anymore/.test(shown.detail), `a move the core refuses explains why in an alert (${JSON.stringify(shown)})`);
 // page.txt is open in the text window: moving it asks first.
-await answer(1);
 await dropOn(list, { files: [out("page.txt")], at: [0.5, 0.8] });
-shown = await dialogs();
-check(shown.length === 1 && /^Move “page.txt” into “box”\?$/.test(shown[0].message) && /page\.txt/.test(shown[0].detail) && shown[0].buttons[0] === "Move", `moving a file an open window shows asks first (${JSON.stringify(shown)})`);
+shown = await alertShown();
+await press("Cancel");
+check(/^Move “page.txt” into “box”\?$/.test(shown.message) && /page\.txt/.test(shown.detail) && shown.buttons.at(-1) === "Move", `moving a file an open window shows asks first (${JSON.stringify(shown)})`);
 check(fs.existsSync(out("page.txt")) && !fs.existsSync(inBox("page.txt")), "Cancel leaves it where it was");
-await answer(0);
 await dropOn(list, { files: [out("page.txt")], at: [0.5, 0.8] });
+await alertShown();
+await press("Move");
 check(await waitFor(() => fs.existsSync(inBox("page.txt"))), "Move moves it");
-await dialogs();
 // Every move can be undone from its toast.
 const undo = win.locator(".ui-toast", { hasText: "Moved “page.txt” to “box”" }).locator("button", { hasText: "Undo" });
 check(await waitFor(() => undo.count()), "a move shows a toast with Undo");

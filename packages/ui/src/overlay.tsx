@@ -1,8 +1,7 @@
 // Floating surfaces: Popover (a card anchored to a control; Menu, in menu.tsx, is a list of
 // actions in one, like the workspace switcher's), Dialog (a sheet over the window
 // with a scrim, and Presence, which mounts one only while it's shown) and toasts (a short message at the bottom that goes away).
-// Native menus and confirms (cmd.contextMenu, cmd.confirm) stay native; these
-// are for what needs more than text.
+// Context menus stay native (cmd.contextMenu); questions and failures are alerts (alert.tsx).
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -360,45 +359,6 @@ export function Presence<T>({ when, children }: { when: T | null | undefined | f
   const shown = usePresentValue(when, when != null && when !== false);
   if (shown.value == null || shown.value === false) return null;
   return <>{children(shown.value, !shown.closing)}</>;
-}
-
-/** Ask before something that can't be undone. */
-export function ConfirmDialog({
-  open,
-  title,
-  children,
-  confirm = "OK",
-  danger,
-  onConfirm,
-  onCancel,
-}: {
-  open: boolean;
-  title: ReactNode;
-  children?: ReactNode;
-  confirm?: string;
-  danger?: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <Dialog
-      open={open}
-      onClose={onCancel}
-      title={title}
-      width={360}
-      position="center"
-      actions={
-        <>
-          <Button onClick={onCancel}>Cancel</Button>
-          <Button variant={danger ? "danger" : "primary"} autoFocus onClick={onConfirm}>
-            {confirm}
-          </Button>
-        </>
-      }
-    >
-      {children}
-    </Dialog>
-  );
 }
 
 // ── toasts ─────────────────────────────────────────────

@@ -2,7 +2,7 @@
 // shell.openPath in main goes through here, behind open-policy.ts. The app's
 // pages ask over two channels, by intent: "open-external" (a URL) and
 // "open-file" (a path), each with where the target came from. An "ask" is a
-// native sheet on the window that asked, like cmd.confirm's: main decides on its
+// native sheet on the window that asked, not the page's own alerts: main decides on its
 // own, with nothing the page can answer for it. A target cmd couldn't open (no
 // app for the scheme, a missing file) says so in an alert, not a crash.
 

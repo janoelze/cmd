@@ -9,7 +9,7 @@
 // skill's actions window: the filter in the toolbar, the main action first, grouped
 // sections, where it runs in the footer), so ActionsView.story.tsx can show every state.
 
-import { Button, Callout, CodeBlock, ConfirmDialog, Icon, IconButton, LinkButton, List, ListGroup, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, ListSection, ListValue, Spinner, StatusLine, ToolbarSearchField, View, type ViewStateSpec, WindowToolbar, type IconName } from "@cmd/ui";
+import { Button, Callout, ConfirmDialog, Icon, IconButton, LinkButton, List, ListGroup, ListRow, ListRowActions, ListRowContent, ListRowEnd, ListRowIcon, ListSection, ListValue, Spinner, StatusLine, ToolbarSearchField, View, type ViewStateSpec, WindowToolbar, type IconName } from "@cmd/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type ActionKind, type ActionRun, type ActionsList, type PaneId, type WorkspaceId, type WorkspaceAction } from "@cmd/protocol";
 import { cmd } from "../../lib/bridge.ts";
@@ -345,6 +345,7 @@ export function ActionsView({ win }: WindowViewProps) {
         title={`Run “${confirm?.a.name}”?`}
         confirm="Run"
         danger
+        preview={confirm?.a.command ?? ""}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
           const c = confirm;
@@ -352,8 +353,7 @@ export function ActionsView({ win }: WindowViewProps) {
           if (c) void run(c.a, { restart: c.restart, confirmed: true });
         }}
       >
-        {confirm?.a.description && <p>{confirm.a.description}.</p>}
-        <CodeBlock>{confirm?.a.command ?? ""}</CodeBlock>
+        {confirm?.a.description && `${confirm.a.description}.`}
       </ConfirmDialog>
     </>
   );

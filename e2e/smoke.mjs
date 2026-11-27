@@ -1368,12 +1368,9 @@ await scenario("files-menus", async () => {
     check(!!saved?.[0]?.path.endsWith("sub-folder") && saved[0].dir && listed.some((l) => l.startsWith("sub-folder —")),
       `a folder bookmarked from its menu is kept and listed by the bookmark button (${listed.slice(0, 3).join(", ")})`);
   }
-  // Move to Trash asks first (the sheet is stubbed to answer Cancel): nothing moves.
+  // Move to Trash asks first (answered Cancel): nothing moves.
   {
-    await app.evaluate(({ dialog, Menu }) => {
-      dialog.__orig ??= dialog.showMessageBox;
-      dialog.__trashAsked = null;
-      dialog.showMessageBox = async (_w, o) => ((dialog.__trashAsked = (o ?? _w).message), { response: 1 });
+    await app.evaluate(({ Menu }) => {
       globalThis.__bmPopup = Menu.prototype.popup;
       Menu.prototype.popup = function (o) {
         this.items.find((i) => i.label === "Move to Trash (⌘⌫)")?.click();
@@ -1381,9 +1378,10 @@ await scenario("files-menus", async () => {
       };
     });
     await win.locator(".tile.kind-files .ui-tree .ui-tree-row", { hasText: "notes.txt" }).click({ button: "right" });
-    const askedTrash = await until(() => app.evaluate(({ dialog }) => dialog.__trashAsked), Boolean);
+    const askedTrash = await win.locator(".ui-alert .ui-alert-title").textContent({ timeout: 5000 });
+    await win.locator(".ui-alert").getByRole("button", { name: "Cancel", exact: true }).click();
     await win.waitForTimeout(300); // Cancel must keep the file: give a wrong move time to show
-    await app.evaluate(({ dialog, Menu }) => ((dialog.showMessageBox = dialog.__orig), (Menu.prototype.popup = globalThis.__bmPopup)));
+    await app.evaluate(({ Menu }) => (Menu.prototype.popup = globalThis.__bmPopup));
     check(askedTrash === "Move “notes.txt” to the Trash?" && (await win.locator(".tile.kind-files .ui-tree .ui-tree-row", { hasText: "notes.txt" }).count()) === 1,
       `Move to Trash asks first, and Cancel keeps the file (${askedTrash})`);
   }
@@ -1591,18 +1589,14 @@ await scenario("untitled", async () => {
   await focused(`.tile[data-pane="${draft.id}"] .cm-content`);
   await win.keyboard.type("scratch notes");
   check((await until(textWin, (w) => w.state.draft === "scratch notes")).state.draft === "scratch notes", "an untitled window keeps its unsaved text in the core");
-  // ⌘W asks before losing that text (the sheet is stubbed to answer Cancel).
-  const asked = () => app.evaluate(({ dialog }) => dialog.__asked);
-  await app.evaluate(({ dialog }) => {
-    dialog.__orig ??= dialog.showMessageBox;
-    dialog.__asked = 0;
-    dialog.showMessageBox = async () => (dialog.__asked++, { response: 1 });
-  });
+  // ⌘W asks before losing that text (answered Cancel).
   const draftId = (await textWin()).id;
   await menu("file.close");
-  await until(asked, (n) => n >= 1);
+  const asked = await win.locator(".ui-alert .ui-alert-title").textContent({ timeout: 5000 });
+  await win.locator(".ui-alert").getByRole("button", { name: "Cancel", exact: true }).click();
+  await win.locator(".ui-alert").waitFor({ state: "detached" });
   await win.waitForTimeout(300); // Cancel must keep the window: give a wrong close time to show
-  check((await asked()) === 1 && (await textWin()).id === draftId, "⌘W on an untitled window with text asks first, and Cancel keeps it");
+  check(/without saving\?$/.test(asked ?? "") && (await textWin()).id === draftId, `⌘W on an untitled window with text asks first, and Cancel keeps it (${asked})`);
   const savedAs = path.join(home, "files-fixture", "scratch.txt");
   await app.evaluate(({ dialog }, p) => (dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })), savedAs);
   await menu("file.save");
@@ -1614,8 +1608,7 @@ await scenario("untitled", async () => {
   const emptyId = (await newUntitled(draftId)).id;
   await menu("file.close");
   const left = await until(() => win.evaluate(() => window.cmd.call("window.list", {})), (l) => !l.some((w) => w.id === emptyId));
-  check((await asked()) === 1 && !left.some((w) => w.id === emptyId), "⌘W closes an empty untitled window without asking");
-  await app.evaluate(({ dialog }) => (dialog.showMessageBox = dialog.__orig));
+  check((await win.locator(".ui-alert").count()) === 0 && !left.some((w) => w.id === emptyId), "⌘W closes an empty untitled window without asking");
 });
 
 // Embedded pages: browser pages and Magic widgets run in their own process, so
@@ -2908,8 +2901,7 @@ await scenario("plugin-store", async () => {
   check(["Included", "Installed", "Browse Community"].every((t) => sections.includes(t)), `Settings → Plugins has Included, Installed and Browse Community (${sections.join(", ")})`);
 
   // Uninstall… from its row's menu, confirmed.
-  await app.evaluate(({ dialog, Menu }) => {
-    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  await app.evaluate(({ Menu }) => {
     const popup = Menu.prototype.popup;
     Menu.prototype.popup = function (o) {
       Menu.prototype.popup = popup;
@@ -2919,10 +2911,10 @@ await scenario("plugin-store", async () => {
     };
   });
   await installedRow.getByRole("button", { name: "More" }).click();
+  await sw.locator(".ui-alert").getByRole("button", { name: "Uninstall", exact: true }).click();
   const gonePlugin = await until(() => pluginInfo("e2e.greeter"), (p) => p === null);
   const offered = await until(() => communityRow.getByRole("button", { name: "Install" }).count(), (n) => n === 1);
   check(gonePlugin === null && !fs.existsSync(path.join(pluginsHome, "e2e.greeter")) && offered === 1, `Uninstall… removes it, and Community offers it again (installed row was: ${rows[0]?.slice(0, 40)})`);
-  await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
   await sw.close();
 });
 
@@ -2960,8 +2952,7 @@ await scenario("theme-store", async () => {
   await shot(sw, "settings-themes.png");
 
   // Uninstall… from its row's menu, confirmed: the file goes, and the app goes back to the built-in light theme.
-  await app.evaluate(({ dialog, Menu }) => {
-    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  await app.evaluate(({ Menu }) => {
     const popup = Menu.prototype.popup;
     Menu.prototype.popup = function (o) {
       Menu.prototype.popup = popup;
@@ -2970,6 +2961,7 @@ await scenario("theme-store", async () => {
     };
   });
   await card.getByRole("button", { name: "More" }).click();
+  await sw.locator(".ui-alert").getByRole("button", { name: "Uninstall", exact: true }).click();
   const left = await until(themes, (l) => !l.includes("test.sunrise"));
   // theme.light still names it: a theme that's gone falls back to the built-in Light, as any unknown id does.
   const lightBg = "rgb(243, 243, 245)"; // the built-in Light's bg (packages/ui/src/themes/light.ts)
@@ -2977,7 +2969,6 @@ await scenario("theme-store", async () => {
   check(!left.includes("test.sunrise") && !fs.existsSync(path.join(themesHome, "test.sunrise.json")) && back === lightBg, `Uninstall… removes it, and the app falls back to the built-in Light theme (${back})`);
   const offered = await until(() => card.getByRole("button", { name: "Install" }).count(), (n) => n === 1);
   check(offered === 1, "and Community offers it again");
-  await app.evaluate(({ dialog }) => (dialog.showMessageBox = globalThis.__e2eOriginals.box));
   await sw.close();
   for (const key of ["theme.appearance", "theme.light"]) await win.evaluate((key) => window.cmd.call("settings.reset", { key }), key);
 });

@@ -7,7 +7,8 @@ import { Checkbox, Segmented, Select } from "./choice.tsx";
 import { SearchField, TextArea } from "./fields.tsx";
 import { FeatureList, KeyValue, Prose, SectionHeading, SheetHeader } from "./layout.tsx";
 import { Badge, PageDots } from "./status.tsx";
-import { ConfirmDialog, Dialog, Popover, Presence, Toast, Toaster, toast } from "./overlay.tsx";
+import { ConfirmDialog } from "./alert.tsx";
+import { Dialog, Popover, Presence, Toast, Toaster, toast } from "./overlay.tsx";
 import { Menu } from "./menu.tsx";
 import { StatusDot } from "./status.tsx";
 

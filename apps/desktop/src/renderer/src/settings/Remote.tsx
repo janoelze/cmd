@@ -352,7 +352,7 @@ function PairCode({ status, line, onDone }: { status: RemoteStatus | null; line:
 
 function DeviceRow({ d }: { d: RemoteDevice }) {
   const unpair = async () => {
-    if (await cmd.confirm({ message: `Unpair “${d.name}”?`, detail: "It disconnects now and needs a new pairing code to come back.", confirm: "Unpair" })) {
+    if (await cmd.confirm({ message: `Unpair “${d.name}”?`, detail: "It disconnects now and needs a new pairing code to come back.", confirm: "Unpair", tone: "danger" })) {
       void cmd.call("remote.revoke", { id: d.id });
     }
   };

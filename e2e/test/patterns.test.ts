@@ -18,7 +18,7 @@ const linesWith = (lines: string[], re: RegExp) => lines.flatMap((l, i) => (re.t
 /** Fixed waits (waitForTimeout) per script: what each run sits out whatever the app does. */
 const FIXED_WAITS: Record<string, number> = {
   "a11y-audit.mjs": 3,
-  "drops.mjs": 8,
+  "drops.mjs": 7,
   "smoke.mjs": 13,
   "startup-profile.mjs": 1,
   "startup.mjs": 2,

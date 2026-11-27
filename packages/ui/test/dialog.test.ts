@@ -196,7 +196,8 @@ describe.skipIf(noChromium)("Dialog and Popover focus (stage, Chromium)", () => 
     const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as { nodes: { ignored: boolean; role?: { value: string }; name?: { value: string } }[] };
     await cdp.detach();
     const controls = nodes.filter((n) => !n.ignored && ["button", "combobox", "textbox", "checkbox", "link", "tab", "radio", "switch"].includes(n.role?.value ?? "")).map((n) => `${n.role!.value} ${n.name?.value}`);
-    expect(controls).toEqual(["button Close", "button Cancel", "button Delete"]);
+    // An alert: no close button, Cancel and Escape are the way out.
+    expect(controls).toEqual(["button Cancel", "button Delete"]);
     await page.keyboard.press("Escape");
     await closed();
   });

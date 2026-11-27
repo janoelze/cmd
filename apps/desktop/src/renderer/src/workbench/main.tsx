@@ -7,7 +7,7 @@ import "../styles.css";
 import "./workbench.css";
 import { cmd } from "../lib/bridge.ts";
 import { installErrorReporting, reportRenderError } from "../lib/errors.ts";
-import { ErrorBoundary, installScrollbars, installTooltips, Toaster } from "@cmd/ui";
+import { Alerts, ErrorBoundary, installScrollbars, installTooltips, Toaster } from "@cmd/ui";
 import "@cmd/ui/themes/builtin";
 import { bootTheme } from "@cmd/ui/themes";
 import { Workbench } from "./Workbench.tsx";
@@ -34,5 +34,6 @@ createRoot(document.getElementById("root")!, { onCaughtError, onUncaughtError: r
       <Workbench />
     </ErrorBoundary>
     <Toaster />
+    <Alerts />
   </>,
 );

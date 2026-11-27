@@ -19,7 +19,7 @@
   "lines in packages/core/src/magic/service.ts": 936,
   "lines in packages/core/src/terminals/panes.ts": 854,
   "lines in packages/core/src/windows/builtin.ts": 650,
-  "lines in apps/desktop/src/main/app.ts": 882,
+  "lines in apps/desktop/src/main/app.ts": 870,
   "lines in apps/desktop/src/renderer/src/lib/store.ts": 625,
   "lines in apps/desktop/src/renderer/src/shell/board/WindowsView.tsx": 1216,
   "lines in apps/desktop/src/renderer/src/windows/files/FilesView.tsx": 716,
