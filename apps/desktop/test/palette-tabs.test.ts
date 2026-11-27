@@ -58,9 +58,16 @@ it("searches what is typed, no prefix, and ⇥ moves through the tabs, reporting
   expect(onTab.mock.calls.map((c) => c[0])).toEqual(["files", "commands", "sessions"]);
 });
 
-it("opens on the tab it is given, and the palette's own prefixes aren't searched", async () => {
+it("opens on the tab it is given", async () => {
+  await mount({ initialQuery: "find", initialTab: "sessions" });
+  await settle();
+  expect(shown()).toMatch(/^Sessions/);
+});
+
+it("shows the palette's own items for its prefixes, whichever tab was picked, and doesn't search them", async () => {
   const search = await mount({ initialQuery: ">find", initialTab: "files" });
   await settle();
-  expect(shown()).toMatch(/^Files/);
+  expect(shown()).toMatch(/^Commands/);
+  expect(rows()).toEqual(["Find Next"]);
   expect(search).not.toHaveBeenCalled();
 });

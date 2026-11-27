@@ -110,8 +110,9 @@ export function Palette({
   /** The search over what is typed: it may `show` what it has so far, as each source answers, before it resolves. Its results are listed in `tabs`. */
   search?: (text: string, show: (items: PaletteItem[]) => void) => Promise<PaletteItem[] | void>;
   /**
-   * Tabs under the field (the command palette): the first lists `items`, the others what
-   * `search` finds, by group. Until one is picked, the first that has something is shown; ⇥ moves on.
+   * Tabs under the field (the command palette): one without groups lists `items`, the others what
+   * `search` finds, by group. Until one is picked, the first that has something is shown; ⇥ moves
+   * on. A prefix of the palette's own (> @ :) shows the items' tab, whichever was picked.
    */
   tabs?: readonly PaletteTab[];
   /** The tab it opens on (⇧⌘F: past sessions; else the one picked last time). */
@@ -207,7 +208,11 @@ export function Palette({
 
   // Each tab's rows; the one shown is the picked one, else the first with something in it.
   const perTab = useMemo(() => (tabs ?? []).map((t) => (t.groups ? (found ?? []).filter((it) => t.groups!.includes(it.group)) : local)), [tabs, found, local]);
-  const tabIndex = tabbed ? Math.max(0, chosen ? tabs!.findIndex((t) => t.id === chosen) : perTab.findIndex((r) => r.length > 0)) : 0;
+  const tabIndex = !tabbed
+    ? 0
+    : prefixed
+      ? Math.max(0, tabs!.findIndex((t) => !t.groups))
+      : Math.max(0, chosen ? tabs!.findIndex((t) => t.id === chosen) : perTab.findIndex((r) => r.length > 0));
   const tab = tabs?.[tabIndex];
   const results = tabbed ? perTab[tabIndex]! : local;
   const pickTab = (i: number) => {

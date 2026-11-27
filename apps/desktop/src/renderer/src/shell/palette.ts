@@ -15,10 +15,10 @@ import { listActions, runAction } from "../windows/actions/workspaceActions.ts";
 import { applies, runCommand, type CommandContext } from "./commands/registry.ts";
 import { LINE_PREFIX, type PaletteItem, type PaletteTab } from "./Palette.tsx";
 
-/** The command palette's tabs: its own items first, then what searchAll finds, by group. */
+/** The command palette's tabs: files first (what is searched most), its own items, then the rest searchAll finds, by group. */
 export const PALETTE_TABS: readonly PaletteTab[] = [
-  { id: "commands", label: "Commands" },
   { id: "files", label: "Files", groups: ["Files"], hint: "Type to search this workspace's files." },
+  { id: "commands", label: "Commands" },
   { id: "sessions", label: "Sessions", groups: ["Past sessions"], passages: true, hint: 'Type to search past Claude Code and Codex sessions. "Phrases" and -exclusions work.' },
   { id: "history", label: "History", groups: ["Terminal", "Pages", "Opened files"], hint: "Type to search commands you ran and pages and files you opened." },
 ];
