@@ -695,20 +695,20 @@ await scenario("palette", async () => {
   check(n === before, `…and leaves terminals alone (${n})`);
 });
 
-// Session search: ?query in the palette, Enter resumes the session in a new terminal.
+// Session search (⇧⌘F): the palette on its Sessions tab; what is typed is searched, Enter resumes the session in a new terminal.
 await scenario("session-search", async () => {
-  await menu("view.palette");
-  await win.waitForSelector(".palette");
+  await menu("view.search");
+  await win.waitForSelector(".palette-tabs [aria-selected=true]:has-text('Sessions')");
   await focused(".palette-input");
-  await win.keyboard.type("?wiregaurd"); // typo on purpose
-  await win.waitForSelector(".palette.searching");
-  await win.waitForSelector(".palette-list li.rich", { timeout: 15000 });
-  const label = await win.locator(".palette-list li.rich .palette-label").first().textContent();
+  check((await win.locator(".palette-input").inputValue()) === "", "⇧⌘F opens the palette on Sessions, nothing typed");
+  await win.keyboard.type("wiregaurd"); // typo on purpose
+  await win.waitForSelector(".palette-table li[role=option] .palette-snippet", { timeout: 15000 });
+  const label = await win.locator(".palette-table li[role=option] .palette-label").first().textContent();
   const snippet = await win.locator(".palette-snippet mark").first().textContent();
   check(label === "VPN auto reconnect" && /wireguard/i.test(snippet ?? ""), `session search finds past sessions, typo-tolerant (${label}: ${snippet})`);
   await shot(win, "4b-search.png");
   const before = await panes();
-  await until(() => countOf(".palette-list li.on.rich"), (n) => n === 1); // Enter acts on the highlighted row
+  await until(() => countOf(".palette-table li.on"), (n) => n === 1); // Enter acts on the highlighted row
   await win.keyboard.press("Enter");
   const agentList = () => win.evaluate(() => window.cmd.call("agent.list", {}));
   await until(panes, (n) => n === before + 1);
@@ -720,16 +720,19 @@ await scenario("session-search", async () => {
   await until(panes, (n) => n === before);
 });
 
-// Search (⇧⌘F): the palette with ? typed, over open windows and past sessions.
+// Search in ⌘K, no prefix: what is typed is searched too, and ⇥ moves to the tab that has it.
 await scenario("search", async () => {
-  await menu("view.search");
+  await menu("view.palette");
   await win.locator(".palette").waitFor();
-  check((await until(() => win.locator(".palette-input").inputValue(), (v) => v === "?")) === "?", "⇧⌘F opens the palette in search mode");
   await focused(".palette-input");
   await win.keyboard.type("wiregaurd");
+  await win.waitForSelector(".palette-tabs [role=tab]:has-text('Sessions') .ui-badge", { timeout: 15000 }).catch(expired("a count on the Sessions tab"));
+  for (let i = 0; i < 4 && !(await win.locator(".palette-tabs [aria-selected=true]").textContent()).startsWith("Sessions"); i++) await win.keyboard.press("Tab");
   await win.waitForSelector(".palette .palette-label:has-text('VPN auto reconnect')", { timeout: 15000 }).catch(expired(".palette .palette-label:has-text('VPN auto reconnect')"));
-  check((await win.locator(".palette .palette-label", { hasText: "VPN auto reconnect" }).count()) > 0, "the palette's search finds past sessions, typos and all");
+  check((await win.locator(".palette .palette-label", { hasText: "VPN auto reconnect" }).count()) > 0, "the palette searches what is typed, past sessions in their tab");
   await shot(win, "4b-palette-search.png");
+  // Back to Commands for the scenarios after this one (the picked tab is remembered).
+  for (let i = 0; i < 4 && !(await win.locator(".palette-tabs [aria-selected=true]").textContent()).startsWith("Commands"); i++) await win.keyboard.press("Tab");
   await win.keyboard.press("Escape");
   await win.locator(".palette").waitFor({ state: "detached" });
 });

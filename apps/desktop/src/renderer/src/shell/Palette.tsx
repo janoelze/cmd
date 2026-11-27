@@ -60,6 +60,12 @@ function score(label: string, q: string): number {
   return Math.max(1, 50 - gaps);
 }
 
+/** With no tab picked: the one shown (`was`) while it has rows, else the first that has. */
+function autoTab(perTab: readonly PaletteItem[][], was: number): number {
+  if (was >= 0 && perTab[was]?.length) return was;
+  return perTab.findIndex((r) => r.length > 0);
+}
+
 /** A group's place in `groups`; unknown groups go last. */
 const rank = (groups: string[], g: string) => (groups.indexOf(g) + 1 || groups.length + 1);
 
@@ -207,12 +213,15 @@ export function Palette({
   }, [items, query, recent, dynamic, fallback, groups]);
 
   // Each tab's rows; the one shown is the picked one, else the first with something in it.
+  const shownAuto = useRef(-1);
   const perTab = useMemo(() => (tabs ?? []).map((t) => (t.groups ? (found ?? []).filter((it) => t.groups!.includes(it.group)) : local)), [tabs, found, local]);
   const tabIndex = !tabbed
     ? 0
     : prefixed
       ? Math.max(0, tabs!.findIndex((t) => !t.groups))
-      : Math.max(0, chosen ? tabs!.findIndex((t) => t.id === chosen) : perTab.findIndex((r) => r.length > 0));
+      : Math.max(0, chosen ? tabs!.findIndex((t) => t.id === chosen) : autoTab(perTab, shownAuto.current));
+  // Unpicked, the tab shown stays while it has something: results arriving for another never move the list (or ↵) away.
+  if (tabbed && !chosen && !prefixed) shownAuto.current = tabIndex;
   const tab = tabs?.[tabIndex];
   const results = tabbed ? perTab[tabIndex]! : local;
   const pickTab = (i: number) => {

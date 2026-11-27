@@ -71,3 +71,13 @@ it("shows the palette's own items for its prefixes, whichever tab was picked, an
   expect(rows()).toEqual(["Find Next"]);
   expect(search).not.toHaveBeenCalled();
 });
+
+it("unpicked, keeps showing the tab it shows while that has rows, as results arrive for another", async () => {
+  // Files comes first but answers later: Commands shows meanwhile, and stays.
+  const tabs: PaletteTab[] = [TABS[1]!, TABS[0]!, TABS[2]!];
+  await mount({ tabs, initialQuery: "find" });
+  expect(shown()).toMatch(/^Commands/);
+  await settle();
+  expect(shown()).toMatch(/^Commands/);
+  expect(rows()).toEqual(["Find Next"]);
+});

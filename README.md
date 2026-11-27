@@ -96,7 +96,7 @@ Every shortcut is a menu-bar item. Remap them under Settings → Keyboard Shortc
 | ⌘T | new terminal, in the folder of the selected window |
 | ⇧⌘M | make a window with Magic; in one, ⌘L changes it, ⌘E edits it, ⌘R refreshes it |
 | ⌘O / ⇧⌘N | open a workspace here / in a new app window |
-| ⌘K | command palette: `>` commands, `@` sessions, `?` past sessions, `:` a line in the text editor |
+| ⌘K | command palette: type to search files, commands, past sessions and history, each in its tab (⇥ moves on); `>` commands, `@` windows, `:` a line in the text editor |
 | ⌥⌘1 / 2 / 3 / 4 | focus / grid / strip / canvas |
 | ⌘↩ | focus on the selected window, and back |
 | ⌥⌘+ / ⌥⌘− | strip: make the selected window wider / narrower (a sidebar: the sidebar) |
@@ -114,7 +114,7 @@ Every shortcut is a menu-bar item. Remap them under Settings → Keyboard Shortc
 | ⇧⌘A | copy the last command's output |
 | ⌥-drag | select text in programs that use the mouse |
 | ⇧⌘1 / ⇧⌘2 | canvas: fit all / zoom to the selected window |
-| ⇧⌘F | search the workspace: open windows, files (names and lines), past sessions, commands and what they printed, pages (the palette, with `?`) |
+| ⇧⌘F | search past sessions (the palette on its Sessions tab; Files and History are a ⇥ away: names and lines, commands and what they printed, pages) |
 | ⌃⌘S | show or hide the sidebar |
 | ⌘, | settings |
 
