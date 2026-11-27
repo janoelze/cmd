@@ -411,11 +411,6 @@ kbd {
   width: min(600px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
-  background: var(--bg-elevated);
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: var(--radius-xl);
-  box-shadow: 0 20px 60px var(--shadow);
-  overflow: hidden;
 }
 .palette-input {
   padding: var(--space-3) var(--space-4);

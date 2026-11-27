@@ -274,7 +274,7 @@ export function Palette({
   };
   return (
     <div className="palette-backdrop" onMouseDown={onClose} inert={closing || undefined}>
-      <div ref={box} className={`palette ${searching ? "searching" : ""}`} data-motion="pop" data-closing={closing || undefined} role="dialog" aria-label={label ?? placeholder} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} className={`palette ${searching ? "searching" : ""}`} data-sheet data-motion="pop" data-closing={closing || undefined} role="dialog" aria-label={label ?? placeholder} onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={input}
           className="palette-input"
