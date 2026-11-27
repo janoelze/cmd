@@ -327,7 +327,7 @@ export function Palette({
             {pending && <span className="palette-pending">Searching…</span>}
           </div>
         )}
-        <ul ref={list} className="palette-list" id={`${id}-list`} role="listbox" aria-label={label ?? placeholder}>
+        <ul ref={list} className={`palette-list ${tab?.groups ? "palette-table" : ""}`} id={`${id}-list`} role="listbox" aria-label={label ?? placeholder}>
           {onlyFallback && (
             <li className="palette-empty" role="presentation">
               {empty}
@@ -341,27 +341,21 @@ export function Palette({
               aria-selected={i === active}
               aria-label={it.label}
               aria-description={it.meta ?? (it.group || undefined)}
-              className={`${i === active ? "on" : ""} ${it.meta && !tabbed ? "rich" : ""} ${tab?.passages && it.snippet ? "rich" : ""}`}
+              className={`${i === active ? "on" : ""} ${it.meta && !tabbed ? "rich" : ""}`}
               onMouseEnter={() => ((byKey.current = false), pick(i))}
               onClick={(e) => run(it, e.metaKey)}
               onContextMenu={it.actions && ((e) => (e.preventDefault(), openActions(i)))}
             >
               {tab?.groups ? (
-                // What search found: one line (a passage under it in Sessions), the where at the end.
+                // What search found, as a table (the list's columns): icon, name, the text that
+                // matched (a file's line), where. A row without that text gives its name the room;
+                // in Sessions the passage goes under the name.
                 <>
-                  {it.icon && <span className="palette-icon">{iconNode(it.icon, ICON.row)}</span>}
-                  <div className="palette-hit">
-                    <div className="palette-hit-top">
-                      <span className="palette-label">{it.label}</span>
-                      {it.snippet && !tab.passages && <Highlight className="palette-inline" text={it.snippet} />}
-                      {it.meta && <span className="palette-meta">{it.meta}</span>}
-                    </div>
-                    {it.snippet && tab.passages && (
-                      <div className="palette-snippet">
-                        <Highlight text={it.snippet} />
-                      </div>
-                    )}
-                  </div>
+                  <span className="palette-icon">{it.icon && iconNode(it.icon, ICON.row)}</span>
+                  <span className="palette-label" data-wide={!it.snippet || tab.passages || undefined}>{it.label}</span>
+                  {it.snippet && !tab.passages && <Highlight className="palette-inline" text={it.snippet} />}
+                  {it.meta && <span className="palette-meta">{it.meta}</span>}
+                  {it.snippet && tab.passages && <Highlight className="palette-snippet" text={it.snippet} />}
                 </>
               ) : it.meta && !tabbed ? (
                 <>

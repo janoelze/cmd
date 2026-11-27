@@ -682,8 +682,21 @@ kbd {
 .palette.tabbed { width: min(720px, calc(100vw - 32px)); }
 .palette-tabs { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1-5) var(--space-1-5) 0; }
 .palette-pending { margin-left: auto; padding-right: var(--space-2); font-size: var(--text-xs); color: var(--text-dim); }
+/* What search found, as a table: every row's cells on the list's columns (subgrid), so the
+   matched text starts at one x whatever the name's length. Icon, name, matched text, where. */
+.palette-table { display: grid; grid-template-columns: auto fit-content(40%) minmax(0, 1fr) fit-content(40%); column-gap: var(--space-2); align-content: start; }
+.palette-table > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.palette-table > li.palette-empty { display: block; }
+.palette-table .palette-icon { grid-column: 1; align-self: center; }
+.palette-table .palette-label { grid-column: 2; min-width: 0; }
+.palette-table .palette-label[data-wide] { grid-column: 2 / 4; }
+.palette-table .palette-inline { grid-column: 3; }
+.palette-table .palette-meta { grid-column: 4; justify-self: end; max-width: 100%; margin-left: 0; }
+.palette-table .palette-snippet { grid-column: 2 / -1; margin-top: 0; }
+.palette-table > li.on .palette-snippet { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
+.palette-table > li.on .palette-snippet mark { background: color-mix(in srgb, var(--on-accent) 30%, transparent); color: var(--on-accent); }
 /* A found line's text after its name (a file's line, a command's output), clipped before the where. */
-.palette-inline { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--text-dim); }
+.palette-inline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--text-dim); }
 .palette-list li.on .palette-inline { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
 .palette-list li.on .palette-inline mark { background: color-mix(in srgb, var(--on-accent) 30%, transparent); color: var(--on-accent); }
 .palette-list li.rich .palette-icon { margin-top: 1px; }

@@ -18,7 +18,7 @@ const found: PaletteItem[] = [
   { id: "f-1", group: "Files", icon: "file", label: "Palette.tsx", meta: "apps/desktop/src/renderer/src/shell", run: noop },
   { id: "f-2", group: "Files", icon: "file", label: "palette.ts", meta: "apps/desktop/src/renderer/src/shell", run: noop },
   { id: "f-3", group: "Files", icon: "file", label: "Palette.story.tsx", meta: "apps/desktop/src/renderer/src/shell", run: noop },
-  { id: "l-1", group: "Files", icon: "text-align-left", label: "App.tsx:190", snippet: "        <\x01Palette\x02", meta: "apps/desktop/src/renderer/src/shell", run: noop },
+  { id: "l-1", group: "Files", icon: "text-align-left", label: "App.tsx:190", snippet: "<\x01Palette\x02", meta: "apps/desktop/src/renderer/src/shell", run: noop },
   { id: "l-2", group: "Files", icon: "text-align-left", label: "palette.ts:22", snippet: "export function commandItems(c: CommandContext, bindings: Keybindings): \x01Palette\x02Item[] {", meta: "apps/desktop/src/renderer/src/shell", run: noop },
   { id: "l-3", group: "Files", icon: "text-align-left", label: "33-search.md:12", snippet: "The \x01palette\x02's search lists files, sessions and history…", meta: "docs", run: noop },
   { id: "h-1", group: "Past sessions", icon: "clock-counter-clockwise", label: "Make the palette's search tabbed", meta: "claude · ~/src/cmd · palette-tabs · 2h", snippet: "…I'd prefer to type and then have compact tabs to switch between Files, Sessions… the \x01palette\x02 search feels messy…", run: noop },
@@ -47,6 +47,8 @@ export const Commands = () => <Palette {...tabbed} />;
 export const Typed = () => <Palette {...tabbed} initialQuery="palette" />;
 /** Nothing among the commands: the first tab with results is shown (Files). */
 export const NoCommands = () => <Palette {...tabbed} initialQuery="search" />;
+/** Files: names, then lines, the matched text of every line starting at one x. */
+export const Files = () => <Palette {...tabbed} initialQuery="palette" initialTab="files" />;
 /** Past sessions: the passage that matched under each. */
 export const Sessions = () => <Palette {...tabbed} initialQuery="palette" initialTab="sessions" />;
 /** History: commands run, pages and files opened. */
