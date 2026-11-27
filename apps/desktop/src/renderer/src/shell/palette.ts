@@ -1,7 +1,7 @@
 // What the command palette lists: the commands that apply now (with their shortcuts), the
-// workspace's Workspace Actions, its open windows; and ?search (docs/33): the workspace's
-// files (live from disk), past agent sessions, commands and what they printed, pages and files
-// opened in cmd. Item builders are plain functions over a command context, so a test can build them.
+// workspace's Workspace Actions, its open windows; and, in its other tabs, what is typed searched
+// (docs/33): the workspace's files (live from disk), past agent sessions, commands and what they
+// printed, pages and files opened in cmd. Item builders are plain functions over a command context, so a test can build them.
 
 import { useEffect, useState } from "react";
 import type { ActionsList } from "@cmd/protocol";
@@ -13,10 +13,15 @@ import { select } from "../lib/selection.ts";
 import { getState } from "../lib/store.ts";
 import { listActions, runAction } from "../windows/actions/workspaceActions.ts";
 import { applies, runCommand, type CommandContext } from "./commands/registry.ts";
-import { LINE_PREFIX, type PaletteItem } from "./Palette.tsx";
+import { LINE_PREFIX, type PaletteItem, type PaletteTab } from "./Palette.tsx";
 
-/** What the palette's search matches besides past sessions: what's open. */
-export const SEARCH_GROUPS = ["Sessions"];
+/** The command palette's tabs: its own items first, then what searchAll finds, by group. */
+export const PALETTE_TABS: readonly PaletteTab[] = [
+  { id: "commands", label: "Commands" },
+  { id: "files", label: "Files", groups: ["Files"], hint: "Type to search this workspace's files." },
+  { id: "sessions", label: "Sessions", groups: ["Past sessions"], passages: true, hint: 'Type to search past Claude Code and Codex sessions. "Phrases" and -exclusions work.' },
+  { id: "history", label: "History", groups: ["Terminal", "Pages", "Opened files"], hint: "Type to search commands you ran and pages and files you opened." },
+];
 
 /** The commands that apply in `c`, as palette items (not the hidden ones, nor the palette itself). */
 export function commandItems(c: CommandContext, bindings: Keybindings): PaletteItem[] {
@@ -44,7 +49,7 @@ export function actionItems(list: ActionsList | null, c: CommandContext): Palett
 export function windowItems(c: CommandContext): PaletteItem[] {
   return c.board.windows.map((r) => {
     const f = fieldsOf(r, undefined, Date.now());
-    return { id: `s-${r.key}`, group: "Sessions", label: f.place ? `${f.name} — ${f.place}` : f.name, run: () => select(windowIdOf(r)!) };
+    return { id: `s-${r.key}`, group: "Windows", label: f.place ? `${f.name} — ${f.place}` : f.name, run: () => select(windowIdOf(r)!) };
   });
 }
 
@@ -61,9 +66,9 @@ export function usePaletteActions(open: boolean): ActionsList | null {
 }
 
 /**
- * ?query: each source shows as soon as it answers, always in this order: file names come
- * from a cached list, lines from reading the files, history and sessions from the index.
- * Open windows come from the palette's own items (SEARCH_GROUPS).
+ * What is typed, searched: each source shows as soon as it answers, always in this order: file
+ * names come from a cached list, lines from reading the files, history and sessions from the
+ * index. The palette lists each group in its tab (PALETTE_TABS).
  */
 export async function searchAll(text: string, show: (items: PaletteItem[]) => void): Promise<PaletteItem[]> {
   const st = getState();
@@ -109,7 +114,7 @@ export async function searchAll(text: string, show: (items: PaletteItem[]) => vo
         if (h.kind === "command")
           return [{
             id: `c-${h.command}-${h.cwd}`,
-            group: "Commands",
+            group: "Terminal",
             icon: "terminal-window",
             label: h.command,
             meta: meta(h.cwd && shortPath(h.cwd), h.exitCode ? `exit ${h.exitCode}` : null, h.runs > 1 && `${h.runs}×`, ago(h.at, now)),

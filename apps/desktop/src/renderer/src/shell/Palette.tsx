@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SearchStatus } from "@cmd/protocol";
-import { Highlight, ICON, Icon, IconButton, iconNode, Menu, reducedMotion, timing, type IconName, type MenuItemProps } from "@cmd/ui";
+import { Highlight, ICON, Icon, IconButton, iconNode, Menu, reducedMotion, Tabs, timing, type IconName, type MenuItemProps } from "@cmd/ui";
 import { IndexRing } from "../components/IndexRing.tsx";
 
 export interface PaletteItem {
@@ -25,13 +25,23 @@ export interface PaletteItem {
   actions?: readonly (MenuItemProps | null)[];
 }
 
-const PREFIX: Record<string, string> = { ">": "Commands", "@": "Sessions" };
-/** A group's name over search results, where it differs (the open sessions and windows). */
-const HEADING: Record<string, string> = { Sessions: "Open" };
-/** `?query` searches agent transcripts (async, in the core). */
-export const SEARCH_PREFIX = "?";
+const PREFIX: Record<string, string> = { ">": "Commands", "@": "Windows" };
 /** `:12` (or `:12:5`, a column too) goes to that line in the selected text window (shell/palette.ts lineItems). */
 export const LINE_PREFIX = ":";
+/** What is typed is searched (files, sessions, history) from this many characters on. */
+const SEARCH_MIN = 2;
+
+/** One of the command palette's tabs over what is typed. */
+export interface PaletteTab {
+  id: string;
+  label: string;
+  /** The groups of what `search` finds that it lists; none: the palette's own items (commands, windows). */
+  groups?: readonly string[];
+  /** Rows of two lines, the matching passage under the name (past sessions). */
+  passages?: boolean;
+  /** What it says before anything is typed, or when nothing matches. */
+  hint?: string;
+}
 
 /** Subsequence match; earlier and tighter matches score higher. */
 function score(label: string, q: string): number {
@@ -77,12 +87,13 @@ export function Palette({
   closing,
   initialQuery = "",
   search,
-  searchGroups = [],
+  tabs,
+  initialTab,
   searchStatus,
   dynamic,
   fallback,
   groups,
-  placeholder = "Type a command, @session, ?search…",
+  placeholder = "Search commands, files and sessions…",
   footer,
   emptyText,
   label,
@@ -95,11 +106,16 @@ export function Palette({
   /** On its way out (fading, no longer taking input). */
   closing?: boolean;
   initialQuery?: string;
-  /** The search for `?query`: it may `show` what it has so far, as each source answers, before it resolves. */
+  /** The search over what is typed: it may `show` what it has so far, as each source answers, before it resolves. Its results are listed in `tabs`. */
   search?: (text: string, show: (items: PaletteItem[]) => void) => Promise<PaletteItem[] | void>;
-  /** Groups of `items` that `?query` matches too, listed before what `search` finds (open windows). */
-  searchGroups?: string[];
-  /** Shown in the footer while searching, e.g. "3,836 sessions indexed". */
+  /**
+   * Tabs under the field (the command palette): the first lists `items`, the others what
+   * `search` finds, by group. Until one is picked, the first that has something is shown; ⇥ moves on.
+   */
+  tabs?: readonly PaletteTab[];
+  /** The tab it opens on (⇧⌘F: past sessions). */
+  initialTab?: string;
+  /** Shown in the footer of a palette with tabs, e.g. "3,836 sessions indexed". */
   searchStatus?: SearchStatus | null;
   /** Extra items computed from the raw query (e.g. "Open <url>"), listed first. */
   dynamic?: (query: string) => PaletteItem[];
@@ -129,9 +145,12 @@ export function Palette({
   // The row whose actions are open, and its ⋯ (the menu's anchor).
   const [acting, setActing] = useState<PaletteItem | null>(null);
   const more = useRef<HTMLElement | null>(null);
-  // Prefixes only where they mean something: ? with a search, > and @ with their groups.
-  const searching = !!search && query.startsWith(SEARCH_PREFIX);
-  const searchText = searching ? query.slice(1).trim() : "";
+  // What is typed is searched too, unless it starts with a prefix of the palette's own (> @ :).
+  const tabbed = !!tabs?.length;
+  const prefixed = !!PREFIX[query[0] ?? ""] || query.startsWith(LINE_PREFIX);
+  const searchText = tabbed && search && !prefixed ? query.trim() : "";
+  // The tab the user picked (kept while they type on, dropped when the field is cleared).
+  const [chosen, setChosen] = useState<string | null>(initialTab ?? null);
 
   useEffect(() => input.current?.focus(), []);
   // Leaving, it gives focus back at once (it's no longer taking input while it fades).
@@ -141,12 +160,11 @@ export function Palette({
     if (closing && (!at || at === document.body || box.current?.contains(at))) before.current?.focus?.();
   }, [closing]);
 
-  // Debounced transcript search; stale responses are dropped. The last results stay
+  // Debounced search; stale responses are dropped. The last results stay
   // until the next ones arrive, so the list doesn't collapse with every key.
   const [pending, setPending] = useState(false);
   useEffect(() => {
-    if (!searching || !search) return (setFound(null), setPending(false));
-    if (!searchText) return (setFound([]), setPending(false));
+    if (!search || searchText.length < SEARCH_MIN) return (setFound(null), setPending(false));
     setPending(true);
     let live = true;
     const t = setTimeout(() => {
@@ -160,24 +178,13 @@ export function Palette({
       live = false;
       clearTimeout(t);
     };
-  }, [searching, searchText, search]);
+  }, [searchText, search]);
+  useEffect(() => {
+    if (!query.trim()) setChosen(null);
+  }, [query]);
 
-  // `own`: how many results are the items' and dynamic's, not the fallback's.
-  const [results, own] = useMemo((): [PaletteItem[], number] => {
-    if (searching) {
-      const q = searchText.toLowerCase();
-      const here = q
-        ? items
-            .filter((it) => searchGroups.includes(it.group))
-            .map((it) => ({ it, s: score(it.meta ? `${it.label} ${it.meta}` : it.label, q) }))
-            .filter((x) => x.s > 0)
-            .sort((a, b) => b.s - a.s)
-            .slice(0, 8)
-            .map((x) => x.it)
-        : [];
-      const xs = [...here, ...(found ?? [])];
-      return [xs, xs.length];
-    }
+  // The palette's own items: `own` is how many are the items' and dynamic's, not the fallback's.
+  const [local, own] = useMemo((): [PaletteItem[], number] => {
     const extra = dynamic?.(query) ?? [];
     const prefixed = PREFIX[query[0] ?? ""];
     const group = prefixed && items.some((it) => it.group === prefixed) ? prefixed : undefined;
@@ -196,12 +203,23 @@ export function Palette({
       .slice(0, 50)
       .map((x) => x.it);
     return [[...extra, ...matched, ...(fallback?.(query) ?? [])], extra.length + matched.length];
-  }, [items, query, recent, searching, searchText, searchGroups, found, dynamic, fallback, groups]);
+  }, [items, query, recent, dynamic, fallback, groups]);
+
+  // Each tab's rows; the one shown is the picked one, else the first with something in it.
+  const perTab = useMemo(() => (tabs ?? []).map((t) => (t.groups ? (found ?? []).filter((it) => t.groups!.includes(it.group)) : local)), [tabs, found, local]);
+  const tabIndex = tabbed ? Math.max(0, chosen ? tabs!.findIndex((t) => t.id === chosen) : perTab.findIndex((r) => r.length > 0)) : 0;
+  const tab = tabs?.[tabIndex];
+  const results = tabbed ? perTab[tabIndex]! : local;
+  const pickTab = (i: number) => {
+    const n = tabs!.length;
+    setChosen(tabs![((i % n) + n) % n]!.id);
+    input.current?.focus();
+  };
 
   // The highlighted row: the first for a new query; once moved, the same item while results arrive above it.
   const moved = useRef<string | null>(null);
   const pick = (i: number) => (setActive(i), (moved.current = results[i]?.id ?? null));
-  useEffect(() => ((moved.current = null), setActive(0)), [query]);
+  useEffect(() => ((moved.current = null), setActive(0)), [query, tabIndex]);
   useEffect(() => {
     if (!moved.current) return;
     const i = results.findIndex((it) => it.id === moved.current);
@@ -222,17 +240,17 @@ export function Palette({
     (alt && it.runAlt ? it.runAlt : it.run)();
   };
 
-  const empty = searching
-    ? searchText
-      ? found === null || pending
+  const empty = tab?.groups
+    ? searchText.length < SEARCH_MIN
+      ? (tab.hint ?? "Type to search.")
+      : found === null || pending
         ? "Searching…"
-        : "Nothing matches."
-      : 'Search open windows and past Claude Code and Codex sessions. "Phrases" and -exclusions work.'
+        : `Nothing in ${tab.label} matches.`
     : typeof emptyText === "function"
       ? emptyText(query.trim())
-      : (emptyText ?? "Nothing matches. Type ? to search past agent sessions.");
+      : (emptyText ?? "Nothing matches.");
   // Only the fallback's rows for a typed query: say so above them.
-  const onlyFallback = !searching && own === 0 && results.length > 0 && !!query.trim() && !!emptyText;
+  const onlyFallback = !tab?.groups && own === 0 && results.length > 0 && !!query.trim() && !!emptyText;
 
   // A combobox over a listbox: scripts and VoiceOver find `option "New Terminal"`, and the highlighted one is selected.
   const id = useId();
@@ -274,7 +292,7 @@ export function Palette({
   };
   return (
     <div className="palette-backdrop" onMouseDown={onClose} inert={closing || undefined}>
-      <div ref={box} className={`palette ${searching ? "searching" : ""}`} data-sheet data-motion="pop" data-closing={closing || undefined} role="dialog" aria-label={label ?? placeholder} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} className={`palette ${tabbed ? "tabbed" : ""}`} data-sheet data-motion="pop" data-closing={closing || undefined} role="dialog" aria-label={label ?? placeholder} onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={input}
           className="palette-input"
@@ -288,6 +306,7 @@ export function Palette({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
+            else if (e.key === "Tab" && tabbed) (e.preventDefault(), pickTab(tabIndex + (e.shiftKey ? -1 : 1)));
             else if (e.key === "ArrowDown") (e.preventDefault(), (byKey.current = true), pick(Math.min(active + 1, results.length - 1)));
             else if (e.key === "ArrowUp") (e.preventDefault(), (byKey.current = true), pick(Math.max(active - 1, 0)));
             // ⌃↵: the row's actions, as a Control-click would.
@@ -296,6 +315,18 @@ export function Palette({
             else if (e.key === "Enter") (e.preventDefault(), run(results[active], e.metaKey));
           }}
         />
+        {tabbed && (
+          // Clicking a tab leaves the focus in the field, so typing goes on.
+          <div className="palette-tabs" onMouseDown={(e) => e.preventDefault()}>
+            <Tabs
+              label="Show"
+              value={tab!.id}
+              onChange={(id) => pickTab(tabs!.findIndex((t) => t.id === id))}
+              items={tabs!.map((t, i) => ({ id: t.id, label: t.label, badge: query.trim() ? perTab[i]!.length : undefined }))}
+            />
+            {pending && <span className="palette-pending">Searching…</span>}
+          </div>
+        )}
         <ul ref={list} className="palette-list" id={`${id}-list`} role="listbox" aria-label={label ?? placeholder}>
           {onlyFallback && (
             <li className="palette-empty" role="presentation">
@@ -303,25 +334,36 @@ export function Palette({
             </li>
           )}
           {results.map((it, i) => (
-            <Fragment key={it.id}>
-            {/* Search mixes kinds: each kind under its name. */}
-            {searching && results[i - 1]?.group !== it.group && (
-              <li className="palette-heading" role="presentation">
-                {HEADING[it.group] ?? it.group}
-              </li>
-            )}
             <li
+              key={it.id}
               id={optionId(i)}
               role="option"
               aria-selected={i === active}
               aria-label={it.label}
               aria-description={it.meta ?? (it.group || undefined)}
-              className={`${i === active ? "on" : ""} ${it.meta ? "rich" : ""}`}
+              className={`${i === active ? "on" : ""} ${it.meta && !tabbed ? "rich" : ""} ${tab?.passages && it.snippet ? "rich" : ""}`}
               onMouseEnter={() => ((byKey.current = false), pick(i))}
               onClick={(e) => run(it, e.metaKey)}
               onContextMenu={it.actions && ((e) => (e.preventDefault(), openActions(i)))}
             >
-              {it.meta ? (
+              {tab?.groups ? (
+                // What search found: one line (a passage under it in Sessions), the where at the end.
+                <>
+                  {it.icon && <span className="palette-icon">{iconNode(it.icon, ICON.row)}</span>}
+                  <div className="palette-hit">
+                    <div className="palette-hit-top">
+                      <span className="palette-label">{it.label}</span>
+                      {it.snippet && !tab.passages && <Highlight className="palette-inline" text={it.snippet} />}
+                      {it.meta && <span className="palette-meta">{it.meta}</span>}
+                    </div>
+                    {it.snippet && tab.passages && (
+                      <div className="palette-snippet">
+                        <Highlight text={it.snippet} />
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : it.meta && !tabbed ? (
                 <>
                 {it.icon && <span className="palette-icon">{iconNode(it.icon, ICON.row)}</span>}
                 <div className="palette-hit">
@@ -342,12 +384,12 @@ export function Palette({
                   <span className="palette-group">{!groups || results[i - 1]?.group !== it.group ? it.group : ""}</span>
                   {it.icon && <span className="palette-icon">{iconNode(it.icon, ICON.row)}</span>}
                   <span className="palette-label">{it.label}</span>
+                  {it.meta && <span className="palette-meta">{it.meta}</span>}
                   {it.hint && <kbd>{it.hint}</kbd>}
                   {it.actions && <IconButton className="palette-more" icon="dots-three" size="sm" label="More" tabIndex={-1} onClick={(e) => (e.stopPropagation(), openActions(i))} />}
                 </>
               )}
             </li>
-            </Fragment>
           ))}
           {results.length === 0 && (
             <li className="palette-empty" role="presentation">
@@ -363,25 +405,24 @@ export function Palette({
                 <Keys k="↑↓" /> move
               </span>
               <span>
-                <Keys k="↵" /> {searching ? "open" : "run"}
+                <Keys k="↵" /> {tab?.groups ? "open" : "run"}
               </span>
-              {searching ? (
+              {tabbed && (
+                <span>
+                  <Keys k="⇥" /> next tab
+                </span>
+              )}
+              <span>
+                <Keys k="&gt;" /> commands
+              </span>
+              <span>
+                <Keys k="@" /> windows
+              </span>
+              {tabbed && (
                 <span className="palette-status">
                   <IndexRing status={searchStatus ?? null} />
                   {searchStatus ? `${searchStatus.sessions.toLocaleString()} session${searchStatus.sessions === 1 ? "" : "s"} indexed` : ""}
                 </span>
-              ) : (
-                <>
-                  <span>
-                    <Keys k="&gt;" /> commands
-                  </span>
-                  <span>
-                    <Keys k="@" /> sessions
-                  </span>
-                  <span>
-                    <Keys k="?" /> search
-                  </span>
-                </>
               )}
             </>
           )}

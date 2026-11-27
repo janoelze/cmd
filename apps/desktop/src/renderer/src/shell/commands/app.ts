@@ -6,7 +6,6 @@ import { cmd } from "../../lib/bridge.ts";
 import { getState } from "../../lib/store.ts";
 import { showSetup } from "../../onboarding/Onboarding.tsx";
 import { restartCore } from "../coreHealth.ts";
-import { SEARCH_PREFIX } from "../Palette.tsx";
 import { openSheet, toggleSheet } from "../sheets.ts";
 import { APP_VERSION, RELEASES } from "../WhatsNew.tsx";
 import { registerCommands } from "./registry.ts";
@@ -28,8 +27,8 @@ registerCommands({
   "file.openSettingsFile": { run: () => cmd.openSettingsFile(getState().settings.path) },
   "file.closeWindow": { run: () => cmd.closeWindow() },
   "view.palette": { run: () => toggleSheet({ kind: "palette", query: "" }) },
-  // The palette in search mode (docs/33): `?` typed for you; backspace it for commands.
-  "view.search": { run: () => toggleSheet({ kind: "palette", query: SEARCH_PREFIX }, (s) => s.kind === "palette" && s.query === SEARCH_PREFIX) },
+  // The palette on its Sessions tab (docs/33): what is typed searches past sessions, ⇥ the other tabs.
+  "view.search": { run: () => toggleSheet({ kind: "palette", query: "", tab: "sessions" }, (s) => s.kind === "palette" && s.tab === "sessions") },
   "help.docs": { run: () => cmd.openDocs() },
   "help.feedback": { run: () => openSheet({ kind: "feedback" }) },
   "help.whatsNew": { run: () => openSheet({ kind: "whatsNew", releases: RELEASES.filter((r) => compareVersions(r.version, APP_VERSION) <= 0) }) },

@@ -31,11 +31,11 @@ import { homeOf, rowMenu, terminalMenu } from "./menus.ts";
 import { NewPicker } from "./NewPicker.tsx";
 import { openItems } from "./newItems.ts";
 import { useDock, useNotifications } from "./notifications.ts";
-import { Palette, SEARCH_PREFIX } from "./Palette.tsx";
+import { Palette } from "./Palette.tsx";
 import { finishQuick, quickItems } from "./quick/quick.ts";
 import { pluginItems } from "../plugins/commands.ts";
 import { QuickSheet } from "./quick/QuickSheet.tsx";
-import { actionItems, commandItems, lineItems, searchAll, SEARCH_GROUPS, usePaletteActions, windowItems } from "./palette.ts";
+import { actionItems, commandItems, lineItems, PALETTE_TABS, searchAll, usePaletteActions, windowItems } from "./palette.ts";
 import { useSelectionFollows } from "./selection.ts";
 import { closeSheet, openSheet, useSheet } from "./sheets.ts";
 import { BootSheet, useBootReport } from "./BootSheet.tsx";
@@ -101,7 +101,7 @@ export function App() {
   const waiting = useMemo(() => workspaceAttention(all), [all.agents, all.panes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The palette and pickers fade out when they close (the last query and items stay meanwhile).
-  const palette: string | false = sheet?.kind === "palette" ? sheet.query : false;
+  const palette: { query: string; tab?: string } | false = sheet?.kind === "palette" ? sheet : false;
   const picker = sheet?.kind === "picker" ? sheet.picker : null;
   const paletteActions = usePaletteActions(palette !== false);
   const pickerProps = usePickers(picker, closeSheet);
@@ -196,10 +196,11 @@ export function App() {
           recent={recent}
           onRun={(id) => setRecent((r) => [id, ...r.filter((x) => x !== id)].slice(0, 20))}
           onClose={closeSheet}
-          key={shownPalette.value === SEARCH_PREFIX ? "search" : "commands"}
-          initialQuery={shownPalette.value}
+          key={shownPalette.value.tab ?? "commands"}
+          initialQuery={shownPalette.value.query}
+          initialTab={shownPalette.value.tab}
           search={searchAll}
-          searchGroups={SEARCH_GROUPS}
+          tabs={PALETTE_TABS}
           searchStatus={s.search}
         />
       )}

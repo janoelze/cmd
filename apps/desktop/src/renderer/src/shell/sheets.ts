@@ -11,8 +11,8 @@ import type { QuickPending } from "./quick/quick.ts";
 import type { Picker } from "./workspaces.tsx";
 
 export type Sheet =
-  /** The palette, with what is typed in it ("?" for search, docs/33). */
-  | { kind: "palette"; query: string }
+  /** The palette, with what is typed in it, on a tab of its own (Sessions for ⇧⌘F, docs/33). */
+  | { kind: "palette"; query: string; tab?: string }
   | { kind: "picker"; picker: Picker }
   /** Onboarding (onboarding/Onboarding.tsx), at these steps. */
   | { kind: "setup"; ids: readonly string[] }
