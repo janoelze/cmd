@@ -946,7 +946,7 @@ export const TOKENS: readonly TokenInfo[] = [
   {
     "name": "--sheet-radius",
     "value": "var(--window-radius)",
-    "description": "Sheets look like windows: their corners, outline and the same shadow, higher (4× the windows' elevation, at most 6)."
+    "description": "Sheets look like windows: their corners, outline, the selected window's ring while focused, and the shadow of a window being moved (the windows' elevation, lifted 1.5)."
   },
   {
     "name": "--sheet-edge-width",
@@ -958,7 +958,7 @@ export const TOKENS: readonly TokenInfo[] = [
   },
   {
     "name": "--sheet-elev",
-    "value": "min(6, calc(var(--window-elevation) * 4))"
+    "value": "calc(var(--window-elevation) + 1.5)"
   },
   {
     "name": "--sheet-sh",

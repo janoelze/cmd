@@ -113,7 +113,7 @@
   },
   "sheet": {
     "radius": {
-      "$description": "Sheets look like windows: their corners, outline and the same shadow, higher (4× the windows' elevation, at most 6).",
+      "$description": "Sheets look like windows: their corners, outline, the selected window's ring while focused, and the shadow of a window being moved (the windows' elevation, lifted 1.5).",
       "$value": "{window.radius}"
     },
     "edge": {
@@ -125,7 +125,7 @@
       }
     },
     "elev": {
-      "$value": "min(6, calc(var(--window-elevation) * 4))",
+      "$value": "calc(var(--window-elevation) + 1.5)",
       "$extensions": {
         "org.cmd.css": true
       }

@@ -217,11 +217,11 @@
   --toolbar-bg: var(--window-bar-bg);
   /* Text fields in the toolbar: recessed into it (its colour toward --scrim), outlined in --window-edge. */
   --toolbar-field-bg: color-mix(in oklab, var(--scrim) 14%, var(--toolbar-bg));
-  /* Sheets look like windows: their corners, outline and the same shadow, higher (4× the windows' elevation, at most 6). */
+  /* Sheets look like windows: their corners, outline, the selected window's ring while focused, and the shadow of a window being moved (the windows' elevation, lifted 1.5). */
   --sheet-radius: var(--window-radius);
   --sheet-edge-width: var(--window-outline);
   --sheet-edge: var(--window-edge);
-  --sheet-elev: min(6, calc(var(--window-elevation) * 4));
+  --sheet-elev: calc(var(--window-elevation) + 1.5);
   --sheet-sh: color-mix(in oklab, var(--shadow) 85%, var(--bg));
   --sheet-shadow: 0 calc(0.5px * var(--sheet-elev)) calc(1px * var(--sheet-elev)) color-mix(in srgb, var(--sheet-sh) 36%, transparent), 0 calc(1px * var(--sheet-elev)) calc(2px * var(--sheet-elev)) color-mix(in srgb, var(--sheet-sh) 30%, transparent), 0 calc(2px * var(--sheet-elev)) calc(4px * var(--sheet-elev)) color-mix(in srgb, var(--sheet-sh) 24%, transparent), 0 calc(4px * var(--sheet-elev)) calc(8px * var(--sheet-elev)) calc(-1px * var(--sheet-elev)) color-mix(in srgb, var(--sheet-sh) 20%, transparent), 0 calc(8px * var(--sheet-elev)) calc(16px * var(--sheet-elev)) calc(-2px * var(--sheet-elev)) color-mix(in srgb, var(--sheet-sh) 16%, transparent);
   /* The title bar's band in a window of its own (Settings): where the traffic lights sit, drawn by the page under them (TitleBand). 28px off macOS (the app's styles.css). */
