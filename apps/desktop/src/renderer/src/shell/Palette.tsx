@@ -89,6 +89,7 @@ export function Palette({
   search,
   tabs,
   initialTab,
+  onTab,
   searchStatus,
   dynamic,
   fallback,
@@ -113,8 +114,10 @@ export function Palette({
    * `search` finds, by group. Until one is picked, the first that has something is shown; ⇥ moves on.
    */
   tabs?: readonly PaletteTab[];
-  /** The tab it opens on (⇧⌘F: past sessions). */
+  /** The tab it opens on (⇧⌘F: past sessions; else the one picked last time). */
   initialTab?: string;
+  /** A tab was picked (App remembers it for the next time it opens). */
+  onTab?: (id: string) => void;
   /** Shown in the footer of a palette with tabs, e.g. "3,836 sessions indexed". */
   searchStatus?: SearchStatus | null;
   /** Extra items computed from the raw query (e.g. "Open <url>"), listed first. */
@@ -149,7 +152,7 @@ export function Palette({
   const tabbed = !!tabs?.length;
   const prefixed = !!PREFIX[query[0] ?? ""] || query.startsWith(LINE_PREFIX);
   const searchText = tabbed && search && !prefixed ? query.trim() : "";
-  // The tab the user picked (kept while they type on, dropped when the field is cleared).
+  // The tab the user picked, kept across searches (and, through onTab, across openings).
   const [chosen, setChosen] = useState<string | null>(initialTab ?? null);
 
   useEffect(() => input.current?.focus(), []);
@@ -179,9 +182,6 @@ export function Palette({
       clearTimeout(t);
     };
   }, [searchText, search]);
-  useEffect(() => {
-    if (!query.trim()) setChosen(null);
-  }, [query]);
 
   // The palette's own items: `own` is how many are the items' and dynamic's, not the fallback's.
   const [local, own] = useMemo((): [PaletteItem[], number] => {
@@ -212,7 +212,9 @@ export function Palette({
   const results = tabbed ? perTab[tabIndex]! : local;
   const pickTab = (i: number) => {
     const n = tabs!.length;
-    setChosen(tabs![((i % n) + n) % n]!.id);
+    const id = tabs![((i % n) + n) % n]!.id;
+    setChosen(id);
+    onTab?.(id);
     input.current?.focus();
   };
 

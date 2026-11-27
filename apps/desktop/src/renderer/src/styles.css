@@ -680,6 +680,8 @@ kbd {
 
 /* The command palette's tabs (Commands, Files, Sessions, History): one width, whichever is shown. */
 .palette.tabbed { width: min(720px, calc(100vw - 32px)); }
+/* One height whatever a tab lists, so switching tabs or results arriving never moves the footer. */
+.palette.tabbed .palette-list { height: min(50vh, 420px); }
 .palette-tabs { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1-5) var(--space-1-5) 0; }
 .palette-pending { margin-left: auto; padding-right: var(--space-2); font-size: var(--text-xs); color: var(--text-dim); }
 /* What search found, as a table: every row's cells on the list's columns (subgrid), so the

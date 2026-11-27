@@ -86,6 +86,7 @@ export function App() {
   const [sidebarWidth] = usePersisted<number | null>("sidebar.width", null);
   const [zoom] = usePersisted("terminal.zoom", 0);
   const [recent, setRecent] = usePersisted<string[]>("palette.recent", []);
+  const [paletteTab, setPaletteTab] = usePersisted<string | null>("palette.tab", null);
   useEffect(() => terminals.setZoom(zoom), [zoom]);
 
   useRemoteNotifications();
@@ -198,7 +199,8 @@ export function App() {
           onClose={closeSheet}
           key={shownPalette.value.tab ?? "commands"}
           initialQuery={shownPalette.value.query}
-          initialTab={shownPalette.value.tab}
+          initialTab={shownPalette.value.tab ?? paletteTab ?? undefined}
+          onTab={setPaletteTab}
           search={searchAll}
           tabs={PALETTE_TABS}
           searchStatus={s.search}
