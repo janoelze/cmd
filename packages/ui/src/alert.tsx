@@ -5,7 +5,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { Checkbox } from "./choice.tsx";
-import { ICON, iconNode, type IconLike } from "./icon.tsx";
+import { iconNode, type IconLike } from "./icon.tsx";
 import { Dialog } from "./overlay.tsx";
 
 /** What an alert is about: something to know, something to weigh, or something that can't be undone or went wrong. */
@@ -75,11 +75,10 @@ export function AlertDialog<V extends string = string>({
       open={open}
       onClose={() => esc != null && onAnswer(esc)}
       dismissable={esc != null}
-      width={400}
+      width={420}
       position="center"
       className="ui-alert"
       label={typeof title === "string" ? title : undefined}
-      aside={check && <Checkbox checked={!!checked} onChange={(v) => onCheck?.(v)}>{check.label}</Checkbox>}
       actions={buttons.map((b) => (
         <Button key={b.value} variant={b === primary ? (tone === "danger" ? "danger" : "primary") : undefined} data-destructive={b.destructive || undefined} autoFocus={b === primary} onClick={() => onAnswer(b.value)}>
           {b.label}
@@ -87,13 +86,20 @@ export function AlertDialog<V extends string = string>({
       ))}
     >
       <div className="ui-alert-main" data-tone={tone}>
-        <span className="ui-alert-icon">{iconNode(icon ?? TONE_ICON[tone], ICON.feature, "fill")}</span>
-        <div className="ui-alert-text">
-          <div className="ui-alert-title">{title}</div>
-          {detail && <div className="ui-alert-detail">{detail}</div>}
+        <span className="ui-alert-badge">{iconNode(icon ?? TONE_ICON[tone], 18, "fill")}</span>
+        <div className="ui-alert-column">
+          <div className="ui-alert-text">
+            <div className="ui-alert-title">{title}</div>
+            {detail && <div className="ui-alert-detail">{detail}</div>}
+          </div>
+          {preview != null && <pre className="ui-alert-preview">{preview}</pre>}
+          {check && (
+            <Checkbox checked={!!checked} onChange={(v) => onCheck?.(v)}>
+              {check.label}
+            </Checkbox>
+          )}
         </div>
       </div>
-      {preview != null && <pre className="ui-alert-preview">{preview}</pre>}
     </Dialog>
   );
 }

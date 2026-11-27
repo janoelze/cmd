@@ -89,7 +89,8 @@ export const UpdateReady = () => (
 export const OpenLink = () => (
   <Shown
     title="Open this link in Safari?"
-    detail="https://example.com/download/setup.pkg came from a terminal's output."
+    detail="It came from a terminal's output."
+    preview="https://example.com/download/setup.pkg"
     check={{ label: "Don't ask for example.com" }}
     buttons={[
       { value: "cancel", label: "Cancel" },
