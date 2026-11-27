@@ -946,7 +946,7 @@ export const TOKENS: readonly TokenInfo[] = [
   {
     "name": "--sheet-radius",
     "value": "var(--window-radius)",
-    "description": "Sheets look like windows: their corners, outline, the selected window's ring while focused, and the shadow of a window being moved (the windows' elevation, lifted 1.5)."
+    "description": "Sheets look like windows: their corners, the unselected window's outline, and the shadow of a window being moved (the windows' elevation, lifted 1.5)."
   },
   {
     "name": "--sheet-edge-width",
