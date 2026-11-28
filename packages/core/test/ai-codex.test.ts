@@ -263,7 +263,7 @@ describe("reading what codex says", () => {
     fs.mkdirSync(bin, { recursive: true });
     fs.writeFileSync(path.join(bin, "codex"), "#!/bin/sh\n", { mode: 0o755 });
     expect(findCodex({ PATH: bin }, dir)).toBe(path.join(bin, "codex"));
-    expect(findCodex({ PATH: path.dirname(FAKE) }, dir)).not.toContain(path.dirname(FAKE)); // only a file named codex
+    expect(findCodex({ PATH: path.dirname(FAKE) }, dir) ?? "").not.toContain(path.dirname(FAKE)); // only a file named codex
   });
 });
 

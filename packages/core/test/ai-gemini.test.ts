@@ -130,7 +130,7 @@ describe("agent runs", () => {
     expect(path.basename(x!.cwd)).toBe("gemini");
     expect(fs.readdirSync(x!.cwd).sort()).toEqual([".cmd-ai", ".gemini"]);
     expect(x!.env).toEqual(expect.arrayContaining(["GEMINI_SYSTEM_MD", "GEMINI_CLI_TRUST_WORKSPACE", "NO_BROWSER", "CMD_CALLER_TOKEN", "CMD_SOCKET"]));
-    expect(x!.env.filter((k) => !["GEMINI_SYSTEM_MD", "GEMINI_CLI_TRUST_WORKSPACE", "NO_BROWSER", "CMD_CALLER_TOKEN", "CMD_SOCKET"].includes(k) && !k.startsWith("CMD_LOG"))).toEqual([]);
+    expect(x!.env.filter((k) => !["GEMINI_SYSTEM_MD", "GEMINI_CLI_TRUST_WORKSPACE", "NO_BROWSER", "CMD_CALLER_TOKEN", "CMD_SOCKET"].includes(k) && !k.startsWith("CMD_LOG") && k !== "CMD_USAGE_URL")).toEqual([]);
     expect(x!.env.filter((k) => /PANE/.test(k))).toEqual([]);
     // The per-run files are gone, and the token with them: a late call finds no run.
     expect(fs.existsSync(arg(a, "--admin-policy")!)).toBe(false);
