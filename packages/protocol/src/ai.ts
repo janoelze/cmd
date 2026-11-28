@@ -231,12 +231,12 @@ export const AI_PLAN_SETTINGS = {
   },
   "ai.plan.purposes": {
     title: "Use plans for",
-    placeholder: "cockpit, magic",
+    placeholder: "magic",
     code: true,
     type: "string",
-    default: "cockpit, magic",
+    default: "magic",
     description: "Features that run on your plans; the rest use your key.",
-    details: "Each name covers its parts too: `magic` includes `magic.lab`. Names: `cockpit`, `magic`, `operator`, `agents.summary`, `session.name`, `journal`, `notify`, `actions.describe`, `jam.change`. `*` sends everything.",
+    details: "Each name covers its parts too: `magic` includes `magic.lab`. Names: `magic`, `operator`, `agents.summary`, `session.name`, `journal`, `notify`, `actions.describe`, `jam.change`. `*` sends everything.",
   },
   "ai.plan.fallback": {
     title: "Fall back to my API key",

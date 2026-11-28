@@ -161,7 +161,6 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "actions.run": "never",
   "actions.stop": "never",
   "actions.pin": "never",
-  "cockpit.toggle": "never",
   "plugins.list": "never", // plugins are the Mac's: none reachable from a paired device (protocol plugins.ts)
   "plugins.setEnabled": "never",
   "plugins.reload": "never",
@@ -187,17 +186,12 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "stats.query": "never",
   "stats.queryMany": "never",
   "stats.rebuild": "never",
-  "cockpit.get": "never", // the Cockpit is the Mac's for now (docs/64, phase 5: the phone)
-  "cockpit.send": "never",
-  "cockpit.stop": "never",
-  "cockpit.reset": "never",
-  "cockpit.history": "never",
-  "cockpit.open": "never",
-  "cockpit.direction": "never",
-  "cockpit.setDirection": "never",
-  "cockpit.monitors": "never",
-  "cockpit.unwatch": "never",
-  "cockpit.grants": "never",
+  "operator.get": "never", // the Operator is the Mac's for now (docs/51)
+  "operator.send": "never",
+  "operator.stop": "never",
+  "operator.reset": "never",
+  "operator.history": "never",
+  "operator.open": "never",
   "tools.list": "never",
   "tools.call": "never",
   "approvals.waiting": "never",
@@ -567,7 +561,6 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "search.status":
     case "core.startup": // this Mac's business (its sidebar footer)
     case "workspace.show":
-    case "cockpit.toggle": // to the Mac's app
     case "window.focus":
     case "remote.updated":
     case "remote.pairRequest":
@@ -582,7 +575,7 @@ export function remoteEventVisible(e: CoreEvent, follows: ReadonlySet<string>, w
     case "window.typesChanged":
     case "themes.changed": // the Mac's own themes
     case "stats.changed":
-    case "cockpit.changed":
+    case "operator.changed":
     case "tool.acting": // approvals are answered on this Mac
     case "browser.request": // to the Mac's app windows only
     case "workspace.arrangeRequest":

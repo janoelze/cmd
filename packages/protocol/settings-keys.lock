@@ -38,9 +38,6 @@ canvas.cardZoom
 canvas.maxZoom
 canvas.minZoom
 canvas.minimap
-cockpit.budget
-cockpit.hotkey
-cockpit.wakeups
 data.exclude
 data.keepDays
 data.record.actions

@@ -42,7 +42,6 @@ Or download the `.dmg` from the [latest release](https://github.com/janoelze/cmd
 - **Layouts.** Focus on one window, tile them in a grid, scroll through a strip inspired by [PaperWM](https://github.com/paperwm/PaperWM), or place them on an infinite canvas with a minimap.
 - **Workspaces.** A workspace is a folder you work in, with its own terminals, agents and windows. `cmd .` or ⌘O opens one; switch in place, or give each workspace its own app window (⇧⌘N, or Settings → Windows → Open each workspace in its own window). cmd reopens every window where it was, per display setup: laptop alone, or at the desk.
 - **Agent detection.** Claude Code, Codex, Gemini, Aider and others are recognised in any terminal, even behind wrappers and sandboxes.
-- **The Cockpit.** A window that floats over every app and Space (⇧⌘C, the gauge in the top bar, or a hotkey of your own in Settings → AI & Agents): every workspace and agent at a glance, and a conversation with a manager for your agents. Tell it where the work should go and it keeps the agents moving that way, answers what your direction covers, asks you the rest, and shows each decision with the direction it followed. Drop or paste files to send them along as paths. Needs an AI provider.
 - **Waiting agents first.** Agents waiting for input are listed first, then working, then done. ⌃⌘J jumps to the next one.
 - **Remote access (beta).** Pair a phone or another browser with a QR code and use your terminals and agents on the go, end-to-end encrypted. Through the hosted relay, or straight to your Mac over Tailscale or your own HTTPS address (Settings → Remote Access, `cmd remote setup`).
 - **Terminals keep running.** A background process owns them, so quitting, reloading or updating the app doesn't end them.
@@ -101,7 +100,6 @@ Every shortcut is a menu-bar item. Remap them under Settings → Keyboard Shortc
 | ⌘↩ | focus on the selected window, and back |
 | ⌥⌘+ / ⌥⌘− | strip: make the selected window wider / narrower (a sidebar: the sidebar) |
 | ⌃⌘J | next session that needs you |
-| ⇧⌘C | show or hide the Cockpit |
 | ⌥⌘← / ⌥⌘→, ⌘1–9 | previous / next session, select a session |
 | ⌘W / ⇧⌘W | close the terminal (asks if something runs) / close the window |
 | ⇧⌘T | reopen the last closed window where it was (a terminal comes back in its folder, running nothing) |
@@ -134,8 +132,6 @@ cmd wait <agent…> --any --timeout 50
 cmd kill <agent> --tree
 cmd agents rename <agent> Tours       # name it; <agent> is an id or a name (`cmd send tours "…"`)
 cmd notify "deploy finished"         # marks this terminal inside cmd
-cmd cockpit                          # show or hide the Cockpit; `cmd cockpit "skip flaky tests for now"` tells it something
-cmd cockpit log                      # its conversation; `stop`, `new`, `history`, `open ID`, `direction`
 cmd events                           # NDJSON event stream
 cmd settings                         # list; `set KEY VALUE`, `reset KEY`, `path`
 cmd hooks                            # agent configs and whether cmd's hook is in them; `install`, `remove`

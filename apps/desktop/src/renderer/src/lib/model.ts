@@ -44,7 +44,7 @@ export function inWorkspace(s: State, workspaceId: WorkspaceId = s.workspaceId):
 }
 
 /** What waits in each workspace: something needing you, or done and unseen (for the workspace switcher). */
-export function workspaceAttention(s: Pick<State, "agents" | "panes" | "windows">): Map<WorkspaceId, "needs" | "unseen"> {
+export function workspaceAttention(s: State): Map<WorkspaceId, "needs" | "unseen"> {
   const out = new Map<WorkspaceId, "needs" | "unseen">();
   const mark = (id: WorkspaceId, v: "needs" | "unseen") => out.get(id) !== "needs" && out.set(id, v);
   const all = [...s.agents.values()];
@@ -340,8 +340,7 @@ export function labelOf(r: SidebarRow): string {
   return [f.name, f.kind, f.place].filter(Boolean).join(", ");
 }
 
-/** An agent's status line: what it says it does, else its state ("Done 4m ago"). */
-export function agentStatus(a: Agent, now: number): { text: string; key: string } {
+function agentStatus(a: Agent, now: number): { text: string; key: string } {
   const text = (() => {
     switch (a.state) {
       case "needs_input":

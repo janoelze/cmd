@@ -24,12 +24,11 @@ function Ask({ ask, open, count }: { ask: ToolActivity; open: boolean; count: nu
     once: { label: "Once", detail: "Asks again next time." },
     session: { label: "This Session", detail: a.risky ? `Until ${ask.caller} exits. Risky actions are never allowed for always.` : `Until ${ask.caller} exits.` },
     always: { label: "Always", detail: bySite ? `Kept for ${a.site}${where}. ${settings}` : `Kept for “${permissionOf(a.permission)?.title ?? a.permission}”${where}. ${settings}` },
-    agent: { label: "Until It Ends", detail: `The Cockpit may message ${a.agent ?? "this agent"} without asking until it exits, a day at most. Never to push, deploy, delete or spend: that still asks.` },
   };
   return (
     <ApprovalSheet<ApprovalScope, string>
       open={open}
-      who={{ icon: ask.callerKind === "cockpit" ? "gauge" : "terminal-window", name: ask.caller, context: workspace ?? undefined }}
+      who={{ icon: ask.callerKind === "operator" ? "brain" : "terminal-window", name: ask.caller, context: workspace ?? undefined }}
       title={a.title}
       why={ask.why !== ask.tool ? ask.why : undefined}
       exact={a.exact || undefined}

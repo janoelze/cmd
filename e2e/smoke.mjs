@@ -264,7 +264,6 @@ const SCENARIOS = {
   "plugin-store": [],
   "theme-store": [],
   "app-window": [],
-  cockpit: [],
   workers: [],
 };
 const failures = [];
@@ -2987,49 +2986,6 @@ await scenario("app-window", async () => {
   // Playwright still waits for the navigation the app refused (every locator would, in the scenarios after this one); a
   // same-document one ends that wait.
   await win.evaluate(() => history.replaceState(history.state, "", location.href));
-});
-
-// The Cockpit (docs/64): ⇧⌘C (View → Show Cockpit), the top bar's button and `cmd cockpit` show and
-// hide its panel; it lists the workspaces, and a click on one brings that workspace's app window forward.
-await scenario("cockpit", async () => {
-  const shown = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.getTitle() === "Cockpit" && w.isVisible()));
-  const pressed = () => win.locator(".topbar-trail button[aria-label$='Cockpit']").getAttribute("aria-pressed");
-  check(!(await shown()), "the Cockpit starts hidden");
-  const opened = app.waitForEvent("window");
-  await menu("cockpit.toggle");
-  const cp = await opened;
-  cp.on("pageerror", (e) => console.log("cockpit pageerror:", e.message));
-  check(await until(shown), "View → Show Cockpit shows it");
-  check((await until(pressed, (v) => v === "true", 5000)) === "true", "the top bar's button is pressed while it shows");
-  await cp.waitForSelector(".ui-list-section .ui-list-row");
-  const names = await until(() => cp.locator(".ui-list-row-name").allTextContents(), (n) => n.includes("Home"), 5000);
-  check(names.includes("Home"), `it lists the workspaces (${names.join(", ")})`);
-  // No AI model (the e2e core has no keys): the composer says so, and sending opens Settings → AI & Agents instead of failing.
-  if (!(await win.evaluate(() => window.cmd.call("ai.status", {}).then((a) => a.ready)))) {
-    await cp.waitForSelector(".ui-chat-composer .ui-callout");
-    const said = await cp.locator(".ui-chat-composer .ui-callout").textContent();
-    check(/needs an AI model/.test(said), `without AI the composer says how to set it up (${said})`);
-    const settings = app.waitForEvent("window", { timeout: 10_000 }).catch(() => null);
-    await cp.locator(".ui-chat-composer textarea").fill("where are we?");
-    await cp.locator(".ui-chat-composer textarea").press("Enter");
-    const sw = await settings;
-    check(!!sw && /settings\.html/.test(sw.url()) && (await shown()), "sending without AI opens Settings, the Cockpit stays");
-    if (sw) await sw.close().catch(() => {});
-  }
-  await cp.locator(".ui-list-row", { has: cp.getByText("Home", { exact: true }) }).click();
-  const front = await until(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.getTitle() ?? null), (t) => t && t !== "Cockpit", 5000);
-  check(front && front !== "Cockpit" && (await shown()), `a click on a workspace brings its app window forward, the Cockpit stays (${front})`);
-  // `cmd cockpit`: the core's cockpit.toggle event; with an app window in front, it brings the Cockpit forward…
-  await win.evaluate(() => window.cmd.call("cockpit.toggle", {}));
-  check(await until(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.getTitle()), (t) => t === "Cockpit", 5000), "cmd cockpit brings it forward");
-  // …and hides it once it is.
-  await win.evaluate(() => window.cmd.call("cockpit.toggle", {}));
-  check(!(await until(shown, (v) => !v, 5000)), "cmd cockpit hides it when it's in front");
-  check((await until(pressed, (v) => v === "false", 5000)) === "false", "the top bar's button is released");
-  await win.locator(".topbar-trail button[aria-label$='Cockpit']").click();
-  check(await until(shown), "the top bar's button shows it again");
-  await menu("cockpit.toggle");
-  check(!(await until(shown, (v) => !v, 5000)), "⇧⌘C hides it");
 });
 
 // Claude's workers (docs/66), from real hook events: e2e/fake-workers.mjs in a terminal sends a host's

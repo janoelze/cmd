@@ -19,7 +19,7 @@
   --pad-y: 8px; /* to the top and bottom edges */
 }
 /* Outside macOS the window has its own frame: no traffic-light area to keep free (--titlebar-h is a token). */
-.platform-other { --titlebar-h: 28px; --topbar-h: 36px; --titlebar-lights: 0px; }
+.platform-other { --titlebar-h: 28px; --topbar-h: 36px; }
 
 html, body, #root { height: 100%; margin: 0; }
 

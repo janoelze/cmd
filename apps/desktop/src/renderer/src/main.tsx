@@ -6,7 +6,6 @@ import "@cmd/ui/ui.css";
 import "./styles.css";
 import "./windows/builtin.tsx"; // built-in window views (browser, files, text)
 import "./shell/commands/index.ts"; // the app's commands
-import "./shell/board/arrange.ts"; // the board's side of workspace.arrange (agents' and the Cockpit's arrange tool)
 import "./lib/presence.ts"; // focus time stops while cmd is in the background (docs/49)
 import { startPlugins } from "./plugins/app.ts";
 import { followUserThemes } from "./lib/user-themes.ts";

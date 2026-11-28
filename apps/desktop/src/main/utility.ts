@@ -1,14 +1,11 @@
 // Utility windows: one native Settings window (⌘,), like a macOS app's: a sidebar
 // of categories, drawn like the main window's; in dev builds, the Workbench. Each
-// has its own page and bundle (renderer/<page>.html). The Cockpit is one too, a panel of its
-// own (cockpit.ts).
+// has its own page and bundle (renderer/<page>.html).
 
 import path from "node:path";
 import { app, autoUpdater, BrowserWindow } from "electron";
 import { SETTINGS_TITLEBAR_HEIGHT, trafficLights } from "../shared/chrome.ts";
 import { savedAppearance, themeQuery } from "./appearance.ts";
-import { isCockpit } from "./cockpit.ts";
-export { startCockpit, toggleCockpit } from "./cockpit.ts";
 
 const here = import.meta.dirname; // apps/desktop/out/main
 
@@ -20,8 +17,8 @@ autoUpdater.on("before-quit-for-update", () => (quitting = true));
 const utility = new Map<UtilityPage, BrowserWindow>();
 export const utilityWindow = (page: UtilityPage) => utility.get(page);
 export const isSettings = (w: BrowserWindow | null | undefined) => !!w && w === utility.get("settings");
-/** Settings, the Workbench or the Cockpit: not an app window. */
-export const isUtility = (w: BrowserWindow | null | undefined) => !!w && ([...utility.values()].includes(w) || isCockpit(w));
+/** Settings or the Workbench: not an app window. */
+export const isUtility = (w: BrowserWindow | null | undefined) => !!w && [...utility.values()].includes(w);
 
 /** at: a page inside the window to show (Settings: "remote", "remote/pair"); focus: an entry on it to bring into view (Settings: a plugin's or theme's id). */
 export function openUtility(page: UtilityPage, o: { title: string; width: number; height: number; minWidth: number; minHeight: number }, at?: string, focus?: string): BrowserWindow {

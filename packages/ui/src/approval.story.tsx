@@ -80,10 +80,10 @@ export const Risky = () => (
   />
 );
 
-/** The Cockpit editing a file: the diff is what would happen. */
+/** The Operator editing a file: the diff is what would happen. */
 export const Edit = () => (
   <ApprovalSheet
-    who={{ icon: "gauge", name: "Cockpit", context: "demo" }}
+    who={{ icon: "brain", name: "Operator", context: "demo" }}
     title="Edit vite.config.ts"
     why="Moving the dev server to port 5180"
     exact={<Diff lines={["@@ line 4", "  server: {", "-    port: 5173,", "+    port: 5180,", "  },"]} />}

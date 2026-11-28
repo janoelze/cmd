@@ -976,12 +976,6 @@ export const TOKENS: readonly TokenInfo[] = [
     "description": "The title bar's band in a window of its own (Settings): where the traffic lights sit, drawn by the page under them (TitleBand). 28px off macOS (the app's styles.css)."
   },
   {
-    "name": "--titlebar-lights",
-    "type": "dimension",
-    "value": "72px",
-    "description": "Room for the traffic lights at the start of a window's own title bar (WindowToolbar titleBar, the Cockpit): its items start after it. 0 off macOS (the app's styles.css)."
-  },
-  {
     "name": "--ease",
     "type": "cubicBezier",
     "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",

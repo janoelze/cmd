@@ -10,7 +10,7 @@ import { actionsFeature } from "../actions/feature.ts";
 import { quickFeature } from "../quick/feature.ts";
 import { statsFeature } from "../stats/feature.ts";
 import { usageFeature } from "../data/sources/usage.ts";
-import { cockpitFeature } from "../cockpit/feature.ts";
+import { operatorFeature } from "../operator/feature.ts";
 import { toolsFeature } from "../tools/feature.ts";
 import { pluginsFeature } from "../plugins/feature.ts";
 import { themesFeature } from "../themes/feature.ts";
@@ -30,7 +30,7 @@ export interface Feature {
   dispose?(ctx: CoreContext): void;
 }
 
-export const FEATURES = [journalFeature, actionsFeature, quickFeature, usageFeature, statsFeature, toolsFeature, cockpitFeature, pluginsFeature, themesFeature] as const satisfies readonly Feature[];
+export const FEATURES = [journalFeature, actionsFeature, quickFeature, usageFeature, statsFeature, toolsFeature, operatorFeature, pluginsFeature, themesFeature] as const satisfies readonly Feature[];
 /** The same list, as plain Features (what loops over it need). */
 export const ALL: readonly Feature[] = FEATURES;
 

@@ -89,11 +89,6 @@ export interface EventPayloads {
    */
   "operator.turn": { steps: number; denied: number; stopped: boolean; error: string | null; model: string | null; tokens: { in: number; out: number }; firstStepMs: number | null; ms: number | null; answer: string | null };
   /**
-   * A turn of the Cockpit (docs/64): from the person's request or the news that started it (`woke`: news or a monitor, no request) to its
-   * answer, a span, as operator.turn. Its tool calls are tool.call events with it as their parent.
-   */
-  "cockpit.turn": { steps: number; denied: number; stopped: boolean; error: string | null; model: string | null; tokens: { in: number; out: number }; firstStepMs: number | null; ms: number | null; answer: string | null; conversation: string; woke?: boolean };
-  /**
    * One tool call (docs/54), by an agent in a pane or in an Operator turn (its parent): what it did and why
    * (the text), the window it acted on, how it ended, whether the person was asked and what they said, and
    * who called (`caller`, its name as the board showed it; the agent's id is the event's agentId), its permission
@@ -152,7 +147,6 @@ export const EVENT_V: Record<DataEventType, number> = {
   "remote.audit": 1,
   "operator.turn": 1,
   "operator.tool": 1,
-  "cockpit.turn": 1,
   "tool.call": 1,
 };
 
@@ -266,7 +260,7 @@ export const DATA_CLASSES: Record<DataClass, Omit<DataClassInfo, "class" | "keep
   output: { title: "Command output", description: "What commands printed in your terminals, after they ended.", types: ["command", "agent.output"], keepDays: 90, cap: 256_000, setting: "data.record.output", leaves: "Only to a model you set up, when a feature asks." },
   browsing: { title: "Pages and files", description: "Addresses and titles of pages in cmd's browser windows (not other browsers), paths of files opened in cmd.", types: ["browser.", "file.", "window."], keepDays: "setting", cap: null, setting: "data.record.browsing", leaves: "Only to a model you set up, when a feature asks." },
   actions: { title: "Your actions", description: "What you focused, opened, closed and ran in cmd.", types: ["user.", "workspace."], keepDays: "setting", cap: null, setting: "data.record.actions", leaves: null },
-  operator: { title: "The Operator and the Cockpit", description: "What you asked the Operator or the Cockpit and what it answered; its steps are tool calls.", types: ["operator.", "cockpit."], keepDays: "setting", cap: 64_000, setting: null, leaves: "Only to a model you set up: the Operator's own, and features that ask (journal, summaries)." },
+  operator: { title: "The Operator", description: "What you asked the Operator and what it answered; its steps are tool calls.", types: ["operator."], keepDays: "setting", cap: 64_000, setting: null, leaves: "Only to a model you set up: the Operator's own, and features that ask (journal, summaries)." },
   tools: { title: "Tool calls", description: "What agents and the Operator did with cmd's tools, step by step, and what you allowed or refused.", types: ["tool.", "operator.tool"], keepDays: "setting", cap: 64_000, setting: null, leaves: "Only to a model you set up, when a feature asks (journal, summaries)." },
   ai: { title: "Model calls", description: "Each call cmd made to a model: purpose, model, tokens, what was sent and what came back.", types: ["ai."], keepDays: "setting", cap: 1_000_000, setting: null, leaves: "The call itself goes to the provider; the record stays here." },
   git: { title: "Git", description: "Commits, merges, branches and tags in your projects.", types: ["git."], keepDays: null, cap: null, setting: null, leaves: null },

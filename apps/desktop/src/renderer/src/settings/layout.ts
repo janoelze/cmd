@@ -6,7 +6,6 @@
 
 import { SECRETS, SETTINGS_SCHEMA, type AiProvider, type SecretKey, type SecretsStatus, type SettingKey, type Settings } from "@cmd/protocol";
 import { actionsSettings } from "../windows/actions/settings.ts";
-import { cockpitSettings } from "../cockpit/settings.ts";
 import type { IconName } from "@cmd/ui";
 
 export type ItemKey = SettingKey | SecretKey;
@@ -122,7 +121,6 @@ export const SETTINGS_PAGES: Page[] = [
       },
       { title: "Commands", items: ["agents.claude.command", "agents.codex.command", "agents.qwen.command", "agents.copilot.command"] },
       { title: "Names", items: ["agents.names.ai"] },
-      cockpitSettings,
       { title: "Setup", items: ["agents.integration", "agents.hooks.auto", "agents.homes"] },
       { title: "Permissions", items: ["agents.permissions.web", "agents.permissions.type", "agents.permissions.page", "agents.permissions.stop", "agents.permissions.run", "agents.permissions.agents", "agents.permissions.show", "agents.permissions.edit"] },
       { title: "Transcript search", items: ["search.archiveDirs"] },

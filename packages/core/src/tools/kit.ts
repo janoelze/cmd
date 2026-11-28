@@ -1,9 +1,7 @@
 // What the tools share (docs/54): the context they run with (ToolContext: the caller, the
 // workspace, its methods checked against TOOL_ACCESS, the window refs), the shape of a tool and
 // of an approval, the input schema every tool starts from (with its `why`), and helpers for
-// windows, agents and paths in the workspace. A caller in a pane has one
-// workspace for every call; the Cockpit (docs/64) has none, and each of its calls gets the
-// workspace it names or the one of the window it acts on (scoped).
+// windows, agents and paths in the workspace.
 
 import path from "node:path";
 import type { Agent, AgentId, AppWindow, Method, PaneId, Params, Permission, Result, WindowId, Workspace, WorkspaceId } from "@cmd/protocol";
@@ -37,26 +35,6 @@ export interface ToolContext {
   /** The next reports of what it started (reports.ts): at once if some are waiting, else when one comes, or none after `ms`. */
   reports?(ms: number, signal?: AbortSignal): Promise<string[]>;
   signal: AbortSignal;
-  /** The Cockpit: no workspace of its own, every workspace in reach (scoped resolves each call's). Unset: every other caller. */
-  cockpit?: CockpitBench;
-  /** The Cockpit's call named no workspace and acts on no window: workspace() throws, and tools that can answer across workspaces do. */
-  unscoped?: boolean;
-  /** Files the person attached (absolute paths): read wherever they are. */
-  attached?: ReadonlySet<string>;
-}
-
-/** What the tools get from the Cockpit (docs/64): the workspaces, the global brief, and its own tools' effects (direct, decide, watch). */
-export interface CockpitBench {
-  /** The open workspaces. */
-  workspaces(): Workspace[];
-  /** The global brief: a line or two per open workspace. */
-  overview(): Promise<string>;
-  /** Record, change or end a direction entry; what to tell the model. */
-  direct(i: Input, b: ToolContext): Promise<string>;
-  /** Record a decision row; what to tell the model. */
-  decide(d: { text: string; agent: Agent | null; workspace: Workspace | null; direction: string | null; extrapolated: boolean; message: string | null }): string;
-  /** Set, cancel or list monitors (`watch`); what to tell the model. */
-  watch(i: Input, b: ToolContext): Promise<string>;
 }
 
 export interface Tool {
@@ -65,10 +43,8 @@ export interface Tool {
   acts: boolean;
   /** The methods it may call (TOOL_ACCESS decides each; MCP's hints are derived from them; tools.test.ts checks them against the code). */
   calls: readonly Method[];
-  /** Its spec as the Cockpit sees it, where that differs (wait: no `reports`, since its news come by themselves). */
-  cockpitSpec?: ToolSpec;
-  /** Who may call it; left out: every caller. Coding agents edit files themselves, so `edit` is only for models without their own tools; `cockpit`: only the Cockpit (direct, decide). */
-  for?: "models" | "cockpit";
+  /** Who may call it; left out: every caller. Coding agents edit files themselves, so `edit` is only for models without their own tools. */
+  for?: "models";
   /** The window it is about, for the board's mark. */
   target?(input: Input, b: ToolContext): WindowId | null;
   /** What the call would do, for approvals.ts to decide on (every tool that acts has one; null: nothing to decide). Throws to refuse outright. */
@@ -92,8 +68,6 @@ export interface Approval {
   site?: string;
   risky?: boolean;
   free?: boolean;
-  /** A message to an agent (not keys, not a shell): the agent and the text, for the Cockpit's shepherd grant and its checks. */
-  agent?: { id: AgentId; name: string; workspaceId: WorkspaceId; message: string };
 }
 
 const why = { type: "string", description: "One short line for the person watching, saying what this step does and why, in their words, e.g. \"Running the tests to see what fails\". Name windows by what they are, never by ref." };
@@ -135,12 +109,8 @@ export async function agentIn(b: ToolContext, w: AppWindow): Promise<Agent | nul
   return pane?.agentId ? ((await b.call("agent.list", {})).find((a) => a.id === pane.agentId) ?? null) : null;
 }
 
-/** A path for reading: inside the workspace's folder (or a file the person attached), never a private one. */
+/** A path for reading: inside the workspace's folder, never a private one. */
 export function readablePath(b: ToolContext, p: string): string {
-  if (b.attached?.size && path.isAbsolute(p) && b.attached.has(path.resolve(p))) {
-    if (isDeniedPath(path.resolve(p), remotePrivatePaths())) throw new Error(`${p} stays private`);
-    return path.resolve(p);
-  }
   const root = b.workspace().root;
   const abs = path.resolve(root, p.replace(/^~(?=\/|$)/, process.env.HOME ?? "~"));
   if (abs !== root && !abs.startsWith(root + path.sep)) throw new Error(`${p} is outside the workspace's folder (${root})`);
@@ -149,48 +119,3 @@ export function readablePath(b: ToolContext, p: string): string {
 }
 
 export const fmtTime = (at: number) => new Date(at).toTimeString().slice(0, 5);
-
-/** The workspace input the Cockpit's tools take (docs/64): a workspace by its name, as the brief shows it. */
-export const workspaceInput = { type: "string", description: "The workspace, by its name as the status shows it. Leave it out when you give a window's ref: its workspace is used." };
-
-/** A tool's input schema as the Cockpit sees it: with `workspace`. */
-export function spanning(spec: ToolSpec): ToolSpec {
-  const s = spec.schema as { properties?: Record<string, unknown> };
-  return { ...spec, schema: { ...spec.schema, properties: { ...s.properties, workspace: workspaceInput } } };
-}
-
-/** The refs a call acts on, in its input (ref, refs, before, after; watch's ends and agent). */
-const refsIn = (i: Input): unknown[] => [i.ref, ...(Array.isArray(i.refs) ? i.refs : []), i.before, i.after, i.ends, typeof i.agent === "string" && /^w\d+$/.test(i.agent.trim()) ? i.agent : null].filter((r) => typeof r === "string" && r.trim());
-
-/**
- * The context for one call. Every caller but the Cockpit: as it is (its own workspace). The
- * Cockpit: the workspace named by `workspace`, else that of the first window the call acts on;
- * else unscoped (workspace() throws, naming the open ones). The checks against "another
- * workspace" (windowOf) then hold the target to the workspace resolved.
- */
-export async function scoped(b: ToolContext, i: Input): Promise<ToolContext> {
-  if (!b.cockpit) return b;
-  const open = b.cockpit.workspaces();
-  const names = () => open.map((w) => `“${w.name}”`).join(", ") || "none";
-  let ws: Workspace | null = null;
-  const named = str(i.workspace)?.trim();
-  if (named) {
-    const n = named.toLowerCase();
-    ws = open.find((w) => w.id === named) ?? open.find((w) => w.name.toLowerCase() === n) ?? open.find((w) => path.basename(w.root).toLowerCase() === n) ?? null;
-    if (!ws) throw new Error(`no open workspace "${named}": the open ones are ${names()}`);
-  } else {
-    const [first] = refsIn(i);
-    if (first) {
-      const id = b.refs.id(first);
-      const w = (await b.call("window.list", {})).find((x) => x.id === id);
-      if (!w) throw new Error(`${String(first)} is closed: look again`);
-      ws = open.find((x) => x.id === w.workspaceId) ?? null;
-    }
-  }
-  const caller = { ...b.caller, workspaceId: ws?.id ?? b.caller.workspaceId };
-  if (ws) {
-    const it = ws;
-    return { ...b, caller, workspace: () => it, unscoped: false };
-  }
-  return { ...b, caller, workspace: () => { throw new Error(`say which workspace (workspace: its name): the open ones are ${names()}`); }, unscoped: true };
-}

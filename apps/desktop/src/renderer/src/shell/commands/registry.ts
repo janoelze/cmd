@@ -25,7 +25,6 @@ import { sideOf, type Side } from "../board/docks.ts";
 import { stateStr } from "../../windows/registry.ts";
 import { quickMenu, useQuickCommands } from "../quick/quick.ts";
 import { pluginMenu, usePluginCommands } from "../../plugins/commands.ts";
-import { useCockpitShown } from "../../cockpit/shown.ts";
 
 /** What a command can see: the shown workspace, the window it is for (the selection, or a row's), and the app around it. */
 export interface CommandContext {
@@ -180,12 +179,11 @@ export function useMenuState(): void {
   const recent = useRecentWorkspaces();
   const quick = useQuickCommands();
   const plugins = usePluginCommands();
-  const cockpit = useCockpitShown();
   useEffect(() => {
     const m = menuState(commandContext({}, state), recent);
     const json = JSON.stringify(m);
     if (json !== lastMenu) (lastMenu = json), cmd.setMenuState(m);
-  }, [state, actions, ai, textSelected, focus, recent, quick, plugins, cockpit]);
+  }, [state, actions, ai, textSelected, focus, recent, quick, plugins]);
 }
 
 /** useMenuState in a component of its own: what it follows changes often (focus, a window's actions), and the shell needn't render for it. */
