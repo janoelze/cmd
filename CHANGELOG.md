@@ -2,7 +2,7 @@
 
 What changed in each cmd release, newest first. cmd shows the releases since your last update in What's New. Written at release time by the changelog skill (`.claude/skills/changelog/SKILL.md`).
 
-## 0.34.0 — 2026-11-28
+## 0.34.1 — 2026-11-28
 
 A new command palette, agents' workers in view, and Magic on your own subscription.
 
