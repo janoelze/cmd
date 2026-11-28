@@ -66,7 +66,7 @@ describe("the plan's status", () => {
     expect(planServes("cockpit, magic", "magicx")).toBe(false);
     expect(planServes("cockpit, magic", "journal.day")).toBe(false);
     expect(planServes("*", "journal.day")).toBe(true);
-    expect(core.ai.ready("cockpit")).toBe(true);
+    expect(core.ai.ready("magic")).toBe(true);
     // Not the plan's, and no key: nothing to run on.
     expect(core.ai.ready("journal.day")).toBe(false);
     expect(() => core.ai.complete({ tier: "fast", purpose: "journal.day", prompt: "x" })).toThrow(/No AI provider/);
@@ -80,7 +80,7 @@ describe("agent runs", () => {
     let steps = 0;
     const r = await core.ai.agent({
       tier: "smart",
-      purpose: "cockpit",
+      purpose: "magic",
       system: "You add numbers.",
       messages: [user("[tool] add 2 and 3")],
       tools: [ADD],
@@ -116,7 +116,7 @@ describe("agent runs", () => {
   });
 
   it("keeps a conversation in one CLI session: the first run names it, later ones resume it with only the newest message", async () => {
-    const run = (messages: ModelMessage[]) => core.ai.agent({ tier: "smart", purpose: "cockpit", session: "conv-1", system: "s", messages, tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} });
+    const run = (messages: ModelMessage[]) => core.ai.agent({ tier: "smart", purpose: "magic", session: "conv-1", system: "s", messages, tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} });
     const first = await run([user("[echo] first")]);
     expect(first.messages.at(-1)!.content).toBe("[echo] first");
     const second = await run([user("[echo] first"), ...first.messages, user("[echo] second")]);
@@ -139,13 +139,13 @@ describe("agent runs", () => {
   });
 
   it("stops a run that would bill an API key", async () => {
-    await expect(core.ai.agent({ tier: "smart", purpose: "cockpit", system: "s", messages: [user("[key] hi")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} })).rejects.toThrow(/would bill an API key \(ANTHROPIC_API_KEY\)/);
+    await expect(core.ai.agent({ tier: "smart", purpose: "magic", system: "s", messages: [user("[key] hi")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} })).rejects.toThrow(/would bill an API key \(ANTHROPIC_API_KEY\)/);
   });
 
   it("kills the CLI when the run is stopped", async () => {
     const ac = new AbortController();
     let text = "";
-    const p = core.ai.agent({ tier: "smart", purpose: "cockpit", system: "s", messages: [user("[slow] wait")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, signal: ac.signal, onText: (d) => (text += d), onStep: () => {} });
+    const p = core.ai.agent({ tier: "smart", purpose: "magic", system: "s", messages: [user("[slow] wait")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, signal: ac.signal, onText: (d) => (text += d), onStep: () => {} });
     await expect.poll(() => text).toBe("Thinking");
     ac.abort(new Error("stopped by the person"));
     await expect(p).rejects.toThrow("stopped by the person");
@@ -154,14 +154,14 @@ describe("agent runs", () => {
   });
 
   it("marks the plan limited from a refusing rate_limit_event, and fails fast after", async () => {
-    await expect(core.ai.agent({ tier: "smart", purpose: "cockpit", system: "s", messages: [user("[limit] hi")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} })).rejects.toThrow(/session limit; it resets/);
+    await expect(core.ai.agent({ tier: "smart", purpose: "magic", system: "s", messages: [user("[limit] hi")], tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {} })).rejects.toThrow(/session limit; it resets/);
     const st = core.ai.status().plans!["claude-code"];
     expect(st.state).toBe("limited");
     expect(st.limit).toMatchObject({ window: "five_hour", resetsAt: 4102444800_000 });
     expect(st.used).toMatchObject({ five_hour: 1, seven_day: 0.19 });
-    expect(core.ai.ready("cockpit")).toBe(false);
+    expect(core.ai.ready("magic")).toBe(false);
     const before = runs().length;
-    expect(() => core.ai.complete({ tier: "fast", purpose: "cockpit.name", prompt: "x" })).toThrow(/session limit/);
+    expect(() => core.ai.complete({ tier: "fast", purpose: "magic.name", prompt: "x" })).toThrow(/session limit/);
     expect(runs()).toHaveLength(before);
   });
 });
@@ -170,12 +170,12 @@ describe("one-shot calls", () => {
   // Each on a core of its own: the limit from the test before stays with that one.
   it("answers text and objects on haiku without tools or a session, and asks again once for a misfit", async () => {
     const plan = await freshPlan();
-    const t = await plan.ai.complete({ tier: "fast", purpose: "cockpit.name", system: "Be brief.", prompt: "say hi" });
+    const t = await plan.ai.complete({ tier: "fast", purpose: "magic.name", system: "Be brief.", prompt: "say hi" });
     expect(t.value).toBe("Hello from the plan.");
     expect(t.model).toBe("claude-haiku-5-5");
-    const o = await plan.ai.object<{ name: string }>({ tier: "fast", purpose: "cockpit.name", prompt: "[json] name it", schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } });
+    const o = await plan.ai.object<{ name: string }>({ tier: "fast", purpose: "magic.name", prompt: "[json] name it", schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } });
     expect(o.value).toEqual({ name: "Login loop" });
-    const bad = await plan.ai.object<{ name: string }>({ tier: "fast", purpose: "cockpit.name", prompt: "[badjson] name it", schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } });
+    const bad = await plan.ai.object<{ name: string }>({ tier: "fast", purpose: "magic.name", prompt: "[badjson] name it", schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } });
     expect(bad.value).toEqual({ name: "Login loop" });
     const r = runs();
     expect(r).toHaveLength(4);
@@ -270,7 +270,7 @@ describe.skipIf(!process.env.CMD_LIVE_CLAUDE)("live: the real claude", () => {
     const t0 = Date.now();
     const r = await live.ai.agent({
       tier: "fast",
-      purpose: "cockpit.smoke",
+      purpose: "magic.smoke",
       session: "live-smoke",
       system: "You are a test harness. Use the tools for every step; answer in one short line.",
       messages: [user("Add 19 and 23 with the add tool, then shout the sum written as English words (like \"forty-two\") with the shout tool. Reply with the shouted word only.")],

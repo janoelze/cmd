@@ -27,7 +27,7 @@ type Run = { argv: string[]; env: string[]; prompt: string; settings: Record<str
 const runs = (): Run[] => (fs.existsSync(path.join(state, "runs.jsonl")) ? fs.readFileSync(path.join(state, "runs.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Run) : []);
 const user = (content: string): ModelMessage => ({ role: "user", content });
 const arg = (a: string[], name: string) => a[a.indexOf(name) + 1];
-const run = (c: Core, messages: ModelMessage[], over: Record<string, unknown> = {}) => c.ai.agent({ tier: "smart", purpose: "cockpit", system: "s", messages, tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {}, ...over });
+const run = (c: Core, messages: ModelMessage[], over: Record<string, unknown> = {}) => c.ai.agent({ tier: "smart", purpose: "magic", system: "s", messages, tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {}, ...over });
 const signIn = (email: string | null) => {
   fs.mkdirSync(path.join(home, ".gemini"), { recursive: true });
   fs.writeFileSync(path.join(home, ".gemini", "google_accounts.json"), JSON.stringify({ active: email, old: [] }));
@@ -207,9 +207,9 @@ describe("agent runs", () => {
     // 3h45m12s from now.
     expect(st.limit!.resetsAt! - Date.now()).toBeGreaterThan((3 * 3600 + 45 * 60) * 1000);
     expect(st.limit!.resetsAt! - Date.now()).toBeLessThanOrEqual((3 * 3600 + 45 * 60 + 12) * 1000);
-    expect(c.ai.ready("cockpit")).toBe(false);
+    expect(c.ai.ready("magic")).toBe(false);
     const before = runs().length;
-    expect(() => c.ai.complete({ tier: "fast", purpose: "cockpit.name", prompt: "x" })).toThrow(/Gemini plan hit its limit/);
+    expect(() => c.ai.complete({ tier: "fast", purpose: "magic.name", prompt: "x" })).toThrow(/Gemini plan hit its limit/);
     expect(runs()).toHaveLength(before);
     await c.close();
   });
@@ -228,13 +228,13 @@ describe("agent runs", () => {
 describe("one-shot calls", () => {
   it("answers text and objects on the fast model without tools or a session, and asks again once for a misfit", async () => {
     const c = await freshCore("once");
-    const t = await c.ai.complete({ tier: "fast", purpose: "cockpit.name", system: "Be brief.", prompt: "say hi" });
+    const t = await c.ai.complete({ tier: "fast", purpose: "magic.name", system: "Be brief.", prompt: "say hi" });
     expect(t.value).toBe("Hello from the plan.");
     expect(t.model).toBe("gemini-3.5-flash");
     const schema = { type: "object", properties: { name: { type: "string" } }, required: ["name"] };
-    const o = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "cockpit.name", prompt: "[json] name it", schema });
+    const o = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "magic.name", prompt: "[json] name it", schema });
     expect(o.value).toEqual({ name: "Login loop" });
-    const bad = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "cockpit.name", prompt: "[json] bad name it", schema });
+    const bad = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "magic.name", prompt: "[json] bad name it", schema });
     expect(bad.value).toEqual({ name: "Login loop" });
     const r = runs();
     expect(r).toHaveLength(4);
@@ -319,7 +319,7 @@ describe.skipIf(!process.env.CMD_LIVE_GEMINI)("live: the real gemini", () => {
     const t0 = Date.now();
     const r = await live.ai.agent({
       tier: "fast",
-      purpose: "cockpit.smoke",
+      purpose: "magic.smoke",
       session: "live-smoke",
       system: "You are a test harness. Use the tools for every step; answer in one short line.",
       messages: [user("Add 19 and 23 with the add tool, then shout the sum written as English words (like \"forty-two\") with the shout tool. Reply with the shouted word only.")],

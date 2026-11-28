@@ -27,7 +27,7 @@ const runs = (): Run[] => (fs.existsSync(path.join(state, "runs.jsonl")) ? fs.re
 const user = (content: string): ModelMessage => ({ role: "user", content });
 const flag = (a: string[], name: string, value: string) => a.some((x, i) => x === name && a[i + 1] === value);
 const override = (a: string[], key: string) => a.find((x, i) => a[i - 1] === "-c" && x.startsWith(`${key}=`))?.slice(key.length + 1);
-const run = (c: Core, messages: ModelMessage[], over: Record<string, unknown> = {}) => c.ai.agent({ tier: "smart", purpose: "cockpit", system: "s", messages, tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {}, ...over });
+const run = (c: Core, messages: ModelMessage[], over: Record<string, unknown> = {}) => c.ai.agent({ tier: "smart", purpose: "magic", system: "s", messages, tools: [], exec: async () => ({ output: "", isError: false }), maxSteps: 2, onText: () => {}, onStep: () => {}, ...over });
 
 const planOptions = (socketPath: string | null) => ({
   root: null,
@@ -203,9 +203,9 @@ describe("agent runs", () => {
     expect(new Date(st.limit!.resetsAt!).getHours()).toBe(15);
     expect(new Date(st.limit!.resetsAt!).getMinutes()).toBe(42);
     expect(st.limit!.resetsAt!).toBeGreaterThan(Date.now());
-    expect(c.ai.ready("cockpit")).toBe(false);
+    expect(c.ai.ready("magic")).toBe(false);
     const before = runs().length;
-    expect(() => c.ai.complete({ tier: "fast", purpose: "cockpit.name", prompt: "x" })).toThrow(/ChatGPT plan hit its limit/);
+    expect(() => c.ai.complete({ tier: "fast", purpose: "magic.name", prompt: "x" })).toThrow(/ChatGPT plan hit its limit/);
     expect(runs()).toHaveLength(before);
     await c.close();
   });
@@ -214,12 +214,12 @@ describe("agent runs", () => {
 describe("one-shot calls", () => {
   it("answers text and objects on the fast model without tools or a thread, and asks again once for a misfit", async () => {
     const c = await freshCore("once");
-    const t = await c.ai.complete({ tier: "fast", purpose: "cockpit.name", system: "Be brief.", prompt: "say hi" });
+    const t = await c.ai.complete({ tier: "fast", purpose: "magic.name", system: "Be brief.", prompt: "say hi" });
     expect(t.value).toBe("Hello from the plan.");
     const schema = { type: "object", properties: { name: { type: "string" } }, required: ["name"] };
-    const o = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "cockpit.name", prompt: "[json] name it", schema });
+    const o = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "magic.name", prompt: "[json] name it", schema });
     expect(o.value).toEqual({ name: "Login loop" });
-    const bad = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "cockpit.name", prompt: "[json] bad name it", schema });
+    const bad = await c.ai.object<{ name: string }>({ tier: "fast", purpose: "magic.name", prompt: "[json] bad name it", schema });
     expect(bad.value).toEqual({ name: "Login loop" });
     const r = runs();
     expect(r).toHaveLength(4);
@@ -292,7 +292,7 @@ describe.skipIf(!process.env.CMD_LIVE_CODEX)("live: the real codex", () => {
     const t0 = Date.now();
     const r = await live.ai.agent({
       tier: "fast",
-      purpose: "cockpit.smoke",
+      purpose: "magic.smoke",
       session: "live-smoke",
       system: "You are a test harness. Use the tools for every step; answer in one short line.",
       messages: [user("Add 19 and 23 with the add tool, then shout the sum written as English words (like \"forty-two\") with the shout tool. Reply with the shouted word only.")],
