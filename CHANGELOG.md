@@ -2,6 +2,23 @@
 
 What changed in each cmd release, newest first. cmd shows the releases since your last update in What's New. Written at release time by the changelog skill (`.claude/skills/changelog/SKILL.md`).
 
+## 0.34.0 — 2026-11-28
+
+A new command palette, agents' workers in view, and Magic on your own subscription.
+
+### New
+
+- **Search as you type.** The command palette searches files, sessions and history as you type, with a tab for each. It remembers the tab you picked.
+- **Workers.** Subagents show up under the agent that started them, in the Navigator and Agent Activity. An agent isn't done while its workers still run.
+- **Magic on your subscription.** Make windows with Magic through your Claude, Codex or Gemini CLI sign-in instead of an API key. Turn it on in Settings → AI.
+- **Open With.** Right-click a file in the file browser to open it in any window that can show it, or in its default app.
+
+### Improved
+
+- Confirmations and alerts appear inside cmd in its own look, and ones that can't be undone are marked as such.
+- The workspace switcher lists your open workspaces, with Open Workspace… and Close beside them and each one's actions behind its ⋯.
+- Sheets and the command palette look like a window, with its corners, outline and shadow.
+
 ## 0.33.0 — 2026-11-20
 
 Plugins and themes: add windows, commands and colours to cmd.
