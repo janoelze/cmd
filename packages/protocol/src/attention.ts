@@ -49,18 +49,15 @@ const ORDER: Record<Bucket, number> = { needs: 0, unseen: 1, rest: 2 };
 
 /**
  * needs-input first (longest wait first, so nothing starves),
- * then done-but-unseen (oldest first), then everything else by recency.
+ * then done-but-unseen (oldest first), then everything else newest first by
+ * when its pane opened (not by activity, so busy rows don't trade places).
  */
 export function sortRows(rows: Row[]): Row[] {
   return [...rows].sort((a, b) => {
     const ba = bucketOf(a.agent);
     const bb = bucketOf(b.agent);
     if (ba !== bb) return ORDER[ba] - ORDER[bb];
-    if (ba === "rest") return activity(b) - activity(a);
+    if (ba === "rest") return b.pane.createdAt - a.pane.createdAt;
     return a.agent!.stateSince - b.agent!.stateSince;
   });
-}
-
-function activity(r: Row): number {
-  return Math.max(r.pane.lastActivityAt, r.agent?.stateSince ?? 0);
 }

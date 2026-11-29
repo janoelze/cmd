@@ -22,25 +22,33 @@ function state(panes: Pane[], agents: Agent[], windows: AppWindow[] = []): State
 describe("sidebar sections", () => {
   const s = state(
     [
-      pane("shell", { lastActivityAt: 900 }),
+      pane("shell", { createdAt: 900, lastActivityAt: 900 }),
       pane("busy", { agentId: "a-busy", foreground: "claude" }),
       pane("asking", { agentId: "a-asking", foreground: "claude" }),
     ],
     [agent("a-busy", { paneId: "busy", name: "refactor search", stateSince: 100 }), agent("a-asking", { paneId: "asking", state: "needs_input", stateSince: 50 })],
-    [win("w1", { updatedAt: 500 })],
+    [win("w1", { createdAt: 500 })],
   );
 
-  it("orders needs you, agents, then windows by recency", () => {
+  it("orders needs you, agents, then windows newest first", () => {
     const rows = buildRows(s);
     expect(rows.map((r) => r.key)).toEqual(["a-asking", "a-busy", "shell", "w1"]);
     expect(rows.map(sectionOf)).toEqual(["needs", "agents", "windows", "windows"]);
   });
 
   it("sorts glanceable windows after the others", () => {
-    const t = state([pane("shell")], [], [win("w1", { updatedAt: 500 }), win("m1", { kind: "magic", updatedAt: 900 })]);
+    const t = state([pane("shell")], [], [win("w1", { createdAt: 500 }), win("m1", { kind: "magic", createdAt: 900 })]);
     const rows = buildRows(t);
     expect(rows.map((r) => r.key)).toEqual(["w1", "shell", "m1"]);
     expect(rows.map(sectionOf)).toEqual(["windows", "windows", "windows"]);
+  });
+
+  it("keeps busy rows in place when they print output", () => {
+    const t = state(
+      [pane("old", { agentId: "a-old", createdAt: 100, lastActivityAt: 9000 }), pane("new", { agentId: "a-new", createdAt: 200, lastActivityAt: 300 })],
+      [agent("a-old", { paneId: "old", stateSince: 9000 }), agent("a-new", { paneId: "new", stateSince: 300 })],
+    );
+    expect(buildRows(t).map((r) => r.key)).toEqual(["a-new", "a-old"]);
   });
 
   it("puts a host into needs you when one of its workers waits", () => {

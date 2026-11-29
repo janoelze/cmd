@@ -141,9 +141,9 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
   }
 
   // By sidebar section; within one, needs-input first (longest wait first), then
-  // done-but-unseen (oldest first), then everything else by recency — same rule
-  // as @cmd/protocol's sortRows.
-  const activity = (r: SidebarRow) => Math.max(r.pane?.lastActivityAt ?? r.win?.updatedAt ?? 0, r.agent?.stateSince ?? 0);
+  // done-but-unseen (oldest first), then everything else newest first by when it
+  // was opened, not by activity: rows that merely print output never trade places.
+  const born = (r: SidebarRow) => r.pane?.createdAt ?? r.agent?.createdAt ?? r.win?.createdAt ?? 0;
   return roots.sort((a, b) => {
     const sa = SECTIONS.indexOf(sectionOf(a));
     const sb = SECTIONS.indexOf(sectionOf(b));
@@ -154,7 +154,7 @@ function buildRowsOf(s: State, intern: (r: SidebarRow) => SidebarRow): SidebarRo
     const ba = RANK[bucket(a.urgent)];
     const bb = RANK[bucket(b.urgent)];
     if (ba !== bb) return ba - bb;
-    if (ba === RANK.rest) return activity(b) - activity(a);
+    if (ba === RANK.rest) return born(b) - born(a);
     return a.urgent!.stateSince - b.urgent!.stateSince;
   });
 }
