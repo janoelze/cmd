@@ -18,6 +18,38 @@ export function onScreen(el: HTMLElement): boolean {
   return r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight;
 }
 
+/** How often one terminal is fitted while its size keeps changing: every `interval` ms, and once at the end. */
+export class FitPace {
+  #interval: number;
+  #at = 0;
+  #timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(interval: number) {
+    this.#interval = interval;
+  }
+
+  /** Ms until it may be fitted: none or less is now, Infinity when that fit is already on its way. */
+  wait(): number {
+    return this.#timer ? Infinity : this.#at + this.#interval - performance.now();
+  }
+
+  /** Fit once the interval has passed. A fit that can't happen then (out of the page, a snapshot being parsed) doesn't hold up those after it. */
+  later(fit: () => void): void {
+    this.#timer ??= setTimeout(() => ((this.#timer = null), fit()), this.wait());
+  }
+
+  /** It is being fitted now: one on its way isn't needed. */
+  fitted(): void {
+    this.end();
+    this.#at = performance.now();
+  }
+
+  end(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = null;
+  }
+}
+
 export class FitQueue {
   #frame = new Map<PaneId, () => void>();
   #idle = new Map<PaneId, () => void>();

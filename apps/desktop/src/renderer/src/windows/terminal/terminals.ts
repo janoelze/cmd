@@ -27,7 +27,8 @@ import { registerDropTarget } from "../../lib/drops.ts";
 import { Replayer } from "@cmd/protocol/replay";
 import { paths } from "./paths.ts";
 import { WebglPool } from "./webgl.ts";
-import { FitQueue } from "./fits.ts";
+import { FitPace, FitQueue } from "./fits.ts";
+import { keepPlace } from "./scroll.ts";
 
 // ⌘ keys sent to the PTY as readline control characters: kill line, start, end.
 const CMD_KEYS: Record<string, string> = { Backspace: "\x15", ArrowLeft: "\x01", ArrowRight: "\x05" };
@@ -53,9 +54,8 @@ interface Host {
   opened: boolean;
   webgl: WebglAddon | null;
   lastUsed: number;
-  /** When it was last fitted, and a pending trailing fit (see resized). */
-  fittedAt: number;
-  fitTimer: ReturnType<typeof setTimeout> | null;
+  /** When it may be fitted again (see resized). */
+  pace: FitPace;
   /** The PTY's size, told at most every FIT_INTERVAL ms: when it was last told, and a size waiting. */
   ptyAt: number;
   ptyTimer: ReturnType<typeof setTimeout> | null;
@@ -244,11 +244,10 @@ class Terminals {
       opened: false,
       webgl: null,
       lastUsed: Date.now(),
-      fittedAt: 0,
-      fitTimer: null,
+      pace: new FitPace(FIT_INTERVAL),
       ptyAt: 0,
       ptyTimer: null,
-      replays: new Replayer(term),
+      replays: new Replayer({ get cols() { return term.cols; }, get rows() { return term.rows; }, write: (d, parsed) => term.write(d, parsed), resize: (c, r) => keepPlace(term, () => term.resize(c, r)) }),
       undrop: () => {},
     };
     const host = h;
@@ -342,12 +341,10 @@ class Terminals {
   fit(paneId: PaneId): void {
     const h = this.#hosts.get(paneId);
     if (!h?.opened || !h.el.isConnected || h.replays.busy || this.#webgl.waits(h) || !h.el.clientWidth || !h.el.clientHeight) return; // no size (hidden): xterm would fit 2×1, a reflow there and back
-    if (h.fitTimer) clearTimeout(h.fitTimer), (h.fitTimer = null);
-    h.fittedAt = performance.now();
+    h.pace.fitted();
     const o = this.#overrides.get(paneId);
     try {
-      if (o) h.term.resize(o.cols, o.rows);
-      else h.fit.fit();
+      keepPlace(h.term, () => (o ? h.term.resize(o.cols, o.rows) : h.fit.fit()));
     } catch {}
   }
 
@@ -375,16 +372,15 @@ class Terminals {
   resized(paneId: PaneId): void {
     const h = this.#hosts.get(paneId);
     if (!h || h.replays.busy || this.#webgl.waits(h)) return;
-    const wait = h.fitTimer ? Infinity : h.fittedAt + FIT_INTERVAL - performance.now();
+    const wait = h.pace.wait();
     // Fitting now: one resize for rows and columns (each resize redraws the whole terminal).
     if (wait <= 0) return this.#fits.fit(h.el, paneId, () => this.fit(paneId));
     if (h.opened && h.el.isConnected && !this.#overrides.has(paneId)) {
       const d = h.fit.proposeDimensions();
       // Rows never wait for columns: a new width is the throttled fit's below.
-      if (d && d.rows > 0 && d.rows !== h.term.rows) h.term.resize(h.term.cols, d.rows);
+      if (d && d.rows > 0 && d.rows !== h.term.rows) keepPlace(h.term, () => h.term.resize(h.term.cols, d.rows));
     }
-    if (h.fitTimer) return;
-    h.fitTimer = setTimeout(() => this.fit(paneId), wait);
+    h.pace.later(() => this.fit(paneId));
   }
 
   focus(paneId: PaneId): void {
@@ -544,7 +540,7 @@ class Terminals {
   dispose(paneId: PaneId): void {
     const h = this.#hosts.get(paneId);
     if (!h) return;
-    if (h.fitTimer) clearTimeout(h.fitTimer);
+    h.pace.end();
     if (h.ptyTimer) clearTimeout(h.ptyTimer);
     this.#fits.delete(paneId);
     // With mouse reporting on (Claude Code, vim), a mousedown adds mousemove/mouseup

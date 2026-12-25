@@ -263,6 +263,7 @@ const SCENARIOS = {
   "core-stopped": [],
   "core-restarted": [],
   "webgl-pool": [],
+  "terminal-follows": [],
   workspaces: [],
   plugins: [],
   "plugin-store": [],
@@ -311,7 +312,7 @@ const wanted = (() => {
   return want;
 })();
 // Scenarios that need a test hook the renderer only installs outside app.asar.
-const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped", "core-restarted", "webgl-pool"]);
+const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped", "core-restarted", "webgl-pool", "terminal-follows"]);
 async function scenario(name, fn) {
   const needs = SCENARIOS[name];
   if (!needs) throw new Error(`scenario ${name} isn't listed in SCENARIOS`);
@@ -2838,6 +2839,81 @@ await scenario("webgl-pool", async () => {
     await win.evaluate(() => window.cmd.showWorkspace("home"));
     for (const s of spaces) await call("workspace.close", { id: s.id });
     await until(() => win.evaluate((ids) => window.cmd.call("pane.list", {}).then((l) => l.some((p) => ids.includes(p.id))), terms()), (there) => !there);
+  }
+});
+
+// Terminals change size with every view, some while out of sight (behind the focused one, far along the strip): while
+// a program prints, one at the bottom goes on showing its newest line, and one scrolled up the
+// line being read (windows/terminal/scroll.ts).
+await scenario("terminal-follows", async () => {
+  const call = (m, p) => win.evaluate(([m, p]) => window.cmd.call(m, p), [m, p]);
+  const dir = path.join(home, "follows");
+  fs.mkdirSync(dir, { recursive: true });
+  const stop = path.join(dir, "stop-printing");
+  fs.rmSync(stop, { force: true });
+  const { workspace } = await call("workspace.open", { path: dir });
+  const ids = [];
+  const read = () => win.evaluate((ids) => ids.map((id) => {
+    const t = window.__cmdTerm(id), b = t.buffer.active;
+    const line = (y) => b.getLine(y)?.translateToString(true) ?? "";
+    let newest = 0;
+    for (let y = b.length - 1; y >= 0 && !newest; y--) newest = Number(/^tick-(\d+)-/.exec(line(y))?.[1] ?? 0);
+    const shown = window.__cmdTermScreen(id).split("\n").flatMap((l) => /^tick-(\d+)-/.exec(l)?.[1] ?? []).map(Number);
+    return { size: `${t.cols}x${t.rows}`, up: b.baseY - b.viewportY, top: line(b.viewportY), newest, shown: Math.max(0, ...shown) };
+  }), ids);
+  try {
+    await win.evaluate((id) => window.cmd.showWorkspace(id), workspace.id);
+    await menu("view.focus"); // the others are out of sight
+    for (let i = 0; i < 5; i++) {
+      const w = await call("window.open", { kind: "terminal", input: {}, workspaceId: workspace.id });
+      ids.push(w.id);
+      await tileIn(w.id);
+      await until(() => paneText(w.id, 5), (t) => /\S/.test(t));
+    }
+    // Lines that wrap in a narrow window, so a new width moves all those above the view.
+    const tail = "-".repeat(90);
+    for (const paneId of ids) await call("pane.write", { paneId, data: `seq -f 'tick-%g-${tail}' 1 200; i=200; while [ ! -e '${stop}' ]; do i=$((i+1)); echo "tick-$i-${tail}"; sleep 0.02; done\r` });
+    await until(read, (all) => all.every((t) => t.newest > 200));
+    const reader = ids.length - 1; // the last one is read further up
+    await win.evaluate((id) => {
+      const t = window.__cmdTerm(id), b = t.buffer.active;
+      let y = b.baseY - 60;
+      while (!/^tick-/.test(b.getLine(y).translateToString(true))) y--;
+      t.scrollToLine(y);
+    }, ids[reader]);
+    const line = (t) => /^tick-\d+-/.exec(t.top)?.[0];
+    const reading = line((await until(read, (all) => all[reader].up > 0 && line(all[reader])))[reader]);
+    const views = {
+      grid: () => menu("view.grid"),
+      strip: () => menu("view.strip"),
+      canvas: () => menu("view.canvas"),
+      focus: () => menu("view.focus"),
+      "grid again": () => menu("view.grid"),
+      "another workspace and back": async () => {
+        await win.evaluate(() => window.cmd.showWorkspace("home"));
+        await until(() => win.evaluate((id) => !document.querySelector(`.tile[data-pane="${id}"]`), ids[0]));
+        await win.evaluate((id) => window.cmd.showWorkspace(id), workspace.id);
+        await tileIn(ids[0]);
+      },
+      "a smaller app window": () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0], [x, y] = w.getSize(); w.setSize(x - 200, y - 150); }),
+      "its old size": () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0], [x, y] = w.getSize(); w.setSize(x + 200, y + 150); }),
+      "the strip again": () => menu("view.strip"),
+    };
+    for (const [name, go] of Object.entries(views)) {
+      await go();
+      await still();
+      const from = (await read()).map((t) => t.newest);
+      // Every one has printed on since; what it shows then is what counts.
+      const all = await until(read, (all) => all.every((t, i) => t.newest > from[i] + 5));
+      const follow = all.filter((_, i) => i !== reader);
+      check(follow.every((t) => t.up === 0 && t.shown >= t.newest - 1), `${name}: terminals show their newest line (${follow.map((t) => `${t.size} ${t.shown}/${t.newest}${t.up ? `, ${t.up} up` : ""}`).join("; ")})`);
+      check(all[reader].up > 0 && line(all[reader]) === reading, `${name}: one scrolled up stays at ${reading} (${all[reader].size}, ${JSON.stringify(all[reader].top.slice(0, 20))})`);
+    }
+  } finally {
+    fs.writeFileSync(stop, "");
+    await win.evaluate(() => window.cmd.showWorkspace("home"));
+    await call("workspace.close", { id: workspace.id });
+    await until(() => win.evaluate((ids) => window.cmd.call("pane.list", {}).then((l) => l.some((p) => ids.includes(p.id))), ids), (there) => !there);
   }
 });
 
