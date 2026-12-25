@@ -130,7 +130,7 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     panes.on("foreground", (paneId, fg) => this.#onForeground(paneId, fg));
     panes.on("removed", (paneId) => {
       if (this.#statusRoot) this.#ingest(paneId, this.#drain(paneId), this.#byPane(paneId) ?? null);
-      this.#onPaneRemoved(paneId);
+      this.#onPaneRemoved(paneId), this.activity.paneGone(paneId);
       if (this.#statusRoot) removeStatus(paneId, this.#statusRoot);
     });
     panes.on("osc", (paneId, ev) => {

@@ -88,6 +88,36 @@ describe("agent events in the log", () => {
     expect(parent(hook(3000 + 2 * 86400_000, "PostToolUse", "t2").id)).toBeNull();
   });
 
+  it("knows a tool call's start without searching the log, and searches it once per pane after a restart", async () => {
+    const { ActivityView } = await import("../src/data/views/activity.ts");
+    const { ViewsStore } = await import("../src/data/views/views.ts");
+    const { d } = service();
+    const hooks = (view: InstanceType<typeof ActivityView>) => (at: number, name: string, tool: string, pane = "p1") =>
+      d.store.query({ after: view.insert({ at, agent: "claude", name, payload: { hook_event_name: name, session_id: "s", tool_name: "Bash", tool_use_id: tool } }, pane, "a1").id - 1, limit: 1 })[0]!;
+    let searches = 0;
+    const prepare = d.store.db.prepare.bind(d.store.db);
+    d.store.db.prepare = (sql: string) => {
+      if (sql.includes("tool_use_id")) searches++;
+      return prepare(sql);
+    };
+    const hook = hooks(new ActivityView(d, new ViewsStore(null)));
+    const starts = ["t1", "t2", "t3", "t4"].map((t, i) => hook(1000 + i, "PreToolUse", t).id);
+    // What comes in between leaves the call open; both answers know their own call.
+    expect([hook(2000, "PermissionRequest", "t2"), hook(2001, "PostToolUse", "t2"), hook(2002, "PostToolUse", "t1")].map((e) => e.parentId)).toEqual([starts[1], starts[1], starts[0]]);
+    expect(searches).toBe(0);
+    // Another core: t3 and t4 began before it, t5 in it; one it never heard of isn't searched for again.
+    const again = hooks(new ActivityView(d, new ViewsStore(null)));
+    const t5 = again(3000, "PreToolUse", "t5").id;
+    expect(["t3", "t4", "t5", "none", "nor this"].map((t) => again(3001, "PostToolUse", t).parentId)).toEqual([starts[2], starts[3], t5, null, null]);
+    expect(searches).toBe(1);
+    // A pane has its own calls.
+    expect(again(3002, "PostToolUse", "t5", "p2").parentId).toBeNull();
+    // A forgotten call is no parent.
+    again(4000, "PreToolUse", "t6");
+    d.forget({ before: 4001, types: ["agent.hook"] });
+    expect(again(4002, "PostToolUse", "t6").parentId).toBeNull();
+  });
+
   it("keeps a hook payload's long strings cut in the row, a long prompt whole as its content, a tool's answer only as how it went, with the pane's workspace", async () => {
     const { ActivityView } = await import("../src/data/views/activity.ts");
     const { ViewsStore } = await import("../src/data/views/views.ts");
