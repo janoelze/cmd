@@ -5,6 +5,7 @@ import path from "node:path";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { BootReport, CoreEvent, Method, Params, Result } from "@cmd/protocol";
 import { connect, type Connection } from "@cmd/protocol/node";
+import { HostLink } from "./host.ts";
 import type { ContextItem, MenuState } from "../shared/commands.ts";
 import { allowedAppUrl } from "../shared/app-url.ts";
 import type { KeybindingsSnapshot } from "../shared/ipc.ts";
@@ -53,6 +54,8 @@ const ownPage = allowedAppUrl(location.href, { rendererDir: path.join(__dirname,
 const socketPath: string = ipcRenderer.sendSync("core-socket");
 let conn: Connection | null = null;
 let ready: Promise<Connection>;
+/** The way past the core for terminals (host.ts). */
+const host = new HostLink(() => (conn?.client.has("pane.host") ? conn.client.call("pane.host", {}) : null));
 const eventListeners = new Set<(e: CoreEvent) => void>();
 const statusListeners = new Set<(s: Status) => void>();
 
@@ -83,6 +86,7 @@ function open(): Promise<Connection> {
           setStatus("disconnected");
           setTimeout(open, 500);
         });
+        host.coreConnected(); // before the page asks host.ready()
         setStatus("connected");
         return c;
       } catch {
@@ -118,6 +122,16 @@ const api = {
     statusListeners.add(fn);
     if (conn) fn("connected");
     return () => statusListeners.delete(fn);
+  },
+  /** Terminals straight from the PTY host (host.ts); windows/terminal/path.ts decides when. */
+  host: {
+    up: () => host.up(),
+    ready: () => host.ready(),
+    onStatus: (fn: Parameters<HostLink["onStatus"]>[0]) => host.onStatus(fn),
+    onEvent: (fn: Parameters<HostLink["onEvent"]>[0]) => host.onEvent(fn),
+    follow: (ids: string[]) => host.follow(ids),
+    write: (id: string, data: string) => host.write(id, data),
+    snapshot: (id: string) => host.snapshot(id),
   },
   setBadge: (count: number) => ipcRenderer.send("badge", count),
   /** The Dock icon's progress bar: 0–1, >1 indeterminate, <0 none. */

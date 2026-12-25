@@ -32,6 +32,8 @@ export interface ConnState {
   watches: string[];
   /** "app": the app said so at core.hello. */
   client?: "app";
+  /** It gets terminals' output from the PTY host (pane.outputEvents). */
+  noOutput?: boolean;
 }
 
 export interface ServerOptions {
@@ -115,11 +117,12 @@ export class CoreServer {
 
   broadcast(event: CoreEvent): void {
     if (this.#subscribers.size === 0) return;
-    const line = JSON.stringify({ jsonrpc: "2.0", method: "event", params: event }) + "\n";
+    let line: string | null = null; // made for the first who wants it: often nobody wants output
     for (const [c, wants] of this.#subscribers) {
+      if (event.type === "pane.output" && this.#conns.get(c)?.noOutput) continue;
       const got = wants(event);
       if (!got) continue;
-      const [e, l] = got === true || got === event ? [event, line] : [got, JSON.stringify({ jsonrpc: "2.0", method: "event", params: got }) + "\n"];
+      const [e, l] = got === true || got === event ? [event, (line ??= JSON.stringify({ jsonrpc: "2.0", method: "event", params: event }) + "\n")] : [got, JSON.stringify({ jsonrpc: "2.0", method: "event", params: got }) + "\n"];
       if (c.event) c.event(e, l);
       else c.send(l);
     }

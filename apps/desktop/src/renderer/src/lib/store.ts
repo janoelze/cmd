@@ -6,10 +6,10 @@ import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { Agent, AgentId, AppWindow, ClosedWindow, CoreEvent, Pane, PaneId, RemotePairRequest, RemoteStatus, SearchStatus, SettingsSnapshot, Workspace, WorkspaceId, StartupStatus, WidgetEntry, WindowId, DataEvent, DataQuery, SessionInfo, TurnRow, ViewQuery } from "@cmd/protocol";
 import { DEFAULT_SETTINGS, HOME_WORKSPACE_ID, PROTOCOL } from "@cmd/protocol";
-import { OutputGate } from "@cmd/protocol/replay";
 import { reducedMotion } from "@cmd/ui";
 import { cmd } from "./bridge.ts";
 import { terminals } from "../windows/terminal/terminals.ts";
+import { paths } from "../windows/terminal/paths.ts";
 import { applyFonts } from "./fonts.ts";
 import { applyLookSettings } from "./look.ts";
 import { applyThemeSettings } from "./theme.ts";
@@ -390,55 +390,16 @@ export function usePersisted<T>(key: string, fallback: T): [T, (v: T | ((prev: T
   return [value, setter];
 }
 
-// Output for panes that existed before we subscribed waits for their snapshot, which
-// lets through only what it doesn't show (by seq: output around the reply can be on
-// either side of what the snapshot holds, @cmd/protocol/replay).
-const gates = new Map<PaneId, OutputGate>();
-
-/** Snapshots being asked for; `again`: a resync came meanwhile, so the answer is stale and one more is asked. */
-const attaching = new Map<PaneId, { again: boolean }>();
-
-/** Show a terminal from its snapshot; output that waited at its gate goes after it, each byte once. */
-async function attach(paneId: PaneId): Promise<void> {
-  const busy = attaching.get(paneId);
-  if (busy) return void (busy.again = true);
-  const me = { again: false };
-  attaching.set(paneId, me);
-  const snap = await cmd.call("pane.snapshot", { paneId }).catch(() => null); // null: the pane is gone
-  attaching.delete(paneId);
-  if (me.again) return attach(paneId);
-  if (snap) {
-    terminals.reset(paneId);
-    terminals.replay(paneId, snap.data, { cols: snap.cols, rows: snap.rows });
-    const rest = gates.get(paneId)?.snapshot(snap.seq);
-    if (rest) terminals.write(paneId, rest);
-  }
-  // Failed or nothing left to skip: output goes straight through.
-  const gate = gates.get(paneId);
-  if (gate && (gate.done || gate.waiting)) gates.delete(paneId);
-}
-
 function handle(e: CoreEvent): void {
   countEvent(e.type);
   switch (e.type) {
-    case "pane.output": {
-      const gate = gates.get(e.paneId);
-      const data = gate ? gate.output(e.data, e.seq) : e.data;
-      if (gate?.done) gates.delete(e.paneId);
-      if (data) terminals.write(e.paneId, data);
-      return;
-    }
-    case "pane.resync": {
-      // This window fell behind (a busy or paused page) and the core dropped output it
-      // hadn't taken yet: start the terminal over from its snapshot.
-      const gate = gates.get(e.paneId);
-      if (gate) gate.wait();
-      else gates.set(e.paneId, new OutputGate("drop"));
-      void attach(e.paneId);
-      return;
-    }
+    case "pane.output":
+      return paths.coreOutput(e.paneId, e.data, e.seq);
+    case "pane.resync":
+      return paths.coreResync(e.paneId);
     case "pane.updated": {
       const prev = state.panes.get(e.pane.id);
+      paths.add(e.pane.id);
       if (prev?.workspaceId !== e.pane.workspaceId) placeArrival(e.pane.id, e.pane.workspaceId, e.pane.openerId);
       // Agents animate a spinner in their title many times a second; the UI shows titles
       // without it (cleanTitle). Keep the pane current, but don't re-render for that.
@@ -454,8 +415,8 @@ function handle(e: CoreEvent): void {
     case "pane.removed": {
       const panes = new Map(state.panes);
       panes.delete(e.paneId);
+      paths.remove(e.paneId);
       terminals.dispose(e.paneId);
-      gates.delete(e.paneId);
       set({ panes });
       return;
     }
@@ -573,6 +534,7 @@ cmd.onEvent(handle);
 
 cmd.onStatus(async (status) => {
   if (status !== "connected") {
+    paths.coreDown();
     set({ connected: false });
     return;
   }
@@ -588,7 +550,11 @@ cmd.onStatus(async (status) => {
     set({ connected: false, error: (err as Error).message });
     return;
   }
-  for (const p of snap.panes) gates.set(p.id, new OutputGate("drop")), terminals.hold(p.id);
+  // The terminals' content, in this order: the selected one first, then the rest of this
+  // window's workspace, then other workspaces. Each opens once its content is written (hold).
+  const selected = (snap.workspaces ?? []).find((w) => w.id === state.workspaceId)?.view?.["selection.pane"];
+  const rank = (p: Pane) => (p.id === selected ? 0 : p.workspaceId === state.workspaceId ? 1 : 2);
+  const filled = paths.sync([...snap.panes].sort((a, b) => rank(a) - rank(b)).map((p) => p.id));
   terminals.configure(snap.settings.settings);
   applyFonts(snap.settings.settings);
   applyThemeSettings(snap.settings.settings);
@@ -610,15 +576,7 @@ cmd.onStatus(async (status) => {
   void cmd.call("widget.list", {}).then((library) => set({ library }), () => {});
   loadClosed();
   if (cmd.has("remote.status")) void cmd.call("remote.status", {}).then((remote) => set({ remote, pairRequests: remote.requests ?? [] }), () => {});
-  // The windows show now; each terminal opens once its content is written (hold).
-  // Asked in this order: the selected terminal first, then the rest of this window's
-  // workspace, then other workspaces. Answers may come back in any order, and output around
-  // them too: each terminal's gate joins its snapshot and output by seq.
-  const selected = state.workspaces.get(state.workspaceId)?.view?.["selection.pane"];
-  const rank = (p: Pane) => (p.id === selected ? 0 : p.workspaceId === state.workspaceId ? 1 : 2);
-  await Promise.allSettled(
-    [...snap.panes].sort((a, b) => rank(a) - rank(b)).map((p) => attach(p.id).finally(() => terminals.release(p.id))),
-  );
+  await filled;
   performance.mark("boot:terminals");
   reopenDataSubs();
 });

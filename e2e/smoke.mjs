@@ -260,6 +260,7 @@ const SCENARIOS = {
   sidebars: ["marker"],
   restart: ["marker"],
   "core-status": [],
+  "core-stopped": [],
   workspaces: [],
   plugins: [],
   "plugin-store": [],
@@ -308,7 +309,7 @@ const wanted = (() => {
   return want;
 })();
 // Scenarios that need a test hook the renderer only installs outside app.asar.
-const SOURCE_ONLY = new Set(["resync", "error-boundary"]);
+const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped"]);
 async function scenario(name, fn) {
   const needs = SCENARIOS[name];
   if (!needs) throw new Error(`scenario ${name} isn't listed in SCENARIOS`);
@@ -1255,7 +1256,7 @@ await scenario("osc8", async () => {
 });
 
 // A window that stops reading while its terminal prints a lot (a busy page,
-// AR1-02-01): the core holds a bounded amount for it, then tells it to resync, and the
+// AR1-02-01): the PTY host holds a bounded amount for it, then tells it to resync, and the
 // terminal shows what the core's copy shows, not a frozen or garbled screen.
 await scenario("resync", async () => {
   let term = null;
@@ -1263,6 +1264,8 @@ await scenario("resync", async () => {
   try {
     await win.evaluate(() => {
       window.__resyncs = 0;
+      // From the PTY host, which this window's terminals come from (from the core without one).
+      window.cmd.host.onEvent((e) => void (e.ev === "resync" && window.__resyncs++));
       window.cmd.onEvent((e) => void (e.type === "pane.resync" && window.__resyncs++));
     });
     term = await win.evaluate(() => window.cmd.call("window.open", { kind: "terminal", input: {} }));
@@ -2677,6 +2680,49 @@ await scenario("core-status", async () => {
   await win.keyboard.press("Escape");
   await gone(".core-details");
   check((await until(() => countOf(".core-details"), (n) => n === 0, 5000)) === 0, "Escape closes the core details");
+});
+
+// The core's thread blocked for good (docs/68; stopped here): a terminal in view still takes
+// keys and shows output, straight from the PTY host. Then the core goes on, and so does all else.
+await scenario("core-stopped", async () => {
+  // This run's own core: named in its throwaway CMD_HOME, and the one this window talks to.
+  const pid = corePid(home);
+  const hello = await win.evaluate(() => window.cmd.call("core.hello", {}));
+  if (!pid || hello.pid !== pid || fs.realpathSync(hello.stateDir) !== fs.realpathSync(home)) throw new Error(`not stopping pid ${pid}: this window's core is ${hello.pid} in ${hello.stateDir}`);
+  const term = await win.evaluate(() => window.cmd.call("window.open", { kind: "terminal", input: {} }));
+  const screen = () => win.evaluate((id) => window.__cmdTermScreen(id), term.id);
+  const line = (text) => (t) => t.split("\n").some((l) => l.trimEnd() === text);
+  const run = async (command) => (await win.keyboard.type(command), await win.keyboard.press("Enter"));
+  try {
+    await tileIn(term.id);
+    await select(term.id);
+    await focusIn(term.id);
+    await until(() => paneText(term.id, 5), (t) => /\S/.test(t));
+    await until(() => win.evaluate(() => window.cmd.host?.up() ?? true)); // (a build without it goes on, and fails below)
+    await run("echo before-$((40+2))");
+    await until(screen, line("before-42"));
+    process.kill(pid, "SIGSTOP");
+    let typed, printed;
+    try {
+      step("the core is stopped");
+      await win.keyboard.type("for i in 1 2 3; do echo stopped-$((i*7)); sleep 0.1; done");
+      typed = await tryUntil(screen, (t) => t.replaceAll("\n", "").includes("sleep 0.1; done"), 5000);
+      await win.keyboard.press("Enter");
+      printed = await tryUntil(screen, line("stopped-21"), 5000);
+    } finally {
+      process.kill(pid, "SIGCONT");
+    }
+    check(typed.replaceAll("\n", "").includes("sleep 0.1; done"), `typing echoes while the core is stopped (${JSON.stringify(typed.trimEnd().slice(-120))})`);
+    check(line("stopped-21")(printed), `and output goes on (${JSON.stringify(printed.trimEnd().slice(-120))})`);
+    await run("echo after-$((40+3))");
+    const shown = await until(screen, line("after-43"));
+    const counts = (t) => ["before-42", "stopped-7", "stopped-14", "stopped-21", "after-43"].map((w) => t.split("\n").filter((l) => l.trimEnd() === w).length);
+    check(counts(shown).every((n) => n === 1), `after it goes on, the window shows each line once (${counts(shown)})`);
+    const cores = await until(() => paneText(term.id, 50), line("after-43"));
+    check(counts(cores).every((n) => n === 1), `and the core has each line once (${counts(cores)})`);
+  } finally {
+    await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
+  }
 });
 
 // Workspaces: `cmd .` (workspace.open with show) switches the window to a new, empty

@@ -14,8 +14,7 @@ import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import type { ImageAddon } from "@xterm/addon-image";
 import type { WebglAddon } from "@xterm/addon-webgl";
-import type { PaneId, Settings } from "@cmd/protocol";
-import { DEFAULT_SETTINGS } from "@cmd/protocol";
+import { DEFAULT_SETTINGS, type PaneId, type Settings } from "@cmd/protocol";
 import { cmd } from "../../lib/bridge.ts";
 import { countRender } from "../../lib/perf.ts";
 import { currentTheme, onThemeChange, terminalColors } from "@cmd/ui/themes";
@@ -26,6 +25,7 @@ import type { FindRequest } from "../../lib/find.tsx";
 import { pasteRisk, preview, shellWord } from "./paste.ts";
 import { registerDropTarget } from "../../lib/drops.ts";
 import { Replayer } from "@cmd/protocol/replay";
+import { paths } from "./paths.ts";
 import { WebglPool } from "./webgl.ts";
 import { FitQueue } from "./fits.ts";
 
@@ -254,9 +254,9 @@ class Terminals {
     const host = h;
     if (this.#settings["terminal.images"]) this.#setImages(h, true);
     this.#protocol(host);
-    // Input and sizes go to the core without waiting. A pane that exited or closed meanwhile
-    // (xterm still fits and sizes it) answers "no such pane": not an error worth a crash report.
-    term.onData((data) => void cmd.call("pane.write", { paneId, data }).catch(() => {}));
+    // Input and sizes go without waiting. For a pane that exited or closed meanwhile (xterm
+    // still fits and sizes it) the core answers "no such pane": not worth a crash report.
+    term.onData((data) => paths.type(paneId, data));
     // The desktop's size; not while a device sizes the terminal (that's the device's size).
     // A resize of the PTY makes its program redraw (a TUI all of it), so while the terminal
     // keeps changing size (rows follow the app window every frame, see resized) the PTY
@@ -282,7 +282,7 @@ class Terminals {
     // ⌘↑ ⌘↓ jump between prompts, ⌘Home ⌘End ⌘PgUp ⌘PgDn scroll (Terminal.app, Ghostty).
     term.attachCustomKeyEventHandler((e) => {
       if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (e.type === "keydown") void cmd.call("pane.write", { paneId, data: "\x1b\r" }).catch(() => {});
+        if (e.type === "keydown") paths.type(paneId, "\x1b\r");
         return false;
       }
       if (!MAC_KEYMAP) return !isAppShortcut(e);
@@ -293,7 +293,7 @@ class Terminals {
       if (!e.metaKey) return true;
       if (e.type === "keydown" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         const seq = CMD_KEYS[e.key];
-        if (seq) void cmd.call("pane.write", { paneId, data: seq }).catch(() => {});
+        if (seq) paths.type(paneId, seq);
         else if (e.key === "ArrowUp") this.jumpToPrompt(paneId, -1);
         else if (e.key === "ArrowDown") this.jumpToPrompt(paneId, 1);
         else if (e.key === "Home") term.scrollToTop();
@@ -567,7 +567,7 @@ class Terminals {
   }
 
   #reply(h: Host, data: string): void {
-    void cmd.call("pane.write", { paneId: h.paneId, data }).catch(() => {});
+    paths.type(h.paneId, data);
   }
 
   /**

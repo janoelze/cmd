@@ -13,7 +13,7 @@ import { logger } from "@cmd/protocol/node";
 import type { Attention, Pane, PaneId, PaneUsage, Progress, Settings, WorkspaceId } from "@cmd/protocol";
 import { usageChanged } from "./resources.ts";
 import { placeOf, samePlace } from "../lib/checkout.ts";
-import { DEFAULT_SETTINGS, ENV, HOME_WORKSPACE_ID } from "@cmd/protocol";
+import { DEFAULT_SETTINGS, ENV, HOME_WORKSPACE_ID, SNAPSHOT_SCROLLBACK } from "@cmd/protocol";
 import { DEVICE_REPLIES, OscScanner, type OscEvent } from "./osc.ts";
 import { agentVersion, classify, displayName, isSpawnHelper, type Classification, type ForegroundInfo } from "../agents/procinfo.ts";
 import type { Store } from "../kernel/store.ts";
@@ -82,12 +82,6 @@ export function defaultShell(): string {
 
 export { shellName };
 
-/**
- * Scrollback lines included when a UI re-attaches. The headless terminal keeps no
- * more than this (or restore.scrollback, if larger): each kept line of a wide
- * terminal costs a few KB in the PTY host.
- */
-const SNAPSHOT_SCROLLBACK = 5000;
 /** How often changed screens are saved for restoring after a restart. */
 const SCREEN_SAVE_MS = 10_000;
 /** A progress bar not updated for this long goes away (as in Ghostty and Windows Terminal). */

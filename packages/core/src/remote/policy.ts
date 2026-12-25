@@ -34,6 +34,8 @@ export const REMOTE_ACCESS: { [M in Method]: Access } = {
   "pane.resize": "never", // the desktop owns sizes; phones use pane.fitOverride
   "pane.fitOverride": "control", // temporary; ends when the phone leaves, disconnects, or the Mac types
   "pane.reclaim": "never",
+  "pane.outputEvents": "never",
+  "pane.typed": "never",
   "pane.host": "never", // the PTY host's socket: it answers without this policy
   "pane.kill": "control",
   "pane.setMuted": "control",

@@ -3,10 +3,11 @@
 // while the core restarts (new code, an update, a crash). The core owns it: one that
 // says hello takes over from the previous one. Other clients may view (host-view.ts in
 // @cmd/protocol): follow, type, take snapshots. They don't keep an idle host alive, and
-// stay connected when the core changes. The host is kept small and changes rarely on purpose. It outlives cores, so after an update a new
-// core meets the old host: hello says which protocol each speaks, and the core
-// replaces a host only outside the window both accept (HOST_PROTOCOL, MIN_CORE
-// here, MIN_HOST in remote.ts); its terminals are then resurrected (restore.ts).
+// stay connected when the core changes. The host is kept small and changes rarely on
+// purpose. It outlives cores, so after an update a new core meets the old host: hello
+// says which protocol each speaks, and the core replaces a host only outside the window
+// both accept (HOST_PROTOCOL, MIN_CORE here, MIN_HOST in remote.ts); its terminals are
+// then resurrected (restore.ts).
 // Entry point: host-main.ts.
 //
 // Newline-delimited JSON. Core → host: { id?, m, p } (no id: no reply). Host →
@@ -199,7 +200,7 @@ export class PtyHost {
         log.info(`terminal ${o.id.slice(0, 8)} started`, { pid: t.pid, shell: path.basename(o.shell), restored: !!o.replay });
         const batch = new OutputBatch((d) => this.#output(t, d));
         this.#batches.set(t.id, batch);
-        for (const v of this.#following(t.id)) v.lifecycle({ ev: "spawn", t: t.id });
+        for (const v of this.#following(t.id)) v.lifecycle({ ev: "spawn", t: t.id, blank: t.blank });
         // Not after its exit: Windows reports that early, and the id may be another terminal's by then.
         t.onData((d) => this.#batches.get(t.id) === batch && batch.push(d));
         t.onExit((c) => {
@@ -268,7 +269,8 @@ export class PtyHost {
       case "follow": {
         const ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
         viewer.follow(ids);
-        return { running: ids.filter((id) => this.backend.get(id)) };
+        const running = ids.flatMap((id) => this.backend.get(id) ?? []);
+        return { running: running.map((t) => ({ id: t.id, blank: t.blank })) };
       }
       case "write":
         return this.#write(p);

@@ -33,7 +33,20 @@ export interface PaneHostMethods {
    * too old to have viewers. Ask again when the host's connection drops.
    */
   "pane.host": { params: {}; result: PaneHost | null };
+  /** Whether this connection gets pane.output (after events.subscribe it does): off while it has the output from the host. */
+  "pane.outputEvents": { params: { on: boolean }; result: null };
+  /** Someone types into this terminal at this Mac and the keys go straight to the host: what pane.write does besides writing. */
+  "pane.typed": { params: { paneId: string }; result: null };
 }
+
+/** What a terminal sends by itself (focus in/out, device attributes, cursor position): not typing. */
+export const TERMINAL_REPORTS = /^(\x1b\[[\d;?>]*[IOcRn])+$/;
+
+/**
+ * Lines of scrollback in the snapshot a window shows. The host's terminals keep no more
+ * than this (or restore.scrollback, if larger): each kept line of a wide one costs a few KB.
+ */
+export const SNAPSHOT_SCROLLBACK = 5000;
 
 /** The reply to `view`. */
 export interface HostViewHello {
@@ -47,8 +60,8 @@ export interface HostViewHello {
 export interface HostViewMethods {
   /** First: who is calling (HOST_PROTOCOL). Refused when the host can't serve it. */
   view: { params: { protocol: number }; result: HostViewHello };
-  /** The terminals to get events for, instead of those before; `running`: which of them exist now. One that doesn't yet is announced (`spawn`). */
-  follow: { params: { ids: string[] }; result: { running: string[] } };
+  /** The terminals to get events for, instead of those before; `running`: which of them exist now (`blank`: with nothing on them yet, so no snapshot is needed). One that doesn't yet is announced (`spawn`). */
+  follow: { params: { ids: string[] }; result: { running: { id: string; blank: boolean }[] } };
   write: { params: { id: string; data: string }; result: null };
   snapshot: { params: { id: string; scrollback: number }; result: { data: string; cols: number; rows: number; seq: number } };
 }
@@ -61,7 +74,10 @@ export type HostViewEvent =
   | { ev: "resync"; t: string }
   /** The terminal ended, after its last output. It stays followed. */
   | { ev: "exit"; t: string; c: number | null }
-  /** A terminal started under this id (a resurrected pane): its count starts at 0, so start over from a snapshot. */
-  | { ev: "spawn"; t: string }
+  /** A terminal started under this id (a resurrected pane): its count starts at 0, so start over; unless it is `blank`, from a snapshot. */
+  | { ev: "spawn"; t: string; blank: boolean }
   /** The host stops, its terminals with it. */
   | { ev: "bye" };
+
+/** The reply to `follow` as the app's preload passes it on, in order with the events. */
+export type HostFollowed = { ev: "followed" } & HostViewMethods["follow"]["result"];

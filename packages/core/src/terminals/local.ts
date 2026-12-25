@@ -29,6 +29,7 @@ export class LocalTerm implements Term {
   #seq = 0;
   /** What may pause the PTY; the PTY host adds a core that doesn't read (clients.ts). */
   readonly flow: PtyFlow;
+  #replayed: boolean;
   /** Snapshots waiting for the parser; it never answers once disposed. */
   #waiting = new Set<(err: Error) => void>();
 
@@ -40,6 +41,7 @@ export class LocalTerm implements Term {
     // Character widths as the UI's terminals use them (emoji, CJK: two cells), so screens match.
     this.#vt.loadAddon(new Unicode11Addon());
     this.#vt.unicode.activeVersion = "11";
+    this.#replayed = !!o.replay;
     if (o.replay) this.#vt.write(o.replay);
     this.flow = new PtyFlow(pty);
     const unparsed = new Gauge(this.flow, "unparsed", PARSE_HIGH, PARSE_LOW);
@@ -87,6 +89,11 @@ export class LocalTerm implements Term {
 
   get seq(): number {
     return this.#seq;
+  }
+
+  /** Nothing is on it yet: no output, no restored screen. */
+  get blank(): boolean {
+    return !this.#seq && !this.#replayed;
   }
 
   /**

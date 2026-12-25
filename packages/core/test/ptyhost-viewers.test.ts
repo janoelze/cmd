@@ -93,7 +93,7 @@ describe("viewers", () => {
     await until("the last line", () => v.text().includes(`L${n}\r\n`));
     expect(await screen(v.heard)).toEqual(numbered(1, n));
     expect(v.text("p2")).toBe("");
-    expect(await v.ask("follow", { ids: ["p2", "later"] })).toEqual({ running: ["p2"] });
+    expect(await v.ask("follow", { ids: ["p2", "later"] })).toEqual({ running: [{ id: "p2", blank: false }] });
     ptys[1]!.output("now followed");
     await until("the other terminal's output", () => v.text("p2") === "now followed");
     v.conn.destroy();
@@ -163,6 +163,7 @@ describe("viewers", () => {
     ptys[1]!.output("fresh");
     await until("its output", () => v.text().endsWith("fresh"));
     expect(v.events()).toEqual(["exit", "spawn"]);
+    expect(v.heard.find((m) => m.ev === "spawn")).toMatchObject({ t: "p1", blank: false }); // its old screen is on it
     expect(v.heard.at(-1)).toMatchObject({ ev: "data", d: "fresh", s: 5 });
     const snap = await v.ask("snapshot", { id: "p1", scrollback: 10 });
     expect(snap.seq).toBe(5);
@@ -201,6 +202,31 @@ describe("pane.host", () => {
     const v = await hostClient(at!.socket);
     expect((await v.ask("view", { protocol: HOST_PROTOCOL })).instance).toBe(at!.instance);
     v.conn.destroy();
+    await core.close();
+  });
+
+  it("turns this connection's output off and on, and hears of typing apart from the keys", async () => {
+    const f = fakeFactory();
+    const core = new Core({ socketPath: path.join(dir, "c.sock"), dbPath: null, settingsPath: null, terminals: f.factory, pollMs: 0, home: dir });
+    const pane = core.panes.create({ cwd: dir, cols: 80, rows: 24 });
+    const got: Record<string, string[]> = { a: [], b: [] };
+    const [a, b] = ["a", "b"].map((name) => {
+      const s = core.serve({ access: "local", send: (l) => { const m = JSON.parse(l); if (m.method === "event") got[name]!.push(m.params.data ?? m.params.type); }, close: () => {} });
+      return (method: string, params: object) => s.receive(JSON.stringify({ id: 1, method, params }));
+    }) as [(m: string, p: object) => void, (m: string, p: object) => void];
+    for (const c of [a, b]) c("events.subscribe", {});
+    a("pane.outputEvents", { on: false });
+    f.ptys[0]!.output("one");
+    f.ptys[0]!.output("\x1b]2;title\x07");
+    expect(got.a).toEqual(["pane.updated"]);
+    expect(got.b).toContain("one");
+    a("pane.outputEvents", { on: true });
+    f.ptys[0]!.output("two");
+    expect(got.a!.filter((x) => x === "two")).toHaveLength(1);
+    core.panes.override(pane.id, {}, "a phone", 40, 20);
+    expect(core.panes.get(pane.id)!.sizedBy).toBeTruthy();
+    a("pane.typed", { paneId: pane.id });
+    expect(core.panes.get(pane.id)!.sizedBy).toBeFalsy();
     await core.close();
   });
 
