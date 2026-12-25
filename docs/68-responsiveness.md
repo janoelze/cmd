@@ -1,6 +1,6 @@
 # Responsive under load
 
-**Status:** partly built: the repeated log search, false host losses and stall names are fixed; the direct terminal path, flow control and the log's writer thread are proposals.
+**Status:** partly built: the repeated log search, false host losses and stall names are fixed; so are the log's slow reads; the direct terminal path and flow control are proposals.
 
 Terminals froze and the core became unreachable while agents worked. This says why, what other terminals do, and what to change, in order.
 
@@ -35,8 +35,8 @@ Second: every chunk of output is encoded and parsed twice as JSON on the way, an
 
 1. **Flow control and batching in the PTY host.** Merge a terminal's output for a few ms before sending. Pause the PTY (node-pty `pause()`) when a terminal's unparsed or unsent output passes a high mark, resume below a low one. Attended terminals first. It bounds the work a flood makes for every process after it.
 2. **A direct terminal path.** The renderer connects to the PTY host for output, keys, resizes and snapshots; the core keeps the control side (which panes exist, who may see them) and gets its own copy of the output, which may lag. The host then serves several clients instead of one owner: `HOST_PROTOCOL` goes up, and remote devices stay behind the core's policy. Test: block the core for 5 s, and typing still echoes within a frame.
-3. **The log's writer in a worker.** `DataService.record` returns after queueing; one worker owns the write connection, redacts, compresses and commits in batches. What needs the row back (`seq`, the reducer) takes it from the reply or stops needing it. The largest change: many callers read their own writes.
+3. **The log's slow reads, not its writer.** A writer thread was measured and dropped (25 December 2026, a 4.6 GB log): writes took 0.6 % of the core's thread at the log's busiest minute and 2 % at four times that, 10 ms at worst. Reads took five times as much, most of it one lookup per tool result. *Built: that lookup in memory (`data/views/tool-calls.ts`), an index by pane (`data/indexes.ts`), stats sized by one seek per type, `data.explain` and `agents.coverage` in a worker (`data/log-reads.ts`).*
 4. **Output nobody sees at a lower rate.** Terminals not on screen need no live bytes in the renderer: stop sending them, take a snapshot when shown. Saves the renderer the parsing for every hidden agent. Costs a snapshot on a workspace switch (docs/43, open question 6).
 5. **Priority.** Builds and tests agents start compete with cmd for the performance cores. macOS can start a program under a lower class ([`taskpolicy -c utility`](https://keith.github.io/xcode-man-pages/taskpolicy.8.html)). As a setting, off by default, since it can slow the agents' work; whether children inherit it has to be measured first.
 
-1 and 2 fix what the person feels. 3 matters less once 2 is in. The GPU was not measured: before changing anything there, record the GPU process under load with `e2e/latency.mjs`.
+1 and 2 fix what the person feels. The GPU was not measured: before changing anything there, record the GPU process under load with `e2e/latency.mjs`.

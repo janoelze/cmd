@@ -18,6 +18,7 @@ import { excludedBy, parseExclude, type ExcludeRules } from "./exclude.ts";
 import { checkoutOf, remoteOf } from "../lib/checkout.ts";
 import { eventId } from "./ids.ts";
 import { compactLog, reclaim } from "./compact.ts";
+import { addIndexes } from "./indexes.ts";
 import { readLog, type LogRead, type LogReads } from "./log-reads.ts";
 import { inlinePacer, marked, type Pacer } from "../kernel/scheduler.ts";
 
@@ -99,6 +100,7 @@ export class DataService extends EventEmitter<{ recorded: [DataEvent]; batch: [D
     if (o.file) fs.mkdirSync(path.dirname(o.file), { recursive: true });
     this.store = new DataStore(o.file ?? ":memory:", { recordedBy: o.recordedBy });
     compactLog(this.store);
+    addIndexes(this.store);
     if (o.file && o.maintenance) {
       // This connection checkpoints only if the worker falls far behind (80 MB of WAL); the file shrinks back to 64 MB after a reset.
       this.store.db.exec(`PRAGMA wal_autocheckpoint = 20000; PRAGMA journal_size_limit = 67108864`);
