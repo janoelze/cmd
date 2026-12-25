@@ -2735,7 +2735,7 @@ await scenario("core-restarted", async () => {
   const term = await win.evaluate(() => window.cmd.call("window.open", { kind: "terminal", input: {} }));
   const read = () => win.evaluate((id) => {
     const b = window.__cmdTerm(id).buffer.active;
-    return { top: b.viewportY, bottom: b.baseY, resets: window.__resets, screen: window.__cmdTermScreen(id), lines: Array.from({ length: b.length }, (_, y) => b.getLine(y).translateToString(true)) };
+    return { cols: window.__cmdTerm(id).cols, top: b.viewportY, bottom: b.baseY, resets: window.__resets, screen: window.__cmdTermScreen(id), lines: Array.from({ length: b.length }, (_, y) => b.getLine(y).translateToString(true)) };
   }, term.id);
   const ticks = (lines) => lines.flatMap((l) => /^tick-(\d+)-(up|down)$/.exec(l)?.slice(1, 3).join(" ") ?? []);
   const filled = () => win.evaluate(() => performance.getEntriesByName("boot:terminals").length);
@@ -2764,7 +2764,9 @@ await scenario("core-restarted", async () => {
     await until(filled, (n) => n > fills, 45_000); // the window has its terminals from the new core
     const at = ticks((await read()).lines).length;
     const after = await until(read, (r) => ticks(r.lines).length > at + 3);
-    check(after.top === before.top && after.screen === before.screen, `a core restart leaves a terminal scrolled where it was (line ${before.top} → ${after.top})`);
+    check(after.top === before.top && after.screen === before.screen, `a core restart leaves a terminal scrolled where it was (line ${before.top} → ${after.top}${after.screen === before.screen ? "" : `, showing ${JSON.stringify(before.screen)} → ${JSON.stringify(after.screen)}`})`);
+    // It was fitted with the DOM renderer's cells and not again with WebGL's: the restart's settings did that, late.
+    check(after.cols === before.cols, `at the width it had (${before.cols} → ${after.cols} columns)`);
     check(after.resets === 0, `and doesn't replay it from a snapshot (${after.resets}×)`);
     fs.writeFileSync(stop, "");
     await run("echo after-$((40+4))"); // the shell takes it once the loop has ended

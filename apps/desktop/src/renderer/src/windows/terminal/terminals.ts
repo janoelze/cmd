@@ -105,7 +105,7 @@ class Terminals {
   /** Fits after a size change, spread over frames and idle time (fits.ts). */
   #fits = new FitQueue();
   /** Who draws with WebGL (webgl.ts). */
-  #webgl = new WebglPool({ hosts: () => this.#hosts.values(), settings: () => this.#settings });
+  #webgl = new WebglPool({ hosts: () => this.#hosts.values(), settings: () => this.#settings, fit: (h) => this.#fits.fit(h.el, h.paneId, () => this.fit(h.paneId)) });
   #selectionVersion = 0;
   #selectionListeners = new Set<() => void>();
   /** Terminals a remote device sizes to its screen (see setOverride). */

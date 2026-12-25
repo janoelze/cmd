@@ -5,14 +5,22 @@
 
 import type { Terminal } from "@xterm/xterm";
 import type { WebglAddon } from "@xterm/addon-webgl";
-import type { Settings } from "@cmd/protocol";
+import type { PaneId, Settings } from "@cmd/protocol";
 
 /** What the pool needs of a terminal. */
 export interface GlHost {
+  paneId: PaneId;
   term: Terminal;
   el: HTMLElement;
   webgl: WebglAddon | null;
   lastUsed: number;
+}
+
+interface PoolOptions {
+  hosts: () => Iterable<GlHost>;
+  settings: () => Settings;
+  /** WebGL draws it now: its cells are whole device pixels, often narrower than the DOM renderer's it was fitted with. */
+  fit: (h: GlHost) => void;
 }
 
 let Webgl: typeof WebglAddon | null = null;
@@ -22,9 +30,9 @@ export class WebglPool {
   /** Terminals waiting for their context (queue). */
   #queue = new Set<GlHost>();
   #raf = 0;
-  #o: { hosts: () => Iterable<GlHost>; settings: () => Settings };
+  #o: PoolOptions;
 
-  constructor(o: { hosts: () => Iterable<GlHost>; settings: () => Settings }) {
+  constructor(o: PoolOptions) {
     this.#o = o;
   }
 
@@ -79,7 +87,9 @@ export class WebglPool {
       h.webgl = addon;
     } catch {
       h.webgl = null;
+      return;
     }
+    this.#o.fit(h);
   }
 
   /** Back to the DOM renderer, releasing the GL context: the addon's dispose removes its canvas
