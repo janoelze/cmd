@@ -2697,6 +2697,11 @@ await scenario("core-stopped", async () => {
   if (!pid || hello.pid !== pid || fs.realpathSync(hello.stateDir) !== fs.realpathSync(home)) throw new Error(`not stopping pid ${pid}: this window's core is ${hello.pid} in ${hello.stateDir}`);
   const term = await win.evaluate(() => window.cmd.call("window.open", { kind: "terminal", input: {} }));
   const screen = () => win.evaluate((id) => window.__cmdTermScreen(id), term.id);
+  // With what scrolled off: the window is small.
+  const printedLines = () => win.evaluate((id) => {
+    const b = window.__cmdTerm(id).buffer.active;
+    return Array.from({ length: b.length }, (_, y) => b.getLine(y).translateToString(true)).join("\n");
+  }, term.id);
   const line = (text) => (t) => t.split("\n").some((l) => l.trimEnd() === text);
   const run = async (command) => (await win.keyboard.type(command), await win.keyboard.press("Enter"));
   try {
@@ -2705,6 +2710,8 @@ await scenario("core-stopped", async () => {
     await focusIn(term.id);
     await until(() => paneText(term.id, 5), (t) => /\S/.test(t));
     await until(() => win.evaluate(() => window.cmd.host?.up() ?? true)); // (a build without it goes on, and fails below)
+    // A prompt as long as a CI machine's: it wraps, and what was printed scrolls off.
+    await run("PS1='runner@sat12-bq161-b11b63ef-dd51-469c-aadd-8ce072222a2a-9AD3EDE2293C ~ %% '");
     await run("echo before-$((40+2))");
     await until(screen, line("before-42"));
     process.kill(pid, "SIGSTOP");
@@ -2721,7 +2728,7 @@ await scenario("core-stopped", async () => {
     check(typed.replaceAll("\n", "").includes("sleep 0.1; done"), `typing echoes while the core is stopped (${JSON.stringify(typed.trimEnd().slice(-120))})`);
     check(line("stopped-21")(printed), `and output goes on (${JSON.stringify(printed.trimEnd().slice(-120))})`);
     await run("echo after-$((40+3))");
-    const shown = await until(screen, line("after-43"));
+    const shown = await until(printedLines, line("after-43"));
     const counts = (t) => ["before-42", "stopped-7", "stopped-14", "stopped-21", "after-43"].map((w) => t.split("\n").filter((l) => l.trimEnd() === w).length);
     check(counts(shown).every((n) => n === 1), `after it goes on, the window shows each line once (${counts(shown)})`);
     const cores = await until(() => paneText(term.id, 50), line("after-43"));
