@@ -16,6 +16,7 @@ import { terminals } from "../windows/terminal/terminals.ts";
 import { boardOf } from "./board/board.ts";
 import { dock, sideOf, SIDES } from "./board/docks.ts";
 import { setDocks } from "./board/view.ts";
+import { colorEntry } from "./commands/color.ts";
 import { commandItem, commandContext, type Target } from "./commands/registry.ts";
 import { openSheet } from "./sheets.ts";
 import { showWorkspace } from "./workspaces.tsx";
@@ -60,6 +61,8 @@ export function rowMenu(r: SidebarRow): void {
           ...sidebarEntries(id),
           commandItem("workspace.moveWindow", t, { label: "Move to Workspace…" }),
           commandItem("window.close", t, { label: r.pane ? "Close Terminal" : "Close Window" }),
+          "-" as const,
+          colorEntry(id),
           "-" as const,
         ]
       : a
@@ -136,6 +139,8 @@ export function terminalMenu(paneId: PaneId): void {
     },
     "-",
     muteEntry(paneId),
+    "-",
+    colorEntry(paneId),
     "-",
     commandItem("window.close", t, { label: "Close Terminal" }),
   ]);

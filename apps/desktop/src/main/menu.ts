@@ -1,9 +1,10 @@
 // macOS menu bar built from the shared command list (menu-template.ts). Clicks are forwarded
 // to the focused window's renderer, which implements every command.
 
-import { app, BrowserWindow, Menu } from "electron";
-import type { Keybindings, MenuState } from "../shared/commands.ts";
-import { menuTemplate } from "./menu-template.ts";
+import { app, BrowserWindow, Menu, nativeImage } from "electron";
+import type { ContextItem, Keybindings, MenuState } from "../shared/commands.ts";
+import { contextTemplate, menuTemplate, type SwatchLook } from "./menu-template.ts";
+import { SWATCH_PT, SWATCH_SCALE, swatchBitmap } from "./swatch.ts";
 
 type Send = (id: string) => void;
 
@@ -32,6 +33,23 @@ export function applyMenuState(state: MenuState): void {
     const mi = menu.getMenuItemById(id);
     if (mi) mi.enabled = !!v;
   }
+}
+
+const swatches: SwatchLook = {
+  // Palette menus (a row of images, as Finder's tags) came with macOS 14.
+  row: process.platform === "darwin" && Number.parseInt(process.getSystemVersion(), 10) >= 14,
+  icon: (color, checked) => {
+    const side = SWATCH_PT * SWATCH_SCALE;
+    return nativeImage.createFromBitmap(swatchBitmap(color, checked), { width: side, height: side, scaleFactor: SWATCH_SCALE });
+  },
+};
+
+/** Shows a context menu; the chosen item's id, or null. */
+export function popupMenu(items: ContextItem[], window: BrowserWindow | undefined): Promise<string | null> {
+  return new Promise((resolve) => {
+    let chosen: string | null = null;
+    Menu.buildFromTemplate(contextTemplate(items, (id) => (chosen = id), swatches)).popup({ window, callback: () => resolve(chosen) });
+  });
 }
 
 /** Sends a command to the focused window, creating one if needed. */

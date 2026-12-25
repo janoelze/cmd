@@ -5,6 +5,8 @@
 export interface CommandSpec {
   id: string;
   label: string;
+  /** Shorter, for the submenu it is in ("Red" in Window → Window Colour). */
+  menuLabel?: string;
   /**
    * Default shortcuts (Electron accelerator syntax). The first is shown in the
    * menu; the rest are bound by hidden items. Users remap in keybindings.json.
@@ -125,6 +127,16 @@ export const COMMANDS = spec([
   { id: "window.dockLeft", label: "Attach as Left Sidebar", menu: "Window/dock" },
   { id: "window.dockRight", label: "Attach as Right Sidebar", menu: "Window/dock" },
   { id: "window.undock", label: "Detach Sidebar", menu: "Window/dock" },
+  // The window's title bar in one of the theme's tints (docs/67); ids as @cmd/ui's TINTS.
+  { id: "window.color.none", label: "Window Colour: None", menuLabel: "None", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.red", label: "Window Colour: Red", menuLabel: "Red", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.orange", label: "Window Colour: Orange", menuLabel: "Orange", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.yellow", label: "Window Colour: Yellow", menuLabel: "Yellow", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.green", label: "Window Colour: Green", menuLabel: "Green", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.teal", label: "Window Colour: Teal", menuLabel: "Teal", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.blue", label: "Window Colour: Blue", menuLabel: "Blue", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.purple", label: "Window Colour: Purple", menuLabel: "Purple", checkable: "checkbox", menu: "Window/color" },
+  { id: "window.color.pink", label: "Window Colour: Pink", menuLabel: "Pink", checkable: "checkbox", menu: "Window/color" },
   // A fixed size for consistent screenshots (marketing site).
   { id: "window.screenshotSize", label: "Resize to 1500 × 900", menu: "Window/size" },
   // The editor.wordWrap setting, for every text window.
@@ -218,11 +230,20 @@ export const QUICK_PREFIX = "quick:";
 export type PluginMenuId = `plugin:${string}`;
 export const PLUGIN_COMMAND_PREFIX = "plugin:";
 
+/** A colour in a context menu's row of them; null: none (takes the colour away). */
+export interface Swatch {
+  id: string;
+  label: string;
+  color: string | null;
+  checked: boolean;
+}
+
 /**
  * A context-menu item sent from renderer to main; `checked` shows a checkmark, `submenu` nests
- * items (its own id is never chosen), `accelerator` shows an app command's shortcut beside it.
+ * items (its own id is never chosen), `accelerator` shows an app command's shortcut beside it,
+ * `swatches` is a row of colours to pick one from, as Finder's tags (a submenu where the system has no such row).
  */
-export type ContextItem = { id: string; label: string; enabled?: boolean; checked?: boolean; accelerator?: string; submenu?: ContextItem[] } | { separator: true };
+export type ContextItem = { id: string; label: string; enabled?: boolean; checked?: boolean; accelerator?: string; submenu?: ContextItem[]; swatches?: Swatch[] } | { separator: true };
 
 export type Keybindings = Record<string, string[]>;
 

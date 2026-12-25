@@ -1571,11 +1571,30 @@ td.ui-grid-num { font-family: var(--font-mono); font-size: var(--text-xs); }
   padding: 0 var(--bar-inset); /* its icon on the bars' inset */
   font-size: var(--text-sm);
   color: var(--text-dim);
-  background: var(--window-bar-bg);
+  /* The bar's own colour, tinted or not; what an app lays over it (a focus tint) mixes with this. */
+  --bar-bg: var(--window-bar-bg);
+  background: var(--bar-bg);
   /* separator as an inset shadow: no layout space, so the icon centres on whole pixels */
   box-shadow: inset 0 -1px 0 var(--window-edge);
 }
 .ui-window[data-selected] .ui-window-bar { color: var(--text); }
+/* A colour the person gave the window: its text is the theme's moved toward white or black, the dim kind mixed over the colour, so both stay readable. */
+.ui-window-bar[data-tint] {
+  --bar-bg: color-mix(in oklab, var(--bar-tint) var(--window-tint-mix), var(--window-bar-bg));
+  --bar-text: color-mix(in oklab, var(--text) 25%, var(--window-tint-pole));
+  --text-dim: color-mix(in oklab, var(--bar-text) 90%, var(--bar-bg));
+  --icon: var(--text-dim);
+  --window-edge: color-mix(in srgb, var(--ink) var(--window-edge-mix, 10%), var(--bar-bg));
+}
+.ui-window[data-selected] .ui-window-bar[data-tint], .ui-window-bar[data-tint] .ui-window-bar-menu:hover { color: var(--bar-text); }
+.ui-window-bar[data-tint="red"] { --bar-tint: var(--tint-red); }
+.ui-window-bar[data-tint="orange"] { --bar-tint: var(--tint-orange); }
+.ui-window-bar[data-tint="yellow"] { --bar-tint: var(--tint-yellow); }
+.ui-window-bar[data-tint="green"] { --bar-tint: var(--tint-green); }
+.ui-window-bar[data-tint="teal"] { --bar-tint: var(--tint-teal); }
+.ui-window-bar[data-tint="blue"] { --bar-tint: var(--tint-blue); }
+.ui-window-bar[data-tint="purple"] { --bar-tint: var(--tint-purple); }
+.ui-window-bar[data-tint="pink"] { --bar-tint: var(--tint-pink); }
 /* 5px from the icon to the name, a little closer than the bar's gap. */
 .ui-window-bar-icon { flex: none; display: flex; margin-right: -1px; color: var(--icon); }
 .ui-window-bar-name { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; font-weight: 500; }

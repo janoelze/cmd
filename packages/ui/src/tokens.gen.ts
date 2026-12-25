@@ -24,6 +24,7 @@ export const LIGHT_VARS: Readonly<Record<string, string>> = {
   "avatar": "62% 56%",
   "control-thumb": "color-mix(in srgb, #fff 65%, var(--bg-elevated))",
   "control-thumb-shadow": "0 1px 2px rgb(0 0 0 / 0.16), 0 0 0 0.5px rgb(0 0 0 / 0.14)",
+  "window-tint-pole": "#000000",
   "window-dim": "0.25"
 };
 
@@ -260,6 +261,54 @@ export const TOKENS: readonly TokenInfo[] = [
     "type": "color",
     "value": "theme: terminal.red",
     "description": "Chart series 6, used in order (Chart, Sparkline). The terminal's red, as Magic's --c6."
+  },
+  {
+    "name": "--tint-red",
+    "type": "color",
+    "value": "theme: tint red",
+    "description": "A window coloured red (WindowBar tint): the theme's own red, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-orange",
+    "type": "color",
+    "value": "theme: tint orange",
+    "description": "A window coloured orange (WindowBar tint): the theme's own orange, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-yellow",
+    "type": "color",
+    "value": "theme: tint yellow",
+    "description": "A window coloured yellow (WindowBar tint): the theme's own yellow, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-green",
+    "type": "color",
+    "value": "theme: tint green",
+    "description": "A window coloured green (WindowBar tint): the theme's own green, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-teal",
+    "type": "color",
+    "value": "theme: tint teal",
+    "description": "A window coloured teal (WindowBar tint): the theme's own teal, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-blue",
+    "type": "color",
+    "value": "theme: tint blue",
+    "description": "A window coloured blue (WindowBar tint): the theme's own blue, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-purple",
+    "type": "color",
+    "value": "theme: tint purple",
+    "description": "A window coloured purple (WindowBar tint): the theme's own purple, or one in its key (themes/tints.ts)."
+  },
+  {
+    "name": "--tint-pink",
+    "type": "color",
+    "value": "theme: tint pink",
+    "description": "A window coloured pink (WindowBar tint): the theme's own pink, or one in its key (themes/tints.ts)."
   },
   {
     "name": "--font-ui",
@@ -910,6 +959,17 @@ export const TOKENS: readonly TokenInfo[] = [
     "value": "1",
     "description": "How much this theme darkens unfocused windows: a factor on the ui.unfocusedDim setting.",
     "light": "0.25"
+  },
+  {
+    "name": "--window-tint-mix",
+    "value": "60%",
+    "description": "How much of its tint (--tint-*) a coloured window's title bar takes, over --window-bar-bg: clear at a glance, its text still readable."
+  },
+  {
+    "name": "--window-tint-pole",
+    "value": "#ffffff",
+    "description": "What the text on a coloured title bar is moved toward, to make up for the contrast its tint takes: white, black in light themes.",
+    "light": "#000000"
   },
   {
     "name": "--focus-outline",

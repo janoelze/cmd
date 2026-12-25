@@ -5,6 +5,7 @@ import "./app.ts";
 import "./file.ts";
 import "./edit.ts";
 import "./view.ts";
+import "./color.ts";
 import "./session.ts";
 import "./workspace.ts";
 import "../quick/commands.ts";

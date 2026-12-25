@@ -2,7 +2,7 @@
 // group is its commands (by their `menu` slot, in the list's order) or one of macOS's roles.
 // Pure (Electron's types only), so a test can check every command is placed exactly once.
 
-import type { MenuItemConstructorOptions } from "electron";
+import type { MenuItemConstructorOptions, NativeImage } from "electron";
 import { COMMANDS, norm, PLUGIN_COMMAND_PREFIX, type CommandSpec, type ContextItem, type Keybindings, type MenuLists } from "../shared/commands.ts";
 
 type Send = (id: string) => void;
@@ -27,7 +27,7 @@ function layout(mac: boolean, appName: string): Menu[] {
     { label: "Workspace", groups: [["Workspace/move", "Workspace/select"], ["Workspace/edit"], ["Workspace/actions"], ["Workspace/close"]] },
     // Only while a plugin adds commands: menus left empty are dropped.
     { label: "Plugins", groups: [[{ plugins: true }]] },
-    { role: "windowMenu", groups: [[r("minimize"), r("zoom")], ["Window/dock"], ["Window/size"], ["Window/app"], ...(mac ? [[r("front")]] : [])] },
+    { role: "windowMenu", groups: [[r("minimize"), r("zoom")], ["Window/dock"], [{ submenu: "Window Colour", slot: "Window/color" }], ["Window/size"], ["Window/app"], ...(mac ? [[r("front")]] : [])] },
     { role: "help", groups: [["Help/help"], ...(mac ? [] : [["App/updates"]])] },
   ];
 }
@@ -49,7 +49,7 @@ function items(c: CommandSpec, send: Send, bindings: Keybindings, lists?: MenuLi
   if (name) c = { ...c, label: name, hidden: false };
   // A window's own shortcut shows in the menu but is the renderer's to run (CommandSpec.scope).
   const own = c.scope === "window" ? { registerAccelerator: false } : {};
-  const main: MenuItemConstructorOptions = { id: c.id, label: c.label, accelerator: first, type: c.checkable, click: () => send(c.id), ...own, ...(c.hidden ? { visible: false, acceleratorWorksWhenHidden: true } : {}) };
+  const main: MenuItemConstructorOptions = { id: c.id, label: c.menuLabel ?? c.label, accelerator: first, type: c.checkable, click: () => send(c.id), ...own, ...(c.hidden ? { visible: false, acceleratorWorksWhenHidden: true } : {}) };
   // Extra shortcuts are hidden items that still respond to their key.
   const aliases = rest.map((acc): MenuItemConstructorOptions => ({ label: c.label, accelerator: acc, visible: false, acceleratorWorksWhenHidden: true, click: () => send(c.id), ...own }));
   return [main, ...aliases];
@@ -122,13 +122,31 @@ export function menuSlots(mac: boolean): string[] {
   return layout(mac, "cmd").flatMap((m) => m.groups.flat().flatMap((p) => (typeof p === "string" ? [p] : "slot" in p ? [p.slot] : "quick" in p ? [p.quick] : [])));
 }
 
+/** How a menu shows swatches: `row`: the system has palette menus (macOS 14 and later); `icon` draws one. */
+export interface SwatchLook {
+  row?: boolean;
+  icon?: (color: string | null, checked: boolean) => NativeImage;
+}
+
 /** A context menu's template; an entry that is an app command shows its shortcut, which the menu bar runs (not this menu). */
-export function contextTemplate(list: ContextItem[], choose: (id: string) => void): MenuItemConstructorOptions[] {
+export function contextTemplate(list: ContextItem[], choose: (id: string) => void, look: SwatchLook = {}): MenuItemConstructorOptions[] {
   return list.map((it) =>
     "separator" in it
       ? { type: "separator" as const }
       : it.submenu
-        ? { label: it.label, enabled: it.enabled ?? true, submenu: contextTemplate(it.submenu, choose) }
+        ? { label: it.label, enabled: it.enabled ?? true, submenu: contextTemplate(it.submenu, choose, look) }
+        : it.swatches
+          ? {
+              label: it.label,
+              ...(look.row ? { type: "palette" as const } : {}),
+              submenu: it.swatches.map((s) => ({
+                label: s.label,
+                // In a row the swatch itself shows the choice (swatch.ts); in a submenu a checkmark does.
+                ...(look.icon ? { icon: look.icon(s.color, !!look.row && s.checked) } : {}),
+                ...(look.row ? {} : { type: "checkbox" as const, checked: s.checked }),
+                click: () => choose(s.id),
+              })),
+            }
         : {
             label: it.label,
             enabled: it.enabled ?? true,

@@ -256,6 +256,7 @@ const SCENARIOS = {
   strip: ["terminals"],
   "text-sideways": [],
   marker: ["terminals"],
+  "window-colors": ["marker"],
   sidebars: ["marker"],
   restart: ["marker"],
   "core-status": [],
@@ -2498,6 +2499,30 @@ await scenario("marker", async () => {
   await win.evaluate(([id, data]) => window.cmd.call("pane.write", { paneId: id, data }), [markerPane, markerCmd]);
   const text = await until(() => paneText(markerPane, 500), (t) => t.includes("MARKER-42"));
   check(text.includes("MARKER-42"), "the terminal runs the re-attach marker");
+});
+
+// Window colours (docs/67): the title bar takes the theme's tint, kept with the workspace.
+await scenario("window-colors", async () => {
+  await select(markerPane);
+  await until(selected, (s) => s === markerPane);
+  const bar = `.tile[data-pane="${markerPane}"] .tile-title`;
+  const look = () => win.locator(bar).evaluate((e) => ({ tint: e.dataset.tint ?? null, bg: getComputedStyle(e).backgroundColor }));
+  const stored = async () => (await homeView())["window.colors"]?.[markerPane] ?? null;
+  const plain = await look();
+  await menu("window.color.teal");
+  const teal = await until(look, (l) => l.tint === "teal", 5000);
+  check(teal.tint === "teal" && teal.bg !== plain.bg && (await until(stored, (c) => c === "teal")) === "teal", `Window Colour: Teal colours the title bar and is saved (${plain.bg} → ${teal.bg})`);
+  await shot(win, "9-window-colors.png");
+  await menu("window.dockRight");
+  const docked = await win.waitForSelector(`.dock-right ${bar}[data-tint="teal"]`, { timeout: 10_000 }).then(() => look());
+  check(docked.bg === teal.bg, "a selected sidebar keeps its colour");
+  await menu("window.undock");
+  await win.waitForSelector(`.windows-track > ${bar}`, { timeout: 10_000 });
+  await gone(".dock-right");
+  await until(selected, (s) => s === markerPane);
+  await menu("window.color.none");
+  const none = await until(look, (l) => l.tint === null, 5000);
+  check(none.tint === null && (await until(stored, (c) => c === null)) === null, "Window Colour: None takes it away");
 });
 
 // Sidebars (docs/21-sidebars.md): any window docks to a side and comes back to the board.

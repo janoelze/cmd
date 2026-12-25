@@ -603,5 +603,135 @@
         "org.cmd.theme": "terminal.red"
       }
     }
+  },
+  "tint": {
+    "red": {
+      "$description": "A window coloured red (WindowBar tint): the theme's own red, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7647,
+          0.3137,
+          0.2824
+        ],
+        "hex": "#c35048"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint red"
+      }
+    },
+    "orange": {
+      "$description": "A window coloured orange (WindowBar tint): the theme's own orange, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7176,
+          0.3765,
+          0.0235
+        ],
+        "hex": "#b76006"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint orange"
+      }
+    },
+    "yellow": {
+      "$description": "A window coloured yellow (WindowBar tint): the theme's own yellow, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5765,
+          0.4667,
+          0.0549
+        ],
+        "hex": "#93770e"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint yellow"
+      }
+    },
+    "green": {
+      "$description": "A window coloured green (WindowBar tint): the theme's own green, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1686,
+          0.5686,
+          0.251
+        ],
+        "hex": "#2b9140"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint green"
+      }
+    },
+    "teal": {
+      "$description": "A window coloured teal (WindowBar tint): the theme's own teal, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0745,
+          0.5451,
+          0.5686
+        ],
+        "hex": "#138b91"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint teal"
+      }
+    },
+    "blue": {
+      "$description": "A window coloured blue (WindowBar tint): the theme's own blue, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.2078,
+          0.4784,
+          0.8196
+        ],
+        "hex": "#357ad1"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint blue"
+      }
+    },
+    "purple": {
+      "$description": "A window coloured purple (WindowBar tint): the theme's own purple, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5373,
+          0.3843,
+          0.7725
+        ],
+        "hex": "#8962c5"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint purple"
+      }
+    },
+    "pink": {
+      "$description": "A window coloured pink (WindowBar tint): the theme's own pink, or one in its key (themes/tints.ts).",
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7059,
+          0.3176,
+          0.5765
+        ],
+        "hex": "#b45193"
+      },
+      "$extensions": {
+        "org.cmd.theme": "tint pink"
+      }
+    }
   }
 }

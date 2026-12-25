@@ -63,6 +63,22 @@
       "$description": "How much this theme darkens unfocused windows: a factor on the ui.unfocusedDim setting.",
       "$type": "number",
       "$value": 1
+    },
+    "tint": {
+      "mix": {
+        "$description": "How much of its tint (--tint-*) a coloured window's title bar takes, over --window-bar-bg: clear at a glance, its text still readable.",
+        "$value": "60%",
+        "$extensions": {
+          "org.cmd.css": true
+        }
+      },
+      "pole": {
+        "$description": "What the text on a coloured title bar is moved toward, to make up for the contrast its tint takes: white, black in light themes.",
+        "$value": "#ffffff",
+        "$extensions": {
+          "org.cmd.css": true
+        }
+      }
     }
   },
   "focus": {

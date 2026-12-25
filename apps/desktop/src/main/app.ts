@@ -16,9 +16,8 @@ import path from "node:path";
 import { isCurrentCore, KIT_FILES, PROTOCOL, SETTINGS_TEMPLATE, SYSTEM_SOUNDS, kitVersion, mediaOrigin, widgetCsp } from "@cmd/protocol";
 import { cmdHome, connect, CORE_REFUSED_EXIT, coreLocked, coreRefusal, coreSocketPath, enterInstance, foreignHome, foreignHomeText, hasDevMarker, initLog, instanceName, isOwnCore, installCrashHandlers, ipcPath, logDir, logger, sourceBuildId, staleSession } from "@cmd/protocol/node";
 import type { ContextItem, MenuState } from "../shared/commands.ts";
-import { contextTemplate } from "./menu-template.ts";
 import { TOPBAR_HEIGHT, trafficLights } from "../shared/chrome.ts";
-import { applyMenuState, buildMenu, commandSender } from "./menu.ts";
+import { applyMenuState, buildMenu, commandSender, popupMenu } from "./menu.ts";
 import { buildInstance, readFlavor } from "./flavor.ts";
 import { appMetrics } from "./metrics.ts";
 import { savedAppearance, setAppearance, themeQuery, type Appearance } from "./appearance.ts";
@@ -763,13 +762,7 @@ ipcMain.handle("widget-frame", (_e, media: unknown, kit: unknown) => {
   return base + token;
 });
 
-ipcMain.handle("context-menu", (e, items: ContextItem[]) => {
-  return new Promise<string | null>((resolve) => {
-    let chosen: string | null = null;
-    const menu = Menu.buildFromTemplate(contextTemplate(items, (id) => (chosen = id)));
-    menu.popup({ window: winOf(e) ?? undefined, callback: () => resolve(chosen) });
-  });
-});
+ipcMain.handle("context-menu", (e, items: ContextItem[]) => popupMenu(items, winOf(e) ?? undefined));
 
 // ── browser windows (webview guests): main/web-session.ts ──
 

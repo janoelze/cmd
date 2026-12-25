@@ -90,6 +90,14 @@
     }
   },
   "window": {
+    "tint": {
+      "pole": {
+        "$value": "#000000",
+        "$extensions": {
+          "org.cmd.css": true
+        }
+      }
+    },
     "dim": {
       "$description": "Light windows need far less darkening to read as unfocused.",
       "$type": "number",

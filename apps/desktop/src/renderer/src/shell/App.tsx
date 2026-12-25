@@ -23,6 +23,7 @@ import { dockWidths, DOCK_WIDTH, MIN_BOARD, SIDES } from "./board/docks.ts";
 import { MainView } from "./board/MainView.tsx";
 import { anySideShown, useFirstNavigator, useSliding } from "./board/sidebars.ts";
 import { setDocks, setStripWidth } from "./board/view.ts";
+import { useColorsFollow } from "../lib/window-colors.ts";
 import { reopenClosed, useRememberClosed } from "./closed.ts";
 import { commandContext, runCommand, MenuStateSync, useWindowShortcuts } from "./commands/registry.ts";
 import { Feedback } from "./Feedback.tsx";
@@ -93,6 +94,7 @@ export function App() {
   useLaunch(workspace?.name ?? "cmd");
   useSelectionFollows(board, selected, s.connected);
   useRememberClosed(board, s.connected);
+  useColorsFollow();
   useNotifications(selected, s);
   useDock();
   useWindowShortcuts();

@@ -8,6 +8,7 @@
 
 import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { ICON, iconNode, type IconLike } from "./icon.tsx";
+import type { TintName } from "./themes/tints.ts";
 
 const cls = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -42,10 +43,10 @@ export function WindowFrame({ className, ...rest }: DivProps) {
   return <div className={cls("ui-window-frame", className)} {...rest} />;
 }
 
-/** The title bar. Children are the app's: an icon, the name, info; or `icon` and `name` for a plain one. */
-export const WindowBar = forwardRef<HTMLDivElement, DivProps & { icon?: IconLike; name?: ReactNode }>(function WindowBar({ icon, name, className, children, ...rest }, ref) {
+/** The title bar. Children are the app's: an icon, the name, info; or `icon` and `name` for a plain one. `tint`: a colour the person gave the window, the theme's own version of it. */
+export const WindowBar = forwardRef<HTMLDivElement, DivProps & { icon?: IconLike; name?: ReactNode; tint?: TintName }>(function WindowBar({ icon, name, tint, className, children, ...rest }, ref) {
   return (
-    <div ref={ref} className={cls("ui-window-bar", className)} {...rest}>
+    <div ref={ref} className={cls("ui-window-bar", className)} data-tint={tint} {...rest}>
       {icon && <span className="ui-window-bar-icon">{iconNode(icon, ICON.small)}</span>}
       {name != null && <span className="ui-window-bar-name">{name}</span>}
       {children}

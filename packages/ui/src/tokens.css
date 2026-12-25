@@ -218,6 +218,10 @@
   --window-bar-bg: color-mix(in oklab, var(--well) 50%, var(--bg));
   /* How much this theme darkens unfocused windows: a factor on the ui.unfocusedDim setting. */
   --window-dim: 1;
+  /* How much of its tint (--tint-*) a coloured window's title bar takes, over --window-bar-bg: clear at a glance, its text still readable. */
+  --window-tint-mix: 60%;
+  /* What the text on a coloured title bar is moved toward, to make up for the contrast its tint takes: white, black in light themes. */
+  --window-tint-pole: #ffffff;
   --focus-outline: 1px;
   --focus-glow: 1;
   /* The window toolbar (WindowToolbar), with its 1px line. A row that holds controls is a toolbar, not part of the body. */

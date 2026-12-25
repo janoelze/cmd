@@ -7,6 +7,9 @@
 import { useSyncExternalStore } from "react";
 import type { SyntaxColors, TerminalColors, Theme } from "./types.ts";
 import { LIGHT_VARS } from "../tokens.gen.ts";
+import { themeTints } from "./tints.ts";
+
+export { isTint, themeTints, TINTS, type TintName } from "./tints.ts";
 
 const themes = new Map<string, Theme>();
 /** The list as allThemes returns it, made again when a theme comes or goes (a theme file's), and who follows that. */
@@ -87,6 +90,8 @@ export function themeVars(t: Theme): Record<string, string> {
   for (const [k, v] of Object.entries({ added: p.green, modified: p.yellow, deleted: p.red, conflict: p.magenta })) vars[`--git-${k}`] = v;
   // Chart series, in order (--chart-N, theme.tokens.json): the terminal's colours.
   [p.blue, p.green, p.yellow, p.magenta, p.cyan, p.red].forEach((c, i) => (vars[`--chart-${i + 1}`] = c));
+  // What a person can colour a window with (--tint-*).
+  for (const [k, v] of Object.entries(themeTints(t))) vars[`--tint-${k}`] = v;
   for (const [k, v] of Object.entries(t.vars ?? {})) vars[`--${k}`] = v;
   return vars;
 }

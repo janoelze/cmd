@@ -17,6 +17,7 @@ import { RemoteBadge } from "../components/Remote.tsx";
 import { countRender } from "../lib/perf.ts";
 import { dragFiles, dragLink } from "../lib/drags.ts";
 import { useActingMark } from "../lib/acting.ts";
+import { useWindowColor } from "../lib/window-colors.ts";
 
 /** The icon for a window kind (from the core's window type registry). */
 export const iconFor = (kind: string) => typeFor(kind)?.icon ?? "app-window";
@@ -87,9 +88,10 @@ export const TileTitle = memo(function TileTitle({
   // and rings it (docs/54); one waiting for the person asks in the approval sheet (shell/Approvals.tsx).
   const acting = useActingMark(windowIdOf(row));
   const status = acting ? { text: acting.waiting ? `${acting.call.caller} asks…` : `${acting.call.caller}: ${acting.call.why}`, key: "acting" } : f.status;
+  const tint = useWindowColor(windowIdOf(row)) ?? undefined;
   const press = acting ? undefined : action?.run;
   return (
-    <WindowBar className={acting ? "tile-title acting" : "tile-title"} onPointerDown={onPointerDown} onContextMenu={onContextMenu} onDoubleClick={onDoubleClick} data-tip={title}>
+    <WindowBar className={acting ? "tile-title acting" : "tile-title"} tint={tint} onPointerDown={onPointerDown} onContextMenu={onContextMenu} onDoubleClick={onDoubleClick} data-tip={title}>
       {file || url ? (
         <span
           className="mark-drag"
