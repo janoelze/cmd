@@ -15,7 +15,7 @@
   "lines in packages/core/src/kernel/core.ts": 460,
   "lines in packages/core/src/actions/sources.ts": 692,
   "lines in packages/core/src/agents/tracker.ts": 895,
-  "lines in packages/core/src/data/store.ts": 658,
+  "lines in packages/core/src/data/store.ts": 653,
   "lines in packages/core/src/magic/service.ts": 936,
   "lines in packages/core/src/terminals/panes.ts": 848,
   "lines in packages/core/src/windows/builtin.ts": 650,

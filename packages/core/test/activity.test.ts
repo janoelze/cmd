@@ -621,7 +621,7 @@ describe("tracker: spooled events", () => {
     agents.applyStatus(pane.id);
     const kinds = activity.events({ paneId: pane.id }).map((e) => e.kind);
     expect(kinds.filter((k) => k === "anomaly").length).toBeGreaterThan(0);
-    const cov = activity.coverage(100_000).find((c) => c.agent === "claude")!;
+    const cov = (await activity.coverage(100_000)).find((c) => c.agent === "claude")!;
     expect(cov).toMatchObject({ sessions: 1, kinds: { ask: 1, stop: 1 }, unmapped: [] });
     expect(cov.fields["stop.text"]).toBe(1);
     expect(cov.fields["session.start.home"]).toBe(1);

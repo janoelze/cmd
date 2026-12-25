@@ -339,32 +339,9 @@ export class ActivityView {
     return { turn: red.turn, state, cause, turns };
   }
 
-  /** What each agent's events carried over the last `days`: kinds, fields present, unmapped names. */
-  coverage(days = 7): AgentCoverage[] {
-    const rows = this.events({ since: Date.now() - days * 86400_000, oldest: true, limit: 1_000_000 });
-    const by = new Map<string, { c: AgentCoverage; sessions: Set<string>; has: Map<string, [number, number]>; unmapped: Set<string> }>();
-    for (const ev of rows) {
-      const agent = ev.agent ?? "unknown";
-      let a = by.get(agent);
-      if (!a) by.set(agent, (a = { c: { agent: agent as AgentKind, events: 0, sessions: 0, kinds: {}, fields: {}, unmapped: [], anomalies: 0, lastAt: null }, sessions: new Set(), has: new Map(), unmapped: new Set() }));
-      a.c.events++;
-      a.c.kinds[ev.kind] = (a.c.kinds[ev.kind] ?? 0) + 1;
-      a.c.lastAt = Math.max(a.c.lastAt ?? 0, ev.at);
-      if (ev.sessionId) a.sessions.add(ev.sessionId);
-      if (ev.kind === "anomaly") a.c.anomalies++;
-      if (ev.kind === "other" && ev.source === "hook") a.unmapped.add(ev.name);
-      for (const [field, present] of fieldsOf(ev)) {
-        const key = `${ev.kind}.${field}`;
-        const [n, yes] = a.has.get(key) ?? [0, 0];
-        a.has.set(key, [n + 1, yes + (present ? 1 : 0)]);
-      }
-    }
-    return [...by.values()].map(({ c, sessions, has, unmapped }) => ({
-      ...c,
-      sessions: sessions.size,
-      fields: Object.fromEntries([...has].map(([k, [n, yes]]) => [k, Math.round((yes / n) * 100) / 100])),
-      unmapped: [...unmapped],
-    }));
+  /** What each agent's events carried over the last `days`: kinds, fields present, unmapped names. Read in a worker (log-reads.ts). */
+  coverage(days = 7): Promise<AgentCoverage[]> {
+    return this.#data.ask({ op: "coverage", since: Date.now() - days * 86400_000 });
   }
 
   /** Turns older than `before` go with their events (the data layer's retention). */
@@ -389,26 +366,4 @@ export function toActivity(e: DataEvent, raw: boolean): ActivityEvent {
   ev.recorded = { schema: ACTIVITY_SCHEMA, cmd: e.recorded, hook: d.hook ?? null };
   if (raw) ev.raw = d.payload;
   return ev;
-}
-
-/** The fields worth knowing an agent sends, per kind: [name, present]. */
-function fieldsOf(ev: ActivityEvent): [string, boolean][] {
-  const common: [string, boolean][] = [["sessionId", !!ev.sessionId], ["cwd", !!ev.cwd]];
-  switch (ev.kind) {
-    case "session.start":
-      return [...common, ["transcriptPath", !!ev.transcriptPath], ["home", !!ev.home]];
-    case "prompt":
-      return [...common, ["text", !!ev.text], ["turnId", !!ev.turnId]];
-    case "tool.start":
-      return [...common, ["tool", !!ev.tool], ["tool.id", !!ev.tool?.id], ["tool.label", !!ev.tool?.label]];
-    case "tool.end":
-      return [...common, ["tool", !!ev.tool], ["tool.id", !!ev.tool?.id], ["tool.durationMs", ev.tool?.durationMs !== undefined]];
-    case "ask":
-      return [...common, ["text", !!ev.text], ["tool", !!ev.tool]];
-    case "stop":
-    case "fail":
-      return [...common, ["text", !!ev.text]];
-    default:
-      return common;
-  }
 }

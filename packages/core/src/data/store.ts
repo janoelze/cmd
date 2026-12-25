@@ -550,11 +550,6 @@ export class DataStore {
     return logStats(this.db, this.file);
   }
 
-  /** Rows per type, from the type index (quick, unlike stats). */
-  counts(): { type: string; rows: number }[] {
-    return this.db.prepare(`SELECT type, COUNT(*) AS rows FROM events GROUP BY type`).all() as { type: string; rows: number }[];
-  }
-
   /** Pages by table and index (dbstat), in bytes. */
   pageBytes(): Record<string, number> {
     const out: Record<string, number> = {};
@@ -581,7 +576,7 @@ export function blobFrom(r: BlobRow | undefined): Buffer | null {
   return r.enc === "zstd" ? zlib.zstdDecompressSync(b) : r.enc === "deflate" ? zlib.inflateSync(b) : b;
 }
 
-/** What a log holds, with sizes per type: reads every row (seconds on a big log; the core asks a worker, stats-worker.ts). */
+/** What a log holds, with sizes per type: reads every row (seconds on a big log; the core asks a worker, log-reads.ts). */
 export function logStats(db: DatabaseSync, file: string): DataStats {
   const types = db.prepare(`SELECT type, COUNT(*) AS rows, SUM(length(data) + COALESCE(length(text), 0) + length(id) + 80) AS bytes, SUM(CASE WHEN blob IS NOT NULL THEN 1 ELSE 0 END) AS blobs FROM events GROUP BY type ORDER BY bytes DESC`).all() as DataStats["types"];
   const blobs = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS size, COALESCE(SUM(stored), 0) AS stored FROM blobs`).get() as DataStats["blobs"];

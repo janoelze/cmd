@@ -18,6 +18,7 @@ import { excludedBy, parseExclude, type ExcludeRules } from "./exclude.ts";
 import { checkoutOf, remoteOf } from "../lib/checkout.ts";
 import { eventId } from "./ids.ts";
 import { compactLog, reclaim } from "./compact.ts";
+import { readLog, type LogRead, type LogReads } from "./log-reads.ts";
 import { inlinePacer, marked, type Pacer } from "../kernel/scheduler.ts";
 
 /** A project's attributes from its folder: name, path, and the repository's remote when it has one. */
@@ -276,24 +277,31 @@ export class DataService extends EventEmitter<{ recorded: [DataEvent]; batch: [D
     return this.store.query(q);
   }
 
-  /** What the log holds and how big: in a worker for a log on disk (it reads every row). */
-  async stats(): Promise<DataStats> {
-    if (this.store.file === ":memory:") return this.store.stats();
-    const w = new Worker(new URL("./stats-worker.ts", import.meta.url), { workerData: { file: this.store.file } });
+  /** A read that takes in much of the log: in a worker for one on disk (log-reads.ts). */
+  async ask<R extends LogRead>(r: R): Promise<LogReads[R["op"]]> {
+    const { db, file } = this.store;
+    if (file === ":memory:") return readLog(db, file, r);
+    const w = new Worker(new URL("./log-worker.ts", import.meta.url), { workerData: { file, read: r } });
     try {
-      const m = await new Promise<{ stats?: DataStats; error?: string }>((resolve, reject) => w.once("message", resolve).once("error", reject));
+      const m = await new Promise<{ answer?: LogReads[R["op"]]; error?: string }>((resolve, reject) => w.once("message", resolve).once("error", reject));
       if (m.error) throw new Error(m.error);
-      return m.stats!;
+      return m.answer!;
     } finally {
       void w.terminate();
     }
   }
 
+  /** What the log holds and how big. */
+  stats(): Promise<DataStats> {
+    return this.ask({ op: "stats" });
+  }
+
   /** Every class with its retention, switch and whether it leaves the Mac, as the settings say now. */
-  explain(): (DataClassInfo & { enabled: boolean; events: number })[] {
+  async explain(): Promise<(DataClassInfo & { enabled: boolean; events: number })[]> {
+    const classes = this.#classes();
     const counts = new Map<string, number>();
-    for (const t of this.store.counts()) counts.set(classOf(t.type), (counts.get(classOf(t.type)) ?? 0) + t.rows);
-    return this.#classes().map((c) => ({ ...c, events: counts.get(c.class) ?? 0 }));
+    for (const t of await this.ask({ op: "counts" })) counts.set(classOf(t.type), (counts.get(classOf(t.type)) ?? 0) + t.rows);
+    return classes.map((c) => ({ ...c, events: counts.get(c.class) ?? 0 }));
   }
 
   /** Each class with its retention as the settings say now. */

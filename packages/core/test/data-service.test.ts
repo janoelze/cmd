@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DATA_FLAGS, DEFAULT_SETTINGS, HOOK_FORMAT, type Settings } from "@cmd/protocol";
+import { readFixture } from "../src/agents/activity/fixture.ts";
+import { readLog, type LogRead } from "../src/data/log-reads.ts";
 import { DataService } from "../src/data/service.ts";
+import { rmTemp } from "./tmp.ts";
 
 const service = (over: Partial<Settings> = {}, now = () => 1_800_000_000_000) => new DataService({ file: null, recordedBy: "test", settings: () => ({ ...DEFAULT_SETTINGS, ...over }), now });
 
@@ -32,12 +38,12 @@ describe("DataService", () => {
     expect(d.store.blob(e.blob!)!.length).toBe(256_000);
   });
 
-  it("records nothing of a class that's switched off", () => {
+  it("records nothing of a class that's switched off", async () => {
     const d = service({ "data.record.output": false, "data.record.actions": false } as Partial<Settings>);
     expect(d.record({ id: "c", at: 1, type: "command", source: "osc", data: { command: "ls", exitCode: 0, cwd: "/", output: null } })).toBeNull();
     expect(d.record({ id: "u", at: 1, type: "user.look", source: "user", data: { agentId: "a" } })).toBeNull();
     expect(d.record({ id: "g", at: 1, type: "git.tag", source: "git", data: { tag: "v1", hash: "h", repo: "/r" } })).not.toBeNull();
-    expect(d.explain().find((c) => c.class === "output")!.enabled).toBe(false);
+    expect((await d.explain()).find((c) => c.class === "output")!.enabled).toBe(false);
   });
 
   it("prunes by class: output after 90 days, git never, the rest after data.keepDays", () => {
@@ -145,5 +151,36 @@ describe("retention in batches", () => {
     const flagged = (id: string) => !!(d.store.get(id)!.flags & DATA_FLAGS.redacted);
     expect(["plain", "secret", "worker-plain", "worker-secret"].map(flagged)).toEqual([false, true, false, true]);
     expect(d.store.get("secret")!.text).not.toContain(secret);
+  });
+
+  it("answers what reads much of the log from a worker, the same as reading it here", async () => {
+    const { ActivityView } = await import("../src/data/views/activity.ts");
+    const { ViewsStore } = await import("../src/data/views/views.ts");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cmd-data-"));
+    const onDisk = new DataService({ file: path.join(dir, "events.sqlite"), recordedBy: "test", settings: () => DEFAULT_SETTINGS });
+    const inMemory = service();
+    try {
+      const views = [onDisk, inMemory].map((d) => new ActivityView(d, new ViewsStore(null)));
+      for (const f of ["claude-2.1.289/edit-and-bash.jsonl", "claude-2.1.289/permission-denied.jsonl", "codex-0.144.5/failing-tools.jsonl"])
+        for (const raw of readFixture(fs.readFileSync(path.join(import.meta.dirname, "fixtures/agents", f), "utf8"))) for (const v of views) v.insert(raw, "p1", null);
+      for (const v of views) v.note("anomaly", "odd", 5, "p1", null, "claude");
+      const direct = <R extends LogRead>(r: R) => readLog(onDisk.store.db, onDisk.store.file, r);
+      const expected = { coverage: direct({ op: "coverage", since: 0 }), counts: direct({ op: "counts" }) };
+      expect(expected.coverage.map((c) => c.agent).sort()).toEqual(["claude", "codex"]);
+      // Nothing of the log is read on this thread.
+      const { db } = onDisk.store;
+      const prepare = db.prepare.bind(db);
+      db.prepare = (sql) => expect.unreachable(sql);
+      const days = 100_000; // all of it
+      const got = [await views[0]!.coverage(days), await onDisk.explain()] as const;
+      db.prepare = prepare;
+      expect(got[0]).toEqual(expected.coverage);
+      expect(await views[1]!.coverage(days)).toEqual(expected.coverage);
+      expect(got[1].find((c) => c.class === "agents")!.events).toBe(expected.counts.reduce((n, t) => n + t.rows, 0));
+      expect(await inMemory.explain()).toEqual(got[1]);
+    } finally {
+      onDisk.dispose();
+      rmTemp(dir);
+    }
   });
 });
