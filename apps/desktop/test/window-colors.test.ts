@@ -8,7 +8,7 @@ import { COMMANDS } from "../src/shared/commands.ts";
 import { TINTS } from "@cmd/ui/themes";
 
 vi.stubGlobal("__APP_VERSION__", "0.0.0");
-vi.mock("../src/renderer/src/lib/bridge.ts", () => ({ cmd: new Proxy({}, { get: () => () => new Promise(() => {}) }) }));
+vi.mock("../src/renderer/src/lib/bridge.ts", () => import("./silent-bridge.ts"));
 
 const { getState } = await import("../src/renderer/src/lib/store.ts");
 const { setWindowColor, windowColor, withColor } = await import("../src/renderer/src/lib/window-colors.ts");

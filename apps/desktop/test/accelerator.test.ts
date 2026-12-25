@@ -1,7 +1,7 @@
 // acceleratorOf: a key event as the shortcut the menu bar would see, on the user's keyboard layout.
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/renderer/src/lib/bridge.ts", () => ({ cmd: new Proxy({}, { get: () => () => new Promise(() => {}) }) }));
+vi.mock("../src/renderer/src/lib/bridge.ts", () => import("./silent-bridge.ts"));
 const { acceleratorOf } = await import("../src/renderer/src/lib/keybindings.ts");
 
 const key = (code: string, mods: Partial<Record<"altKey" | "metaKey" | "ctrlKey" | "shiftKey", boolean>> = {}) =>

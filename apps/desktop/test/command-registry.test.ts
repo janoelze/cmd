@@ -10,7 +10,7 @@ import { COMMANDS, DEFAULT_KEYBINDINGS } from "../src/shared/commands.ts";
 // The renderer's modules talk to main and the core through lib/bridge.ts from their first line: nothing answers here.
 // What the build defines (electron.vite.config.ts).
 vi.stubGlobal("__APP_VERSION__", "0.0.0");
-vi.mock("../src/renderer/src/lib/bridge.ts", () => ({ cmd: new Proxy({}, { get: () => () => new Promise(() => {}) }) }));
+vi.mock("../src/renderer/src/lib/bridge.ts", () => import("./silent-bridge.ts"));
 
 let registry: typeof import("../src/renderer/src/shell/commands/registry.ts");
 let palette: typeof import("../src/renderer/src/shell/palette.ts");

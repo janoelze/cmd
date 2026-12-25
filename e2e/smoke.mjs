@@ -2711,9 +2711,9 @@ await scenario("core-stopped", async () => {
     try {
       step("the core is stopped");
       await win.keyboard.type("for i in 1 2 3; do echo stopped-$((i*7)); sleep 0.1; done");
-      typed = await tryUntil(screen, (t) => t.replaceAll("\n", "").includes("sleep 0.1; done"), 5000);
+      typed = await until(screen, (t) => t.replaceAll("\n", "").includes("sleep 0.1; done"), 5000);
       await win.keyboard.press("Enter");
-      printed = await tryUntil(screen, line("stopped-21"), 5000);
+      printed = await until(screen, line("stopped-21"), 5000);
     } finally {
       process.kill(pid, "SIGCONT");
     }
