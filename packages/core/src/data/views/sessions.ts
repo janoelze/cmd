@@ -100,7 +100,7 @@ export class SessionsView {
   #views: ViewsStore;
   #data: DataService;
 
-  /** The view's rules changed (or it is new): rebuild() is due. With `deferRebuild` the owner runs it (Core.start). */
+  /** The view's rules changed, it is new or may lack rows: catchUp() is due. With `deferRebuild` the owner runs it (Core.start). */
   readonly needsRebuild: boolean;
   /** Between steps of a rebuild (the scheduler; by default the next tick). */
   #pace: Pacer;
@@ -109,9 +109,41 @@ export class SessionsView {
     this.#views = views;
     this.#data = data;
     this.#pace = o.pace ?? inlinePacer;
-    const { rebuilt } = views.ensure("sessions", VERSION, ["sessions"], SQL);
-    this.needsRebuild = rebuilt && !!o.deferRebuild;
-    if (rebuilt && !o.deferRebuild && data.store.count({ types: ["transcript."], limit: 1 }) > 0) void this.rebuild();
+    const { rebuilt, unsure } = views.ensure("sessions", VERSION, ["sessions"], SQL, { rebuilds: true });
+    this.needsRebuild = (rebuilt || unsure) && !!o.deferRebuild;
+    this.#unsure = unsure;
+    if (!rebuilt || o.deferRebuild) return;
+    if (data.store.count({ types: ["transcript."], limit: 1 }) > 0) void this.rebuild();
+    else views.rebuilt("sessions", VERSION, 0);
+  }
+  #unsure: boolean;
+
+  /** The startup job: a rebuild when one is due; where a cmd before 0.34.2 may have been stopped in one, only if a session is missing. */
+  async catchUp(progress?: (done: number, total: number) => void): Promise<void> {
+    if (!this.#unsure) return void (await this.rebuild(progress));
+    const done = this.#pace.mark("sessions check");
+    try {
+      if (!(await this.#incomplete())) return this.#views.rebuilt("sessions", VERSION, this.#data.lastSeq());
+    } finally {
+      done();
+    }
+    log.info("sessions are missing from the view (a rebuild was cut short once): rebuilding");
+    await this.rebuild(progress);
+  }
+
+  /** Whether the log has a transcript of a session the view doesn't know: one index seek per session. */
+  async #incomplete(): Promise<boolean> {
+    const next = this.#data.store.db.prepare(`SELECT session_id AS s FROM events WHERE session_id > ? ORDER BY session_id LIMIT 1`);
+    // +type: by the session's index, not every transcript line.
+    const read = this.#data.store.db.prepare(`SELECT 1 FROM events WHERE session_id = ? AND +type >= 'transcript.' AND +type < 'transcript/' LIMIT 1`);
+    let s = "";
+    for (let n = 1; ; n++) {
+      const r = next.get(s) as { s: string } | undefined;
+      if (!r) return false;
+      s = r.s;
+      if (!this.get(s) && read.get(s)) return true;
+      if (n % 200 === 0) await this.#pace.yield();
+    }
   }
 
   /** Folds transcript events into their sessions. `file`: the file they came from (path, resume env). */
@@ -256,6 +288,7 @@ export class SessionsView {
     const t0 = Date.now();
     // Which file a session came from and how to resume it aren't in the log: kept across.
     const files = this.#views.db.prepare(`SELECT key, path, env FROM sessions WHERE path IS NOT NULL OR env IS NOT NULL`).all() as { key: string; path: string | null; env: string | null }[];
+    this.#views.rebuilding("sessions");
     this.#views.db.exec(`DELETE FROM sessions`);
     this.#rebuilding = true;
     const done = this.#pace.mark("sessions rebuild");
@@ -263,7 +296,7 @@ export class SessionsView {
       `SELECT seq, type, at, until, session_id AS sessionId, project_id AS projectId, text, json_extract(data, '$.cwd') AS cwd, json_extract(data, '$.gitBranch') AS gitBranch, json_extract(data, '$.role') AS role, json_extract(data, '$.isSidechain') AS isSidechain, json_extract(data, '$.isMeta') AS isMeta
        FROM events WHERE seq > ? AND seq <= ? AND type >= 'transcript.' AND type < 'transcript/' ORDER BY seq`,
     );
-    const last = (this.#data.store.db.prepare(`SELECT MAX(seq) AS m FROM events`).get() as { m: number | null }).m ?? 0;
+    const last = this.#data.lastSeq();
     let n = 0;
     try {
       for (let after = 0; after < last; after += SPAN) {
@@ -300,6 +333,7 @@ export class SessionsView {
           await this.#pace.yield();
         }
       }
+      this.#views.rebuilt("sessions", VERSION, last);
     } finally {
       done();
       this.#rebuilding = false;

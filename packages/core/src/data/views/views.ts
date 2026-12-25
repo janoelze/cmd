@@ -53,27 +53,33 @@ export class ViewsStore {
   /**
    * Makes sure a view's tables exist at `version`: a different stored version
    * drops `tables` first and returns true, so the owner rebuilds from the events.
+   *
+   * `rebuilds`: the owner says when that has ended (rebuilt), and only then is the version
+   * stored; until then it is 0, no version, so a core stopped halfway starts over. `unsure`:
+   * the version was stored by a cmd that did so before rebuilding (its cursor is 0), and rows
+   * may be missing: the owner looks, once.
    */
-  ensure(name: string, version: number, tables: string[], create: string): { rebuilt: boolean } {
-    const row = this.stmt(`SELECT version FROM view_versions WHERE name = ?`).get(name) as { version: number } | undefined;
+  ensure(name: string, version: number, tables: string[], create: string, o: { rebuilds?: boolean } = {}): { rebuilt: boolean; unsure: boolean } {
+    const row = this.stmt(`SELECT version, cursor FROM view_versions WHERE name = ?`).get(name) as { version: number; cursor: number } | undefined;
     let rebuilt = false;
     if (row && row.version !== version) {
-      log.info(`view ${name}: version ${row.version} → ${version}, rebuilding`);
+      log.info(row.version ? `view ${name}: version ${row.version} → ${version}, rebuilding` : `view ${name}: its rebuild was cut short, starting over`);
       for (const t of tables) this.db.exec(`DROP TABLE IF EXISTS ${t}`);
       rebuilt = true;
     }
     this.db.exec(create);
-    this.stmt(`INSERT INTO view_versions (name, version, cursor, updated_at) VALUES (?, ?, 0, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at, cursor = CASE WHEN version = excluded.version THEN cursor ELSE 0 END`).run(name, version, Date.now());
-    return { rebuilt: rebuilt || !row };
+    this.stmt(`INSERT INTO view_versions (name, version, cursor, updated_at) VALUES (?, ?, 0, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at, cursor = CASE WHEN version = excluded.version THEN cursor ELSE 0 END`).run(name, o.rebuilds && (rebuilt || !row) ? 0 : version, Date.now());
+    return { rebuilt: rebuilt || !row, unsure: !!o.rebuilds && !rebuilt && row?.cursor === 0 };
   }
 
-  /** How far (events.seq) an incremental view has consumed. */
-  cursor(name: string): number {
-    return (this.stmt(`SELECT cursor FROM view_versions WHERE name = ?`).get(name) as { cursor: number } | undefined)?.cursor ?? 0;
+  /** A rebuild begins: the view has no version until rebuilt(). */
+  rebuilding(name: string): void {
+    this.stmt(`UPDATE view_versions SET version = 0, cursor = 0, updated_at = ? WHERE name = ?`).run(Date.now(), name);
   }
 
-  setCursor(name: string, seq: number): void {
-    this.stmt(`UPDATE view_versions SET cursor = ?, updated_at = ? WHERE name = ?`).run(seq, Date.now(), name);
+  /** The view holds all the log had, up to `seq`. */
+  rebuilt(name: string, version: number, seq: number): void {
+    this.stmt(`UPDATE view_versions SET version = ?, cursor = ?, updated_at = ? WHERE name = ?`).run(version, Math.max(1, seq), Date.now(), name);
   }
 
   versions(): { name: string; version: number; cursor: number; updatedAt: number }[] {

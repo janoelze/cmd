@@ -60,7 +60,7 @@ export class ActivityView {
   #views: ViewsStore;
   readonly recordedBy: string | null;
 
-  /** The view's rules changed (or it is new): rebuild() is due. With `deferRebuild` the owner runs it (Core.start). */
+  /** The view's rules changed, it is new or may lack rows: catchUp() is due. With `deferRebuild` the owner runs it (Core.start). */
   readonly needsRebuild: boolean;
   #pace: Pacer;
 
@@ -71,9 +71,13 @@ export class ActivityView {
     this.#views = views;
     this.#pace = o.pace ?? inlinePacer;
     this.recordedBy = data.recordedBy;
-    const { rebuilt } = views.ensure("turns", TURN_FORMAT, ["turns"], TURNS_SQL);
-    this.needsRebuild = rebuilt && !!o.deferRebuild;
-    if (rebuilt && !o.deferRebuild && this.#data.store.count({ types: TYPES, limit: 1 }) > 0) void this.rebuild();
+    const { rebuilt, unsure } = views.ensure("turns", TURN_FORMAT, ["turns"], TURNS_SQL, { rebuilds: true });
+    this.needsRebuild = (rebuilt || unsure) && !!o.deferRebuild;
+    this.#unsure = unsure;
+    if (rebuilt && !o.deferRebuild) {
+      if (this.#data.store.count({ types: TYPES, limit: 1 }) > 0) void this.rebuild();
+      else views.rebuilt("turns", TURN_FORMAT, 0);
+    }
     data.onPrune((before) => this.prune(before));
   }
 
@@ -174,7 +178,10 @@ export class ActivityView {
     this.#listeners.push(fn);
   }
   #listeners: ((t: AgentTurn, cwd: string | null) => void)[] = [];
-  #rebuilding = false;
+  /** Rebuilds running (a forget may start one during another). */
+  #rebuilds = 0;
+  /** An agent is being replayed: its old turns are no news. Live ones, between a rebuild's steps, are. */
+  #replaying = false;
 
   saveTurn(t: AgentTurn, lastSeq?: number, cwd?: string | null): void {
     this.#views
@@ -183,7 +190,7 @@ export class ActivityView {
          ON CONFLICT(agent_id, idx) DO UPDATE SET doc = excluded.doc, last_seq = MAX(last_seq, excluded.last_seq), cwd = COALESCE(excluded.cwd, cwd)`,
       )
       .run(t.agentId, t.index, t.startedAt, lastSeq ?? 0, cwd ?? null, JSON.stringify(t));
-    if (!this.#rebuilding && this.#listeners.length) {
+    if (!this.#replaying && this.#listeners.length) {
       const stored = cwd ?? (this.#views.stmt(`SELECT cwd FROM turns WHERE agent_id = ? AND idx = ?`).get(t.agentId, t.index) as { cwd: string | null } | undefined)?.cwd ?? null;
       for (const fn of this.#listeners) fn(t, stored);
     }
@@ -211,28 +218,58 @@ export class ActivityView {
     return out;
   }
 
-  /** Turns from the events again, every agent's, with the current rules (TURN_FORMAT changed, or asked to). */
-  /** The view from every agent's events again, an agent per step (readers see it fill; `#rebuilding` keeps listeners quiet). */
+  #unsure: boolean;
+
+  /**
+   * The startup job: a rebuild when one is due. Where a cmd before 0.34.2 may have been stopped
+   * in one, only the agents without a turn are replayed: which of them had turns can't be told
+   * (some never had a prompt), and a turn that is there may name files the log doesn't know.
+   */
+  async catchUp(progress?: (done: number, total: number) => void): Promise<void> {
+    await (this.#unsure ? this.#replayAll(false, progress) : this.rebuild(progress));
+  }
+
+  /** The view from every agent's events again, with the current rules (TURN_FORMAT changed, or asked to), an agent per step (readers see it fill). */
   /** `progress`: agents replayed of all (the footer's count while it's a startup job). */
-  async rebuild(progress?: (done: number, total: number) => void): Promise<{ agents: number; turns: number }> {
+  rebuild(progress?: (done: number, total: number) => void): Promise<{ agents: number; turns: number }> {
+    return this.#replayAll(true, progress);
+  }
+
+  /** `clear`: from nothing; else only agents the view has no turn of. */
+  async #replayAll(clear: boolean, progress?: (done: number, total: number) => void): Promise<{ agents: number; turns: number }> {
     const t0 = Date.now();
-    const agents = this.#data.store.db.prepare(`SELECT DISTINCT agent_id FROM events WHERE type = 'agent.hook' AND agent_id IS NOT NULL`).all() as { agent_id: string }[];
+    const last = this.#data.lastSeq();
+    const agents: string[] = [];
     let turns = 0;
-    this.#rebuilding = true;
+    this.#rebuilds++;
     const done = this.#pace.mark("turns rebuild");
     try {
-      this.#views.db.exec(`DELETE FROM turns`);
-      for (const [i, { agent_id }] of agents.entries()) {
-        this.#views.transaction(() => this.replay(agent_id, (t, seq, cwd) => this.saveTurn(t, seq, cwd)));
+      if (clear) this.#views.rebuilding("turns"), this.#views.db.exec(`DELETE FROM turns`);
+      // One index seek per agent: a DISTINCT reads every hook event there is (6 s on a big log and a busy Mac).
+      const next = this.#data.store.db.prepare(`SELECT agent_id AS a FROM events WHERE agent_id > ? ORDER BY agent_id LIMIT 1`);
+      for (let a = "", n = 1; (a = (next.get(a) as { a: string } | undefined)?.a ?? ""); n++) {
+        if (clear || !this.lastTurn(a)) agents.push(a);
+        if (n % 200 === 0) await this.#pace.yield();
+      }
+      for (const [i, agent_id] of agents.entries()) {
+        // One that got its first turn meanwhile is live.
+        this.#replaying = true;
+        try {
+          if (clear || !this.lastTurn(agent_id)) this.#views.transaction(() => this.replay(agent_id, (t, seq, cwd) => this.saveTurn(t, seq, cwd)));
+        } finally {
+          this.#replaying = false;
+        }
         progress?.(i + 1, agents.length);
         await this.#pace.yield();
       }
       turns = (this.#views.db.prepare(`SELECT COUNT(*) AS n FROM turns`).get() as { n: number }).n;
+      // Another one still running (a forget during the first) says so itself.
+      if (this.#rebuilds === 1) this.#views.rebuilt("turns", TURN_FORMAT, last);
     } finally {
       done();
-      this.#rebuilding = false;
+      this.#rebuilds--;
     }
-    log.info("turns rebuilt from events", { agents: agents.length, turns, ms: Date.now() - t0 });
+    log.info(clear ? "turns rebuilt from events" : "agents without turns replayed, once", { agents: agents.length, turns, ms: Date.now() - t0 });
     return { agents: agents.length, turns };
   }
 

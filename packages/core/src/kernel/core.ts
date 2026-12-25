@@ -313,9 +313,9 @@ export class Core {
         for (const f of ["search.sqlite", "search.sqlite-wal", "search.sqlite-shm"]) fs.rmSync(path.join(o.stateDir!, f), { force: true });
       });
     }
-    // Views whose rules changed: from the log again (after the import, which they read).
-    if (this.agents.activity.needsRebuild) s.startup("turns", "Catching up on agent turns", async () => void (await this.agents.activity.rebuild((done, total) => s.progress("turns", done, total))));
-    if (this.sessions.needsRebuild) s.startup("sessions", "Indexing sessions", () => this.sessions.rebuild((done, total) => s.progress("sessions", done, total)).then(() => this.search.view.invalidate()));
+    // Views whose rules changed, or whose rebuild was cut short: from the log again (after the import, which they read).
+    if (this.agents.activity.needsRebuild) s.startup("turns", "Catching up on agent turns", () => this.agents.activity.catchUp((done, total) => s.progress("turns", done, total)));
+    if (this.sessions.needsRebuild) s.startup("sessions", "Indexing sessions", () => this.sessions.catchUp((done, total) => s.progress("sessions", done, total)).then(() => this.search.view.invalidate()));
     // Transcripts are read in a worker and recorded here in paced steps; the reading's own progress is search.status.
     if (o.transcripts || o.transcriptRoots) s.startup("transcripts", "Reading agent sessions", () => void this.settings.bind(["data.record.transcripts", "search.archiveDirs"], () => this.search.restart()));
     if (o.stateDir) s.startup("search", "Warming up search", () => this.search.view.warm());

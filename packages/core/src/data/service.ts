@@ -267,6 +267,11 @@ export class DataService extends EventEmitter<{ recorded: [DataEvent]; batch: [D
     this.store.link(from, to, kind, at);
   }
 
+  /** The newest event's seq; 0 for an empty log. */
+  lastSeq(): number {
+    return (this.store.db.prepare(`SELECT MAX(seq) AS m FROM events`).get() as { m: number | null }).m ?? 0;
+  }
+
   query(q: DataQuery): DataEvent[] {
     return this.store.query(q);
   }
