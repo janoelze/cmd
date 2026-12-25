@@ -2,6 +2,27 @@
 
 What changed in each cmd release, newest first. cmd shows the releases since your last update in What's New. Written at release time by the changelog skill (`.claude/skills/changelog/SKILL.md`).
 
+## 0.34.2 — 2026-12-25
+
+Terminals that keep up while agents work, and colours for your windows.
+
+### New
+
+- **Window colours.** Right-click a window's title bar to give it one of eight colours, matched to your theme.
+
+### Improved
+
+- Terminals keep taking your typing and showing output while cmd is busy in the background.
+- A long history and many running agents slow cmd down less.
+- Busy agents keep their place in the Navigator, with the newest opened first.
+
+### Fixed
+
+- Terminals keep following their output after you switch views, and stay put if you've scrolled up.
+- Terminals no longer all drop and restore when cmd is busy.
+- Terminals fill the full width of their window from the start.
+- Sessions that went missing after an interrupted start come back.
+
 ## 0.34.1 — 2026-11-28
 
 A new command palette, agents' workers in view, and Magic on your own subscription.
