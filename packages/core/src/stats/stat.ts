@@ -4,7 +4,7 @@
 // edges, an accumulator per hour and dimension, and log-scale bins for distributions.
 
 import type { DatabaseSync } from "node:sqlite";
-import type { DataClass, StatDimInfo, StatKind, StatMeasure, StatUnit } from "@cmd/protocol";
+import { EVENT_V, type DataClass, type StatDimInfo, type StatKind, type StatMeasure, type StatUnit } from "@cmd/protocol";
 
 export const HOUR = 3_600_000;
 /** At most this many dimensions per stat (k1…k4 in stat_buckets). */
@@ -81,6 +81,9 @@ export interface StatDef {
   /** Derived, never stored: the share of `of`'s count where `where` holds, among the rows where `among` holds. */
   ratio?: { of: string; where: Record<string, string>; among?: Record<string, string[]> };
 }
+
+/** The event types an input list names, a prefix ("user.") as each type under it: a lookup per type is an index seek, one over a range of types sorts all their rows by time. */
+export const exactTypes = (types: string[] = []): string[] => [...new Set(types.flatMap((t) => (t.endsWith(".") ? Object.keys(EVENT_V).filter((x) => x.startsWith(t)) : [t])))];
 
 export const hourOf = (t: number): number => Math.floor(t / HOUR);
 

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Core } from "../src/kernel/core.ts";
 import { bucketIndex, ranking, shift, startOf, toSeries, windowOf } from "../src/stats/query.ts";
 import { commandName } from "../src/stats/builtin.ts";
-import { Acc, binOf, HOUR, quantile, spanHours, type StatRow } from "../src/stats/stat.ts";
+import { Acc, binOf, exactTypes, HOUR, quantile, spanHours, type StatRow } from "../src/stats/stat.ts";
 import { fakeFactory } from "./fake-pty.ts";
 import { widgetStats } from "../src/data/widgets.ts";
 import { blockBar, formatCompact, formatDelta, formatDuration, formatValue, sparkline } from "@cmd/protocol";
@@ -171,6 +171,22 @@ describe("stats service", () => {
     await core.stats.idle();
     expect(core.stats.query({ stat: "commands.runs", range: "today", filter: { result: "running" } }).total).toBe(0);
     expect(core.stats.query({ stat: "commands.runs", range: "today", filter: { result: "fail" } }).total).toBe(1);
+  });
+
+  it("sizes its steps by index seeks, a type at a time, never sorting a range of types", async () => {
+    expect(exactTypes(["user.", "command", "user.look"])).toEqual(["user.look", "user.command", "user.focus", "command"]);
+    const { db } = core.data.store;
+    const prepare = db.prepare.bind(db);
+    const lookups = new Set<string>();
+    db.prepare = (sql: string) => (/OFFSET|min\(at\)/.test(sql) && lookups.add(sql), prepare(sql));
+    core.data.record({ id: "look1", at: hour - 2 * DAY, type: "user.look", source: "user", workspaceId: "w1", data: { agentId: "a1" } });
+    core.stats.rebuild();
+    await core.stats.idle();
+    db.prepare = prepare;
+    expect(lookups.size).toBeGreaterThanOrEqual(2);
+    const plans = [...lookups].map((sql) => (prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...[...sql].filter((c) => c === "?").map(() => 1)) as { detail: string }[]).map((r) => r.detail).join("; "));
+    for (const p of plans) expect(p).toMatch(/^SEARCH events USING COVERING INDEX events_type_at \(type=\?[^;]*$/);
+    expect(core.stats.query({ stat: "you.active", range: "7d" }).total).toBeGreaterThan(0);
   });
 
   it("derives a ratio and compares with the period before", () => {

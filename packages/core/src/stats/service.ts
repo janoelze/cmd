@@ -10,7 +10,7 @@ import { logger } from "@cmd/protocol/node";
 import type { CoreContext } from "../kernel/context.ts";
 import { projectIdOf } from "../data/project.ts";
 import { measureOf, ranking, toSeries, windowOf, type Window } from "./query.ts";
-import { defaultMeasure, HOUR, hourOf, type ComputeCtx, type LabelCtx, type StatDef, type StatRow } from "./stat.ts";
+import { defaultMeasure, exactTypes, HOUR, hourOf, type ComputeCtx, type LabelCtx, type StatDef, type StatRow } from "./stat.ts";
 import { StatsStore, type KeyFilter } from "./store.ts";
 
 const log = logger("stats");
@@ -138,8 +138,8 @@ export class StatsService {
   #floor(d: StatDef): number | null {
     const at: number[] = [];
     const { data, views } = this.#core;
-    for (const t of d.inputs.types ?? []) {
-      const r = (t.endsWith(".") ? data.store.db.prepare(`SELECT min(at) AS m FROM events WHERE type >= ? AND type < ?`).get(t, `${t.slice(0, -1)}/`) : data.store.db.prepare(`SELECT min(at) AS m FROM events WHERE type = ?`).get(t)) as { m: number | null };
+    for (const t of exactTypes(d.inputs.types)) {
+      const r = data.store.db.prepare(`SELECT min(at) AS m FROM events WHERE type = ?`).get(t) as { m: number | null };
       if (r.m !== null) at.push(r.m);
     }
     if (d.inputs.turns) {
@@ -264,8 +264,8 @@ export class StatsService {
   #chunk(d: StatDef, lo: number, hi: number): number {
     let from = Math.max(lo, hi - this.#step);
     const db = this.#core.data.store.db;
-    for (const t of d.inputs.types ?? []) {
-      const r = (t.endsWith(".") ? db.prepare(`SELECT at FROM events WHERE type >= ? AND type < ? AND at < ? ORDER BY at DESC LIMIT 1 OFFSET ${STEP_EVENTS}`).get(t, `${t.slice(0, -1)}/`, hi * HOUR) : db.prepare(`SELECT at FROM events WHERE type = ? AND at < ? ORDER BY at DESC LIMIT 1 OFFSET ${STEP_EVENTS}`).get(t, hi * HOUR)) as { at: number } | undefined;
+    for (const t of exactTypes(d.inputs.types)) {
+      const r = db.prepare(`SELECT at FROM events WHERE type = ? AND at < ? ORDER BY at DESC LIMIT 1 OFFSET ${STEP_EVENTS}`).get(t, hi * HOUR) as { at: number } | undefined;
       if (r) from = Math.max(from, Math.min(hi - 1, hourOf(r.at) + 1));
     }
     return from;
