@@ -262,6 +262,7 @@ const SCENARIOS = {
   "core-status": [],
   "core-stopped": [],
   "core-restarted": [],
+  "webgl-pool": [],
   workspaces: [],
   plugins: [],
   "plugin-store": [],
@@ -310,7 +311,7 @@ const wanted = (() => {
   return want;
 })();
 // Scenarios that need a test hook the renderer only installs outside app.asar.
-const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped", "core-restarted"]);
+const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped", "core-restarted", "webgl-pool"]);
 async function scenario(name, fn) {
   const needs = SCENARIOS[name];
   if (!needs) throw new Error(`scenario ${name} isn't listed in SCENARIOS`);
@@ -1296,7 +1297,10 @@ await scenario("resync", async () => {
     check(got === want, `and then shows what the core shows (${JSON.stringify(got)} vs ${JSON.stringify(want)})`);
   } finally {
     core?.close();
-    if (term) await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
+    if (term) {
+      await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
+      await until(() => win.evaluate((id) => window.cmd.call("pane.list", {}).then((l) => l.some((p) => p.id === id)), term.id), (there) => !there); // the next scenario counts terminals
+    }
   }
 });
 
@@ -2780,6 +2784,60 @@ await scenario("core-restarted", async () => {
     fs.writeFileSync(stop, ""); // a failed check leaves no loop behind
     await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
     await gone(`.tile[data-pane="${term.id}"]`);
+  }
+});
+
+// More terminals than WebGL contexts (webgl.ts): one shown again gets its context back. Its cells
+// aren't the DOM renderer's, and each change of columns makes its program redraw: it keeps its size.
+await scenario("webgl-pool", async () => {
+  const call = (m, p) => win.evaluate(([m, p]) => window.cmd.call(m, p), [m, p]);
+  const before = (await call("settings.get", {})).settings;
+  const spaces = []; // { id, terms }: one terminal in the first, two in the second
+  const terms = () => spaces.flatMap((s) => s.terms);
+  // The workspace is shown and one of its terminals has the context: nothing more happens to their size.
+  const show = async (space) => {
+    await win.evaluate((id) => window.cmd.showWorkspace(id), space.id);
+    const drawn = () => win.evaluate((ids) => {
+      const els = ids.map((id) => window.__cmdTerm(id).element).filter((e) => e?.isConnected);
+      return els.length === ids.length ? els.filter((e) => e.querySelector("canvas")).length : -1;
+    }, space.terms);
+    await until(drawn, (n) => n === 1);
+    await still();
+  };
+  const sizes = () => win.evaluate((ids) => ids.map((id) => `${window.__cmdTerm(id).cols}x${window.__cmdTerm(id).rows}`).join(" "), terms());
+  try {
+    await call("settings.set", { key: "terminal.renderer", value: "webgl" });
+    await call("settings.set", { key: "terminal.webglPool", value: 1 });
+    for (const n of [1, 2]) {
+      const dir = path.join(home, `pool-${n}`);
+      fs.mkdirSync(dir, { recursive: true });
+      const { workspace } = await call("workspace.open", { path: dir });
+      const space = { id: workspace.id, terms: [] };
+      spaces.push(space);
+      await win.evaluate((id) => window.cmd.showWorkspace(id), space.id);
+      for (let i = 0; i < n; i++) {
+        const w = await call("window.open", { kind: "terminal", input: {}, workspaceId: space.id });
+        space.terms.push(w.id);
+        await tileIn(w.id);
+        await until(() => paneText(w.id, 5), (t) => /\S/.test(t));
+      }
+      await show(space);
+    }
+    // Once around first: a terminal that keeps the DOM renderer settles at its size.
+    for (const s of spaces) await show(s);
+    const was = await sizes();
+    await win.evaluate((ids) => {
+      window.__resized = [];
+      for (const id of ids) window.__cmdTerm(id).onResize((e) => window.__resized.push(`${ids.indexOf(id)}: ${e.cols}x${e.rows}`));
+    }, terms());
+    for (let round = 0; round < 3; round++) for (const s of spaces) await show(s);
+    const resized = await win.evaluate(() => window.__resized);
+    check(resized.length === 0 && (await sizes()) === was, `terminals shown in turn with one WebGL context keep their size (${was}; ${resized.length} resizes: ${resized.join(", ")})`);
+  } finally {
+    for (const key of ["terminal.webglPool", "terminal.renderer"]) await call("settings.set", { key, value: before[key] });
+    await win.evaluate(() => window.cmd.showWorkspace("home"));
+    for (const s of spaces) await call("workspace.close", { id: s.id });
+    await until(() => win.evaluate((ids) => window.cmd.call("pane.list", {}).then((l) => l.some((p) => ids.includes(p.id))), terms()), (there) => !there);
   }
 });
 

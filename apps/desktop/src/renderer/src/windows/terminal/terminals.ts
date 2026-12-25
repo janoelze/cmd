@@ -168,7 +168,7 @@ class Terminals {
     }
     // A smaller pool: hand the least recently used terminals back to the DOM renderer.
     const live = [...this.#hosts.values()].filter((h) => h.webgl).sort((a, b) => b.lastUsed - a.lastUsed);
-    for (const h of live.slice(Math.max(0, s["terminal.webglPool"]))) this.#webgl.drop(h);
+    for (const h of live.slice(Math.max(0, s["terminal.webglPool"]))) this.#webgl.evict(h);
   }
 
   #options() {
@@ -341,7 +341,7 @@ class Terminals {
 
   fit(paneId: PaneId): void {
     const h = this.#hosts.get(paneId);
-    if (!h?.opened || !h.el.isConnected || h.replays.busy || !h.el.clientWidth || !h.el.clientHeight) return; // no size (hidden): xterm would fit 2×1, a reflow there and back
+    if (!h?.opened || !h.el.isConnected || h.replays.busy || this.#webgl.waits(h) || !h.el.clientWidth || !h.el.clientHeight) return; // no size (hidden): xterm would fit 2×1, a reflow there and back
     if (h.fitTimer) clearTimeout(h.fitTimer), (h.fitTimer = null);
     h.fittedAt = performance.now();
     const o = this.#overrides.get(paneId);
@@ -374,7 +374,7 @@ class Terminals {
    */
   resized(paneId: PaneId): void {
     const h = this.#hosts.get(paneId);
-    if (!h || h.replays.busy) return;
+    if (!h || h.replays.busy || this.#webgl.waits(h)) return;
     const wait = h.fitTimer ? Infinity : h.fittedAt + FIT_INTERVAL - performance.now();
     // Fitting now: one resize for rows and columns (each resize redraws the whole terminal).
     if (wait <= 0) return this.#fits.fit(h.el, paneId, () => this.fit(paneId));
