@@ -65,6 +65,28 @@ describe("batching", () => {
     expect(sent.at(-1)).toHaveLength(BATCH_MAX);
   });
 
+  it("waits for the rest of output that fills a read, unless a key was typed", () => {
+    vi.useFakeTimers();
+    const sent: string[] = [];
+    const b = new OutputBatch((d) => sent.push(d));
+    const read = "─".repeat(341); // 1023 bytes: the next character was cut off
+    b.push(read);
+    b.push("rest");
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(sent).toEqual([`${read}rest`]);
+    vi.advanceTimersByTime(BATCH_MS * 2);
+    b.typed();
+    b.push(read);
+    expect(sent.at(-1)).toBe(read);
+    // An echo while a full read waits takes it along at once.
+    vi.advanceTimersByTime(BATCH_MS * 2);
+    b.push(read);
+    b.typed();
+    b.push("e");
+    expect(sent.at(-1)).toBe(`${read}e`);
+  });
+
   it("keeps output ahead of the replies and the exit that came after it", async () => {
     const c = await hostClient(sock);
     await c.ask("hello", { protocol: 3 }); // a core of before batching counts output by what arrived before a snapshot's reply
