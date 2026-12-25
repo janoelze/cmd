@@ -25,6 +25,7 @@ export const TOOL_ACCESS: { [M in Method]: Access } = {
   "notify.send": "never",
   "notify.clear": "never",
   "pane.snapshot": "never",
+  "pane.host": "never",
   "pane.reset": "never",
   "pane.read": "read",
   "pane.waitFor": "read",

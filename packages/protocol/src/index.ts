@@ -17,6 +17,7 @@ export * from "./settings.ts";
 export * from "./settings-migrations.ts";
 export * from "./jsonc.ts";
 export * from "./client.ts";
+export * from "./host-view.ts";
 export * from "./magic.ts";
 export * from "./ai.ts";
 export * from "./secrets.ts";

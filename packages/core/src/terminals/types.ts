@@ -3,6 +3,7 @@
 // in-process (local.ts, tests and fallback) and the PTY host process (remote.ts),
 // which keeps terminals running while the core restarts.
 
+import type { PaneHost } from "@cmd/protocol";
 import type { SpawnOptions } from "./pty.ts";
 
 export interface TermSpawn extends SpawnOptions {
@@ -57,6 +58,8 @@ export interface TermBackend {
   attached(): Term[];
   /** The PTY host process, for diagnostics; absent: terminals run in the core. */
   info?(): { pid: number; startedAt: number; root: string };
+  /** How a viewer reaches the PTY host (pane.host); absent or null: it can't. */
+  viewHost?(): PaneHost | null;
   /** Called if the terminals die with the backend (the PTY host crashed); not after dispose(). */
   onLost?(fn: () => void): void;
   /** Called if another core took the PTY host over: its terminals live on there, this core has none left. */

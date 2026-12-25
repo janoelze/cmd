@@ -38,6 +38,7 @@ export const paneHandlers = (core: CoreContext) =>
     "pane.setMuted": (p) => (core.notifications.setMuted(p.paneId, p.muted), null),
     "pane.clearAttention": (p) => (core.notifications.clearAttention(p.paneId), null),
     "pane.snapshot": (p) => core.panes.snapshot(p.paneId),
+    "pane.host": () => core.panes.backend.viewHost?.() ?? null,
     "pane.read": async (p) => ({ text: await core.panes.read(p.paneId, p.lines) }),
     "pane.waitFor": (p) => waitForPane(core.panes, p.paneId, p),
     "pane.reset": async (p) => (await core.panes.resetState(p.paneId), null),

@@ -4,8 +4,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { HOST_PROTOCOL } from "@cmd/protocol";
 import { cmdHome, enterInstance, initLog, installCrashHandlers, instanceName, logger, ptyHostSocketPath } from "@cmd/protocol/node";
-import { PtyHost, HOST_PROTOCOL } from "./host.ts";
+import { PtyHost } from "./host.ts";
 import { nodePtyFactory } from "./pty.ts";
 
 // Started by a packaged core (Electron as Node): shells must not inherit that.

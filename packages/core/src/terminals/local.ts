@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import headless from "@xterm/headless";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
+import { Gauge, PARSE_HIGH, PARSE_LOW, PtyFlow } from "./flow.ts";
 import type { Pty, PtyFactory } from "./pty.ts";
 import type { Snapshot, Term, TermBackend, TermSpawn } from "./types.ts";
 
@@ -26,6 +27,10 @@ export class LocalTerm implements Term {
   #exited = false;
   /** Output passed to onData listeners (UTF-16 units): what a snapshot's seq counts. */
   #seq = 0;
+  /** What may pause the PTY; the PTY host adds a core that doesn't read (clients.ts). */
+  readonly flow: PtyFlow;
+  /** Snapshots waiting for the parser; it never answers once disposed. */
+  #waiting = new Set<(err: Error) => void>();
 
   constructor(pty: Pty, o: TermSpawn) {
     this.id = o.id;
@@ -36,8 +41,11 @@ export class LocalTerm implements Term {
     this.#vt.loadAddon(new Unicode11Addon());
     this.#vt.unicode.activeVersion = "11";
     if (o.replay) this.#vt.write(o.replay);
+    this.flow = new PtyFlow(pty);
+    const unparsed = new Gauge(this.flow, "unparsed", PARSE_HIGH, PARSE_LOW);
     pty.onData((d) => {
-      this.#vt.write(d);
+      unparsed.add(d.length);
+      this.#vt.write(d, () => unparsed.sub(d.length));
       if (this.#data.length) this.#seq += d.length;
       for (const fn of this.#data) fn(d);
     });
@@ -87,15 +95,17 @@ export class LocalTerm implements Term {
    */
   snapshot(o: { scrollback: number; restore?: boolean }): Promise<Snapshot> {
     const seq = this.#seq;
-    return new Promise((resolve, reject) =>
+    return new Promise((resolve, reject) => {
+      this.#waiting.add(reject);
       this.#vt.write("", () => {
+        this.#waiting.delete(reject);
         try {
           resolve({ ...this.#serialize(o), seq });
         } catch (err) {
           reject(err);
         }
-      }),
-    );
+      });
+    });
   }
 
   #serialize(o: { scrollback: number; restore?: boolean }): Snapshot {
@@ -142,7 +152,11 @@ export class LocalTerm implements Term {
     if (this.#exited) return;
     this.#exited = true;
     for (const fn of this.#exit) fn(code);
-    setTimeout(() => this.#vt.dispose(), 0);
+    setTimeout(() => {
+      this.#vt.dispose();
+      for (const reject of this.#waiting) reject(new Error(`no such terminal: ${this.id}`));
+      this.#waiting.clear();
+    }, 0);
   }
 
   /** Wait until all output written so far has been parsed. */

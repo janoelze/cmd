@@ -6,9 +6,9 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { lineSplitter } from "@cmd/protocol";
+import { HOST_PROTOCOL, lineSplitter, type PaneHost } from "@cmd/protocol";
 import { fromEarlierLogin, ipcPath, logDir, loginOf, logger, recordCrash, allProcs, type Proc } from "@cmd/protocol/node";
-import { HOST_METHODS, HOST_PROTOCOL, type HostHello } from "./host.ts";
+import type { HostHello } from "./host.ts";
 import type { Snapshot, Term, TermBackend, TermSpawn } from "./types.ts";
 
 const log = logger("ptyhost");
@@ -19,6 +19,9 @@ const log = logger("ptyhost");
  * build (2: node-pty 1.1.0 leaked a pseudo-terminal per shell).
  */
 export const MIN_HOST = 2;
+
+/** What a host answers that lists no methods in its hello (protocol 2): never add to it. */
+const UNLISTED_METHODS = ["spawn", "write", "resize", "kill", "process", "snapshot", "read", "reset", "shutdown"];
 
 /**
  * How long a request to the host may take; this many timeouts in a row, with nothing heard from
@@ -133,6 +136,7 @@ export class RemoteBackend implements TermBackend {
   #replaced = false;
   #onReplaced: (() => void)[] = [];
 
+  #socketPath: string;
   #requestMs: number;
   /** Requests that timed out in a row, the host silent; those waiting at the same time (a round of snapshots) count once. */
   #timeouts = 0;
@@ -140,7 +144,8 @@ export class RemoteBackend implements TermBackend {
   /** When the host last sent anything. */
   #heardAt = 0;
 
-  private constructor(sock: net.Socket, hello: HostHello, requestMs: number) {
+  private constructor(socketPath: string, sock: net.Socket, hello: HostHello, requestMs: number) {
+    this.#socketPath = socketPath;
     this.#requestMs = requestMs;
     this.#sock = sock;
     this.instance = hello.instance;
@@ -169,7 +174,7 @@ export class RemoteBackend implements TermBackend {
             sock.destroy();
             return reject(new HostMismatch(msg.r));
           }
-          backend = new RemoteBackend(sock, msg.r, o.requestMs ?? REQUEST_MS);
+          backend = new RemoteBackend(socketPath, sock, msg.r, o.requestMs ?? REQUEST_MS);
           for (const l of early) backend.#receive(l);
           resolve(backend);
         }),
@@ -237,9 +242,9 @@ export class RemoteBackend implements TermBackend {
     this.#onReplaced.push(fn);
   }
 
-  /** Whether the host answers `m`: a host of an older build may not (one of protocol 2 lists none and has them all). */
+  /** Whether the host answers `m`: a host of an older build may not (one of protocol 2 lists none: UNLISTED_METHODS). */
   has(m: string): boolean {
-    return (this.hello.methods ?? (HOST_METHODS as readonly string[])).includes(m);
+    return (this.hello.methods ?? UNLISTED_METHODS).includes(m);
   }
 
   /** `read` maps the reply as it arrives, before any message after it (a terminal's next output). */
@@ -330,6 +335,11 @@ export class RemoteBackend implements TermBackend {
 
   info(): { pid: number; startedAt: number; root: string } {
     return { pid: this.pid, startedAt: this.hello.startedAt, root: this.hello.root };
+  }
+
+  viewHost(): PaneHost | null {
+    if (this.#disposed || !this.has("view")) return null;
+    return { socket: ipcPath(this.#socketPath), instance: this.instance, protocol: this.hello.protocol, pid: this.pid };
   }
 
   /** Stop the host; its terminals die. */

@@ -8,6 +8,9 @@ export interface Pty {
   write(data: string): void;
   resize(cols: number, rows: number): void;
   kill(signal?: string): void;
+  /** Stop reading its output, so the program waits once the kernel's buffer is full; and go on. Absent: no flow control (fakes). */
+  pause?(): void;
+  resume?(): void;
   onData(fn: (data: string) => void): void;
   onExit(fn: (e: { exitCode: number }) => void): void;
 }
@@ -48,6 +51,8 @@ export async function nodePtyFactory(): Promise<PtyFactory> {
       resize: (c, r) => p.resize(c, r),
       // Windows has no signals; node-pty throws if one is passed there.
       kill: (s) => (isWindows ? p.kill() : p.kill(s)),
+      pause: () => p.pause(),
+      resume: () => p.resume(),
       onData: (fn) => void p.onData(fn),
       onExit: (fn) => void p.onExit(fn),
     };

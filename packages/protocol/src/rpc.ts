@@ -19,6 +19,7 @@ import type { ArrangeEvent, ArrangeMethods } from "./arrange.ts";
 import type { PluginsEvent, PluginsMethods } from "./plugins.ts";
 import type { ThemesEvent, ThemesMethods } from "./themes.ts";
 import type { RemoteMethods } from "./remote.ts";
+import type { PaneHostMethods } from "./host-view.ts";
 import type { CoreHello } from "./version.ts";
 
 export interface CoreInfo {
@@ -87,7 +88,7 @@ export interface Placement {
 }
 
 /** Every method: the core's own, plus each feature's (declared in its own file, merged here). */
-export interface Methods extends AiPlanMethods, JournalMethods, WorkersMethods, OpenWithMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods {
+export interface Methods extends AiPlanMethods, JournalMethods, WorkersMethods, OpenWithMethods, ActionsMethods, QuickMethods, RemoteMethods, StatsMethods, OperatorMethods, ToolsMethods, PagesMethods, ArrangeMethods, PluginsMethods, ThemesMethods, PaneHostMethods {
   /** What a client asks first: which protocol the core speaks and what it can do (CoreHello). The app says `client: "app"` (plugins' rpc Caller). */
   "core.hello": { params: { client?: "app" }; result: CoreHello };
   /** Diagnostics for the Settings window's Updates & About page. */
@@ -498,8 +499,7 @@ export type CoreEvent =
   | { type: "widget.library"; entries: WidgetEntry[] }
   | ActionsEvent
   | QuickEvent | StatsEvent
-  | OperatorEvent
-  | ToolsEvent
+  | OperatorEvent | ToolsEvent
   | PagesEvent
   | ArrangeEvent
   | PluginsEvent | ThemesEvent

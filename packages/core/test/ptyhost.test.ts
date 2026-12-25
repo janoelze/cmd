@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Core } from "../src/kernel/core.ts";
-import { HOST_METHODS, HOST_PROTOCOL, MIN_CORE, PtyHost } from "../src/terminals/host.ts";
+import { HOST_PROTOCOL } from "@cmd/protocol";
+import { HOST_METHODS, MIN_CORE, PtyHost } from "../src/terminals/host.ts";
 import { HostMismatch, MIN_HOST, RemoteBackend, hostCompatible, hostOutlivedLogin, outputMode } from "../src/terminals/remote.ts";
 import { fakeFactory, type FakePty } from "./fake-pty.ts";
 import { rmTemp } from "./tmp.ts";
@@ -155,10 +156,11 @@ describe("PTY host", () => {
     expect(sent).toEqual(["hello", "read"]);
     b.dispose();
     newer.server.close();
-    // A host from before minCore and methods (the oldest this core uses): kept, and it has everything.
+    // A host from before minCore and methods (the oldest this core uses): kept, and it has what hosts had then, not viewers.
     const old = await fake({ protocol: MIN_HOST });
     const o = await RemoteBackend.connect(old.sock);
-    expect(HOST_METHODS.every((m) => o.has(m))).toBe(true);
+    expect(HOST_METHODS.filter((m) => !o.has(m))).toEqual(["view", "follow"]);
+    expect(o.viewHost()).toBeNull();
     o.dispose();
     old.server.close();
     // Too old for this core, or too new for it: replaced.
@@ -190,7 +192,7 @@ describe("PTY host", () => {
     expect(lost).toEqual([]);
     c.destroy();
     // Every method it lists, it answers (about a terminal it doesn't have, here).
-    for (const m of HOST_METHODS.filter((m) => m !== "spawn" && m !== "shutdown")) await expect(a.request(m, { id: "nope" })).rejects.toThrow("no such terminal: nope");
+    for (const m of HOST_METHODS.filter((m) => !["spawn", "shutdown", "view", "follow"].includes(m))) await expect(a.request(m, { id: "nope" })).rejects.toThrow("no such terminal: nope");
     a.dispose();
   });
 
