@@ -2,7 +2,7 @@
 
 What changed in each cmd release, newest first. cmd shows the releases since your last update in What's New. Written at release time by the changelog skill (`.claude/skills/changelog/SKILL.md`).
 
-## 0.34.2 — 2026-12-25
+## 0.34.3 — 2026-12-25
 
 Terminals that keep up while agents work, and colours for your windows.
 
