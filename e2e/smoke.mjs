@@ -261,6 +261,7 @@ const SCENARIOS = {
   restart: ["marker"],
   "core-status": [],
   "core-stopped": [],
+  "core-restarted": [],
   workspaces: [],
   plugins: [],
   "plugin-store": [],
@@ -309,7 +310,7 @@ const wanted = (() => {
   return want;
 })();
 // Scenarios that need a test hook the renderer only installs outside app.asar.
-const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped"]);
+const SOURCE_ONLY = new Set(["resync", "error-boundary", "core-stopped", "core-restarted"]);
 async function scenario(name, fn) {
   const needs = SCENARIOS[name];
   if (!needs) throw new Error(`scenario ${name} isn't listed in SCENARIOS`);
@@ -2723,6 +2724,60 @@ await scenario("core-stopped", async () => {
   } finally {
     await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
     await gone(`.tile[data-pane="${term.id}"]`); // the next scenario counts windows
+  }
+});
+
+// The core restarts, as after every update, under a terminal someone reads further up while it
+// prints: the window's terminal isn't touched. Each line says whether a core ran when it was printed.
+await scenario("core-restarted", async () => {
+  const stop = path.join(home, "stop-printing");
+  fs.rmSync(stop, { force: true });
+  const term = await win.evaluate(() => window.cmd.call("window.open", { kind: "terminal", input: {} }));
+  const read = () => win.evaluate((id) => {
+    const b = window.__cmdTerm(id).buffer.active;
+    return { top: b.viewportY, bottom: b.baseY, resets: window.__resets, screen: window.__cmdTermScreen(id), lines: Array.from({ length: b.length }, (_, y) => b.getLine(y).translateToString(true)) };
+  }, term.id);
+  const ticks = (lines) => lines.flatMap((l) => /^tick-(\d+)-(up|down)$/.exec(l)?.slice(1, 3).join(" ") ?? []);
+  const filled = () => win.evaluate(() => performance.getEntriesByName("boot:terminals").length);
+  const run = async (command) => (await win.keyboard.type(command), await win.keyboard.press("Enter"));
+  try {
+    await tileIn(term.id);
+    await select(term.id);
+    await focusIn(term.id);
+    await until(() => paneText(term.id, 5), (t) => /\S/.test(t));
+    await until(() => win.evaluate(() => window.cmd.host.up()));
+    // A replay from a snapshot resets the terminal first (terminals.ts).
+    await win.evaluate((id) => {
+      const t = window.__cmdTerm(id);
+      const reset = t.reset.bind(t);
+      window.__resets = 0;
+      t.reset = () => (window.__resets++, reset());
+    }, term.id);
+    await run(`seq -f 'known-%g' 1 200; i=0; while [ ! -e '${stop}' ]; do i=$((i+1)); if kill -0 "$(cat '${path.join(home, "core.pid")}' 2>/dev/null)" 2>/dev/null; then echo tick-$i-up; else echo tick-$i-down; fi; sleep 0.02; done`);
+    await until(read, (r) => ticks(r.lines).length > 3);
+    await win.evaluate((id) => window.__cmdTerm(id).scrollToLine(window.__cmdTerm(id).buffer.active.baseY - 60), term.id);
+    const before = await until(read, (r) => r.top < r.bottom && /^known-\d+$/m.test(r.screen));
+    const pid = corePid(home);
+    const fills = await filled();
+    await win.evaluate(() => window.cmd.restartCore());
+    await until(() => corePid(home), (p) => p && p !== pid, 45_000);
+    await until(filled, (n) => n > fills, 45_000); // the window has its terminals from the new core
+    const at = ticks((await read()).lines).length;
+    const after = await until(read, (r) => ticks(r.lines).length > at + 3);
+    check(after.top === before.top && after.screen === before.screen, `a core restart leaves a terminal scrolled where it was (line ${before.top} → ${after.top})`);
+    check(after.resets === 0, `and doesn't replay it from a snapshot (${after.resets}×)`);
+    fs.writeFileSync(stop, "");
+    await run("echo after-$((40+4))"); // the shell takes it once the loop has ended
+    const end = await until(read, (r) => r.lines.includes("after-44"));
+    const got = ticks(end.lines);
+    const down = got.filter((t) => t.endsWith("down")).length;
+    check(down > 0 && got.length > down, `it printed while no core was there (${down} of ${got.length} lines)`);
+    check(got.every((t, i) => t.startsWith(`${i + 1} `)), `and shows each line once, in order (${got.length} lines)`);
+    check(end.lines.filter((l) => l === "after-44").length === 1 && end.lines.filter((l) => l === "known-200").length === 1, "it takes keys afterwards");
+  } finally {
+    fs.writeFileSync(stop, ""); // a failed check leaves no loop behind
+    await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
+    await gone(`.tile[data-pane="${term.id}"]`);
   }
 });
 
