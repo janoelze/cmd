@@ -2722,6 +2722,7 @@ await scenario("core-stopped", async () => {
     check(counts(cores).every((n) => n === 1), `and the core has each line once (${counts(cores)})`);
   } finally {
     await win.evaluate((id) => window.cmd.call("window.close", { id }), term.id);
+    await gone(`.tile[data-pane="${term.id}"]`); // the next scenario counts windows
   }
 });
 
