@@ -1,6 +1,6 @@
 # Performance and resource usage
 
-**Status:** partly built: the audit and a log of wins; flow control open; a code cache tried without gain; PTY host throughput bound by its headless xterm.
+**Status:** partly built: the audit and a log of wins; flow control built (docs/68); a code cache tried without gain; PTY host throughput bound by its headless xterm.
 
 > Status (2026-10-14): audit done; two rounds of fixes (see Wins), the second measured with `e2e/latency.mjs`. The rule: the UI looks and behaves the same; it only costs less. Wins are logged at the bottom with before/after numbers.
 
@@ -112,7 +112,7 @@ Ordered by expected win. Risk means the risk of a visible change in behaviour. �
 ### Open questions
 
 - ✅ **The terminal renderer defaulted to DOM.** Now WebGL (decided 2026-10-04), up to `terminal.webglPool` terminals; `"terminal.renderer": "dom"` keeps native text rendering.
-- **No flow control between the PTY and xterm.** `docs/02` calls for it. A `cat` of a huge file floods the renderer's write buffer.
+- ✅ **No flow control between the PTY and xterm.** Built in the PTY host: output is merged and a PTY that gets ahead is paused (docs/68).
 
 ## Wins
 
@@ -160,5 +160,7 @@ The latency run also times the editor, the file browser, browser windows, Settin
 The latency run also opens every kind of file (the reference fixtures) and every built-in widget, and scrolls a terminal, Markdown, JSON, a PDF and a long file list: after 25–28, each window shows within a frame or two, and no scroll has a frame over one refresh. A Visualizer still has one long frame as it starts: its presets' shaders compile in the GPU process (its frame runs in its own process), which holds back the next frame.
 
 Heavy use (`e2e/latency.mjs --windows 16 --workspaces 4 --agents 6`: 40 terminals in 5 workspaces, 6 running `e2e/fake-agent.mjs`, which redraws like Claude Code at 12.5 fps), after 29–32: typing, selecting, the palette, mode switches, a new terminal and scrolling each show in one frame and have no long frame; a workspace switch takes two. The window spends 119 ms/s of its main thread on the agents (171 with all 16 terminals in a grid, their output drawn), 38 when their workspace isn't shown; the core logs no stall. The renderer holds ~600 MB, most of it outside the JS heap (55 MB): terminals' buffers and canvases.
+
+The 119, 171 and 38 ms/s may be too high: `e2e/latency.mjs` fills scrollback with a loop that forks per line and can still be running during its steady samples. With that fixed, 40 terminals with 6 agents measured about 35 ms/s.
 
 Already fine: no frame over 33 ms while flooding (25 MB through `cat`) or scrolling 10,000 lines of scrollback (p95 frame 9 ms at 120 Hz); the core serializes each broadcast once for all connections.

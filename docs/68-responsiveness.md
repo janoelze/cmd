@@ -1,8 +1,8 @@
 # Responsive under load
 
-**Status:** partly built: the repeated log search, false host losses and stall names are fixed; so are the log's slow reads; the direct terminal path and flow control are proposals.
+**Status:** built: flow control and batching in the PTY host, a direct terminal path, and fixes for the repeated log search, false host losses, stall names and the log's slow reads; hidden terminals' output and agents' priority were measured and dropped; the log's maintenance can still block the core.
 
-Terminals froze and the core became unreachable while agents worked. This says why, what other terminals do, and what to change, in order.
+Terminals froze and the core became unreachable while agents worked. This says why, what other terminals do, what cmd does now, what was dropped and what is open.
 
 ## What happened
 
@@ -25,18 +25,29 @@ The author's core log, 17 to 25 December 2026: 161,548 blocks of the core's thre
 
 ## Where cmd stands
 
-Right already: terminals in their own process that outlives the core; snapshots for a client that fell behind (`ConnectionWriter`, tmux's and Mosh's idea); transcripts read, searches and checkpoints in workers; paced background jobs; a pool of WebGL terminals. xterm.js stops drawing off-screen terminals by itself (it still parses their output).
+Already right before: terminals in their own process that outlives the core; snapshots for a client that fell behind (`ConnectionWriter`, tmux's and Mosh's idea); transcripts read, searches and checkpoints in workers; paced background jobs; a pool of WebGL terminals. xterm.js stops drawing off-screen terminals by itself (it still parses their output).
 
-Wrong: **the interactive path runs through the busiest thread.** A key goes renderer → core → PTY host and its echo comes back the same way. In between, the core records events, redacts, compresses, runs SQL over gigabytes and answers every window. Any slow step there is a frozen terminal. Pacing and indexes make that rarer; only leaving the path makes it impossible.
+What was wrong: **the interactive path ran through the busiest thread.** A key went renderer → core → PTY host and its echo came back the same way, while the core recorded events, redacted, compressed, ran SQL over gigabytes and answered every window. Any slow step was a frozen terminal. And every chunk of output was passed on as it was read, at whatever rate programs printed.
 
-Second: every chunk of output is encoded and parsed twice as JSON on the way, and parsed by two terminals (the host's and each window's), at whatever rate programs print.
+Built:
 
-## Proposal, in order
+- **Flow control and batching in the PTY host** (`terminals/batch.ts`, `flow.ts`). A terminal's output is merged for 4 ms before it is sent (the first after quiet or typing goes at once). Its PTY is paused at 256 KB the host hasn't parsed, or 8 MB the core hasn't read.
+- **A direct terminal path.** A window takes keys, output and snapshots from the PTY host (`preload/host.ts`, `windows/terminal/path.ts`); resizes, creation and closing stay the core's, which gets its own copy of the output. A window that falls behind starts over from a snapshot and holds nobody up; remote devices stay behind the core. Hosts from before `HOST_PROTOCOL` 4 keep running after an update, and until they are restarted their terminals go through the core, as they do when the host can't be reached. e2e `core-stopped` shows typing echo with the core under `SIGSTOP` (it failed before the change); `core-restarted` shows a restart leaving a terminal as it was.
+- **The log's slow reads.** A tool call's start is kept in memory (`data/views/tool-calls.ts`), there is an index by pane (`data/indexes.ts`), stats are sized by one seek per type, `data.explain` and `agents.coverage` read in a worker (`data/log-reads.ts`), and a view rebuild cut short starts over.
 
-1. **Flow control and batching in the PTY host.** Merge a terminal's output for a few ms before sending. Pause the PTY (node-pty `pause()`) when a terminal's unparsed or unsent output passes a high mark, resume below a low one. Attended terminals first. It bounds the work a flood makes for every process after it.
-2. **A direct terminal path.** The renderer connects to the PTY host for output, keys, resizes and snapshots; the core keeps the control side (which panes exist, who may see them) and gets its own copy of the output, which may lag. The host then serves several clients instead of one owner: `HOST_PROTOCOL` goes up, and remote devices stay behind the core's policy. Test: block the core for 5 s, and typing still echoes within a frame.
-3. **The log's slow reads, not its writer.** A writer thread was measured and dropped (25 December 2026, a 4.6 GB log): writes took 0.6 % of the core's thread at the log's busiest minute and 2 % at four times that, 10 ms at worst. Reads took five times as much, most of it one lookup per tool result. *Built: that lookup in memory (`data/views/tool-calls.ts`), an index by pane (`data/indexes.ts`), stats sized by one seek per type, `data.explain` and `agents.coverage` in a worker (`data/log-reads.ts`).*
-4. **Output nobody sees at a lower rate.** Terminals not on screen need no live bytes in the renderer: stop sending them, take a snapshot when shown. Saves the renderer the parsing for every hidden agent. Costs a snapshot on a workspace switch (docs/43, open question 6).
-5. **Priority.** Builds and tests agents start compete with cmd for the performance cores. macOS can start a program under a lower class ([`taskpolicy -c utility`](https://keith.github.io/xcode-man-pages/taskpolicy.8.html)). As a setting, off by default, since it can slow the agents' work; whether children inherit it has to be measured first.
+## Dropped
 
-1 and 2 fix what the person feels. The GPU was not measured: before changing anything there, record the GPU process under load with `e2e/latency.mjs`.
+All measured on 25 December 2026.
+
+- **A writer thread for the log** (a 4.6 GB log): writes took 0.6 % of the core's thread at the log's busiest minute and 2 % at four times that, 10 ms at worst. Reads took five times as much, most of it one lookup per tool result.
+- **Less output for hidden terminals:** with 40 terminals a hidden agent costs about 3.5 ms/s of the renderer's main thread, 20 of them 70 ms/s. Taking a snapshot when shown instead would lose scrollback past 5,000 lines, the scroll position and selections.
+- **A lower CPU priority for agents:** [`taskpolicy -c utility`](https://keith.github.io/xcode-man-pages/taskpolicy.8.html) is inherited by children and works in the Safehouse sandbox (`nice` and `taskpolicy -b` are refused there). But on a full machine a probe at normal priority got no faster overall (p95 3.6 to 4.8 ms, against 3.1 to 3.4 without), and the agents' work took about 1.8 times as long.
+
+The GPU is not a bottleneck: its process uses about 1 % of a core when nothing changes or terminals are hidden, 3 to 7 % with 6 visible agents. GPU time itself wasn't measured (`powermetrics` needs root).
+
+## Open
+
+- With the core starved of CPU (one block of 1.4 s had 14 ms of it), everything that still goes through it waits.
+- The log's maintenance runs on the core's thread: retention steps of about 145 ms, up to 253, every 6 hours; forgetting blocks up to 15 s for a big project, 3 s for a big session; scrubbing afterwards has steps up to 139 ms.
+- The last few KB of output can be lost if a shell exits while its PTY is paused.
+- That the 2 s rhythm came from the hook search is likely, not proven, until this has run for a while.
