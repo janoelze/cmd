@@ -118,6 +118,7 @@ export class ActivityView {
       content: cut ? full : null,
     });
     if (!ev) throw new Error("agent events are always recorded");
+    if (paneId) this.#nothing.delete(paneId);
     return toActivity(ev, false);
   }
 
@@ -135,19 +136,30 @@ export class ActivityView {
   note(kind: "interrupt" | "anomaly", text: string, at: number, paneId: PaneId | null, agentId: AgentId | null, agent: AgentKind | null): ActivityEvent {
     const ev = this.#data.record({ id: eventId("agent.note"), at, type: "agent.note", source: `cmd:${this.recordedBy ?? "?"}`, agentId, paneId, workspaceId: paneId ? this.workspaceOf(paneId) : null, text, data: { name: kind, agent, text } });
     if (!ev) throw new Error("agent notes are always recorded");
+    if (paneId) this.#nothing.delete(paneId);
     return toActivity(ev, false);
   }
 
   /**
    * Gives a pane's unclaimed events since `notBefore` to the agent now running
    * there; returns them. Only its kind's: another kind's (a run nested in it) stay unclaimed.
+   * The tracker asks every 2 s for as long as an agent has none (one without cmd's hook has none
+   * ever), and the search reads every hook event since the agent started: having found nothing,
+   * it isn't run again until the pane gets an event.
    */
   claim(paneId: PaneId, agentId: AgentId, kind: AgentKind, notBefore: number, agentVersion: string | null = null): ActivityEvent[] {
+    const none = this.#nothing.get(paneId);
+    if (none?.agentId === agentId && none.kind === kind && none.notBefore <= notBefore) return [];
     this.#data.store.db
       .prepare(`UPDATE events SET agent_id = ?, data = CASE WHEN ? IS NOT NULL AND json_extract(data, '$.agentVersion') IS NULL THEN jsonb_set(data, '$.agentVersion', ?) ELSE data END WHERE pane_id = ? AND agent_id IS NULL AND at >= ? AND (type = 'agent.hook' OR type = 'agent.note') AND coalesce(json_extract(data, '$.agent'), ?) = ?`)
       .run(agentId, agentVersion, agentVersion, paneId, notBefore, kind, kind);
-    return this.events({ agentId });
+    const claimed = this.events({ agentId });
+    if (claimed.length) this.#nothing.delete(paneId);
+    else this.#nothing.set(paneId, { agentId, kind, notBefore });
+    return claimed;
   }
+  /** Panes whose last claim() found nothing, and for whom; an event in the pane ends that. */
+  #nothing = new Map<PaneId, { agentId: AgentId; kind: AgentKind; notBefore: number }>();
 
   /** Oldest first: the newest `limit`, or with `oldest` the first `limit` (paging with afterId). */
   events(q: EventsQuery): ActivityEvent[] {

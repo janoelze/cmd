@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Scheduler, STALL_MS } from "../src/kernel/scheduler.ts";
+import type { Stall } from "@cmd/protocol";
+import { marked, Scheduler, STALL_MS } from "../src/kernel/scheduler.ts";
 
 const burn = (ms: number) => {
   const end = performance.now() + ms;
@@ -71,6 +72,29 @@ describe("scheduler", () => {
       endJob();
       expect(stalls.length).toBeGreaterThan(from);
       expect(stalls[from]!.in).toBe("job");
+    } finally {
+      s.dispose();
+    }
+  });
+
+  it("adds up an activity's short runs, and says how much CPU the thread got", async () => {
+    const s = new Scheduler({});
+    try {
+      const stalls: Stall[] = [];
+      s.on("stall", (st) => stalls.push(st));
+      await new Promise((r) => setTimeout(r, 60));
+      const from = stalls.length;
+      const output = marked(s, "terminal output", () => burn(5));
+      const until = performance.now() + STALL_MS + 80;
+      while (performance.now() < until) output();
+      await new Promise((r) => setTimeout(r, 120));
+      expect(stalls[from]).toMatchObject({ in: "terminal output" });
+      expect(stalls[from]!.cpu).toBeGreaterThan(0);
+      // Blocked without running (a lock, a disk): hardly any CPU.
+      const waited = stalls.length;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, STALL_MS + 100);
+      await new Promise((r) => setTimeout(r, 120));
+      expect(stalls[waited]!.cpu).toBeLessThan(stalls[waited]!.ms / 2);
     } finally {
       s.dispose();
     }

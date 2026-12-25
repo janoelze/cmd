@@ -20,9 +20,15 @@ const log = logger("ptyhost");
  */
 export const MIN_HOST = 2;
 
-/** How long a request to the host may take; this many timeouts in a row and the host counts as lost (its terminals are resurrected). */
+/**
+ * How long a request to the host may take; this many timeouts in a row, with nothing heard from
+ * the host meanwhile, and it counts as lost (its terminals are resurrected).
+ */
 export const REQUEST_MS = 10_000;
 const LOST_AFTER = 3;
+/** A timeout that fires this late says the core's own thread was blocked, not that the host is slow: the request gets GRACE_MS more. */
+const LATE_MS = 250;
+const GRACE_MS = 1000;
 /** ptyhost.out.log (what bypasses the host's logger) starts over past this at a host's start. */
 const OUTPUT_MAX = 5 * 1024 * 1024;
 
@@ -128,8 +134,11 @@ export class RemoteBackend implements TermBackend {
   #onReplaced: (() => void)[] = [];
 
   #requestMs: number;
-  /** Requests that timed out in a row. */
+  /** Requests that timed out in a row, the host silent; those waiting at the same time (a round of snapshots) count once. */
   #timeouts = 0;
+  #timedOutAt = 0;
+  /** When the host last sent anything. */
+  #heardAt = 0;
 
   private constructor(sock: net.Socket, hello: HostHello, requestMs: number) {
     this.#requestMs = requestMs;
@@ -240,15 +249,30 @@ export class RemoteBackend implements TermBackend {
       if (!this.has(m)) return reject(new Error(`the PTY host (protocol ${this.hello.protocol}) has no ${m}`));
       if (!this.#sock.writable) return reject(new Error("the PTY host is gone"));
       // A host stuck in a huge snapshot answers nothing; three of those in a row and it counts as lost.
-      const timer = setTimeout(() => {
+      const sentAt = performance.now();
+      let timer: NodeJS.Timeout;
+      const wait = (ms: number) => {
+        const due = performance.now() + ms;
+        timer = setTimeout(() => {
+          if (performance.now() - due > LATE_MS) return wait(Math.min(GRACE_MS, this.#requestMs));
+          // Timers run before sockets are read: the answer may be here already, so look once more first.
+          setImmediate(expire);
+        }, ms);
+        timer.unref?.();
+      };
+      const expire = () => {
         if (!this.#pending.delete(id)) return;
         reject(new Error(`the PTY host didn't answer ${m} in ${this.#requestMs / 1000} s`));
+        // Busy, not stuck: it sent something since. Or this one waited alongside one already counted.
+        if (this.#heardAt >= sentAt) return void (this.#timeouts = 0);
+        if (sentAt < this.#timedOutAt) return;
+        this.#timedOutAt = performance.now();
         if (++this.#timeouts >= LOST_AFTER) {
           log.error(`the PTY host (pid ${this.pid}) didn't answer ${LOST_AFTER} requests in a row: giving it up`);
           this.#sock.destroy();
         }
-      }, this.#requestMs);
-      timer.unref?.();
+      };
+      wait(this.#requestMs);
       const done = <T,>(fn: (v: T) => void) => (v: T) => (clearTimeout(timer), fn(v));
       this.#pending.set(id, { resolve: done(read ? (r: unknown) => resolve(read(r)) : resolve), reject: done(reject) });
       this.#sock.write(JSON.stringify({ id, m, p }) + "\n");
@@ -261,6 +285,7 @@ export class RemoteBackend implements TermBackend {
 
   #receive(line: string): void {
     if (!line.trim()) return;
+    this.#heardAt = performance.now();
     const msg = parseLine<{ id?: number; r?: unknown; e?: string; ev?: string; t?: string; d?: string; c?: number | null }>(line);
     if (!msg) return;
     if (msg.ev === "bye") {

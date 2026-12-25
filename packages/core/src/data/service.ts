@@ -18,6 +18,7 @@ import { excludedBy, parseExclude, type ExcludeRules } from "./exclude.ts";
 import { checkoutOf, remoteOf } from "../lib/checkout.ts";
 import { eventId } from "./ids.ts";
 import { compactLog, reclaim } from "./compact.ts";
+import { inlinePacer, marked, type Pacer } from "../kernel/scheduler.ts";
 
 /** A project's attributes from its folder: name, path, and the repository's remote when it has one. */
 function projectAttrs(id: string): Record<string, unknown> {
@@ -50,6 +51,8 @@ export interface DataServiceOptions {
    * pay. The core turns it on; tests and the lab checkpoint as SQLite does.
    */
   maintenance?: boolean;
+  /** Names retention's steps for the watchdog. */
+  pace?: Pick<Pacer, "mark">;
 }
 
 /** What a forget names: everything of a session, of a project, before a time, of some types (all given must match). */
@@ -118,7 +121,8 @@ export class DataService extends EventEmitter<{ recorded: [DataEvent]; batch: [D
    */
   start(): void {
     // On a timer, so a throw would be uncaught: the log busy for longer than its timeout (a checkpoint truncating) waits for the next run.
-    const run = () => {
+    const pace = this.#o.pace ?? inlinePacer;
+    const run = marked(pace, "retention", () => {
       if (this.#disposed) return;
       try {
         const r = this.prune(PRUNE_BATCH);
@@ -126,14 +130,14 @@ export class DataService extends EventEmitter<{ recorded: [DataEvent]; batch: [D
       } catch (err) {
         log.warn(`retention: ${(err as Error).message}; trying again later`);
       }
-    };
-    const give = () => {
+    });
+    const give = marked(pace, "retention", () => {
       try {
         if (!this.#disposed && reclaim(this.store.db, RECLAIM_PAGES)) this.#batch = setTimeout(give, PRUNE_PAUSE_MS);
       } catch (err) {
         log.warn(`couldn't give pages back: ${(err as Error).message}; trying again after the next retention run`);
       }
-    };
+    });
     this.#batch = setTimeout(run, PRUNE_FIRST_MS);
     this.#batch.unref?.();
     this.#timer = setInterval(run, PRUNE_EVERY_MS);

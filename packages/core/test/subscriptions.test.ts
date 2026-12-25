@@ -11,6 +11,7 @@ import { Subscriptions } from "../src/data/subscriptions.ts";
 import type { Connection } from "../src/kernel/connection.ts";
 import { Core } from "../src/kernel/core.ts";
 import { fakeFactory } from "./fake-pty.ts";
+import { inlinePacer } from "../src/kernel/scheduler.ts";
 import { rmTemp } from "./tmp.ts";
 
 const event = (seq: number, type: string): DataEvent => ({ seq, id: `e${seq}`, at: 1000 + seq, type, source: "test", data: {} }) as unknown as DataEvent;
@@ -24,6 +25,7 @@ function setup() {
     sessions: { list: () => rows } as never,
     agents: {} as never,
     workspaces: { of: () => "w" } as never,
+    scheduler: inlinePacer as never,
     server: { send: (c: Connection, e: CoreEvent) => sent.push([c, e]) } as never,
   });
   const conn = { access: "local", send: () => {}, close: () => {} } as Connection;

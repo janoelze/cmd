@@ -15,6 +15,7 @@ import type { PaneManager } from "../../terminals/panes.ts";
 import type { DataService } from "../service.ts";
 import type { ActivityView } from "../views/activity.ts";
 import type { CoreContext } from "../../kernel/context.ts";
+import { inlinePacer, marked, type Pacer } from "../../kernel/scheduler.ts";
 
 /** Quiet longer than this starts a new stretch. */
 export const STRETCH_GAP_MS = 1000;
@@ -43,7 +44,7 @@ export class PaneOutputRecorder {
   #disposed = false;
 
   /** `settleMs`: how long after a turn ends its screen is read (the final answer is drawn after the Stop event). */
-  constructor(o: { data: DataService; panes: PaneManager; activity: ActivityView; paneOf: (agentId: string) => PaneId | null; settleMs?: number }) {
+  constructor(o: { data: DataService; panes: PaneManager; activity: ActivityView; paneOf: (agentId: string) => PaneId | null; settleMs?: number; pace?: Pick<Pacer, "mark"> }) {
     this.#data = o.data;
     this.#panes = o.panes;
     this.#paneOf = o.paneOf;
@@ -51,7 +52,7 @@ export class PaneOutputRecorder {
     o.panes.on("output", this.#onOutput);
     o.panes.on("removed", this.#onRemoved);
     o.activity.onTurn((t) => this.#turn(t));
-    this.#timer = setInterval(() => this.#saveOpen(), SAVE_EVERY_MS);
+    this.#timer = setInterval(marked(o.pace ?? inlinePacer, "agents' output times", () => this.#saveOpen()), SAVE_EVERY_MS);
     this.#timer.unref?.();
   }
 
@@ -145,6 +146,6 @@ export function turnScreen(screen: string, prompt: string | null): string {
 }
 
 /** Terminal output recorded per agent turn, from the core's terminals and agents. */
-export function createPaneOutput(core: Pick<CoreContext, "data" | "panes" | "agents">, activity: ActivityView): PaneOutputRecorder {
-  return new PaneOutputRecorder({ data: core.data, panes: core.panes, activity, paneOf: (id) => core.agents.get(id)?.paneId ?? null });
+export function createPaneOutput(core: Pick<CoreContext, "data" | "panes" | "agents" | "scheduler">, activity: ActivityView): PaneOutputRecorder {
+  return new PaneOutputRecorder({ data: core.data, panes: core.panes, activity, pace: core.scheduler, paneOf: (id) => core.agents.get(id)?.paneId ?? null });
 }

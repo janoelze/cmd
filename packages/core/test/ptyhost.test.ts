@@ -214,6 +214,58 @@ describe("PTY host", () => {
     server.close();
   });
 
+  /** A host that says hello, then hands each request to `on`. */
+  const fakeHost = async (name: string, on: (c: net.Socket, id: number) => void) => {
+    const sock = path.join(dir, name);
+    const server = net.createServer((c) =>
+      c.on("data", (d) => {
+        for (const line of String(d).split("\n").filter(Boolean)) {
+          const m = JSON.parse(line) as { id: number; m: string };
+          if (m.m === "hello") c.write(`${JSON.stringify({ id: m.id, r: { protocol: HOST_PROTOCOL, instance: "dev", pid: 1, startedAt: 0, terms: [] } })}\n`);
+          else on(c, m.id);
+        }
+      }),
+    );
+    await new Promise<void>((r) => server.listen(sock, r));
+    return { sock, server };
+  };
+
+  it("keeps a host that is only slow: one still talking, or a round of requests timing out together", async () => {
+    for (const talks of [true, false]) {
+      const { sock, server } = await fakeHost(`slow-${talks}.sock`, (c) => talks && c.write(`${JSON.stringify({ ev: "data", t: "x", d: "." })}\n`));
+      const b = await RemoteBackend.connect(sock, { requestMs: 100 });
+      let lost = false;
+      b.onLost(() => (lost = true));
+      const round = () => Promise.allSettled(Array.from({ length: 8 }, () => b.request("snapshot", { id: "x" })));
+      expect((await round()).every((r) => r.status === "rejected")).toBe(true);
+      if (talks) for (let i = 0; i < 3; i++) await round();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(lost).toBe(false);
+      b.dispose();
+      server.close();
+    }
+  });
+
+  it("takes answers that came while the core's own thread was blocked past the deadline", async () => {
+    // In a process of its own: the block below would hold up a host in this one too.
+    const sock = path.join(dir, "blocked.sock");
+    const code = `require("net").createServer((c) => c.on("data", (d) => { for (const l of String(d).split("\\n").filter(Boolean)) { const m = JSON.parse(l); c.write(JSON.stringify({ id: m.id, r: m.m === "hello" ? { protocol: ${HOST_PROTOCOL}, instance: "dev", pid: 1, startedAt: 0, terms: [] } : "ok" }) + "\\n"); } })).listen(${JSON.stringify(sock)}, () => console.log("up"))`;
+    const host = spawn(process.execPath, ["-e", code], { stdio: ["ignore", "pipe", "inherit"] });
+    try {
+      await new Promise((r) => host.stdout!.once("data", r));
+      const b = await RemoteBackend.connect(sock, { requestMs: 100 });
+      // Just past the deadline, and long past it.
+      for (const block of [150, 600]) {
+        const asked = Promise.all(Array.from({ length: 5 }, () => b.request("read", { id: "x", lines: 1 })));
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, block);
+        expect(await asked).toEqual(Array(5).fill("ok"));
+      }
+      b.dispose();
+    } finally {
+      host.kill();
+    }
+  });
+
   it("starts the host's output file over once it's past 5 MB", () => {
     const f = path.join(dir, "ptyhost.out.log");
     expect(outputMode(f)).toBe("a");

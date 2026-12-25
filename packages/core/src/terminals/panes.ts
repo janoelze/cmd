@@ -23,6 +23,7 @@ import { LocalBackend } from "./local.ts";
 import type { PtyFactory } from "./pty.ts";
 import type { Term, TermBackend } from "./types.ts";
 import type { CoreContext } from "../kernel/context.ts";
+import { inlinePacer, marked, type Pacer } from "../kernel/scheduler.ts";
 import { describePane } from "../data/describe.ts";
 import { shellOpenEnv } from "../windows/routing.ts";
 import { parseOverrides } from "../windows/types.ts";
@@ -172,6 +173,7 @@ export interface PaneManagerOptions {
   historyDir?: string | null;
   /** Whether a shell failed to start for want of a pseudo-terminal (tests inject it). */
   ptysExhausted?: () => boolean;
+  pace?: Pick<Pacer, "mark">;
 }
 
 /** cols, rows; openerId: the window it is opened from. */
@@ -202,6 +204,7 @@ export class PaneManager extends EventEmitter<PaneEvents> {
   #store: Store | null;
   #historyDir: string | null;
   #ptysExhausted: () => boolean;
+  #pace: Pick<Pacer, "mark">;
   #poll: NodeJS.Timeout | undefined;
   #polling = false;
   #screens: NodeJS.Timeout | undefined;
@@ -219,6 +222,7 @@ export class PaneManager extends EventEmitter<PaneEvents> {
     this.#store = o.store ?? null;
     this.#historyDir = o.historyDir ?? null;
     this.#ptysExhausted = o.ptysExhausted ?? ptysExhausted;
+    this.#pace = o.pace ?? inlinePacer;
     const pollMs = o.pollMs ?? 500;
     if (pollMs > 0) {
       this.#poll = setInterval(() => this.pollForeground(), pollMs);
@@ -381,7 +385,7 @@ export class PaneManager extends EventEmitter<PaneEvents> {
     pane.git = placeOf(pane.cwd);
     const live: Live = { pane, term, osc: new OscScanner(), pending: null, fg: null, token, command: null, capture: null, saved: "", dirty: true, screenHash: "", polledAt: 0, outputSincePoll: true, progressTimer: null, seq: this.#panes.get(pane.id)?.seq ?? 0, termSeq: 0 };
     this.#panes.set(pane.id, live);
-    term.onData((data) => this.#onData(live, data));
+    term.onData(marked(this.#pace, "terminal output", (data: string) => this.#onData(live, data)));
     term.onExit((code) => this.#exited(live, code));
     term.ready.then(
       () => {
@@ -729,36 +733,32 @@ export class PaneManager extends EventEmitter<PaneEvents> {
   }
 
   async #saveScreensOf(live: Live[]): Promise<void> {
-    const store = this.#store;
-    const lines = this.#settings()["restore.scrollback"];
+    const [store, lines] = [this.#store, this.#settings()["restore.scrollback"]];
     if (!store || lines <= 0) return;
     let bytes = 0;
     const dirty = live.filter((l) => l.dirty);
     const changed: { l: Live; data: string; hash: string }[] = [];
-    await Promise.all(
-      dirty
-        .map(async (l) => {
-          l.dirty = false;
-          try {
-            const s = await l.term.snapshot({ scrollback: lines, restore: true });
-            // Output doesn't always change the screen (a redraw, a cursor move back and forth).
-            const hash = createHash("sha1").update(s.data).digest("base64");
-            if (hash !== l.screenHash) changed.push({ l, data: s.data, hash });
-          } catch (err) {
-            l.dirty = true;
-            log.warn(`could not save the screen of pane ${l.pane.id.slice(0, 8)}: ${(err as Error).message}`);
-          }
-        }),
-    );
+    await Promise.all(dirty.map(async (l) => {
+      l.dirty = false;
+      try {
+        const s = await l.term.snapshot({ scrollback: lines, restore: true });
+        // Output doesn't always change the screen (a redraw, a cursor move back and forth).
+        const hash = createHash("sha1").update(s.data).digest("base64");
+        if (hash !== l.screenHash) changed.push({ l, data: s.data, hash });
+      } catch (err) {
+        l.dirty = true;
+        log.warn(`could not save the screen of pane ${l.pane.id.slice(0, 8)}: ${(err as Error).message}`);
+      }
+    }));
     if (!changed.length) return;
-    store.transaction(() => {
+    marked(this.#pace, "saving screens", () => store.transaction(() => {
       for (const { l, data, hash } of changed) {
         if (this.#panes.get(l.pane.id) !== l) continue;
         store.saveScreen(l.pane.id, data);
         l.screenHash = hash;
         bytes += data.length;
       }
-    });
+    }))();
     log.debug(`saved ${changed.length} screens`, { kb: Math.round(bytes / 1024), unchanged: dirty.length - changed.length });
   }
 
@@ -824,13 +824,13 @@ export class PaneManager extends EventEmitter<PaneEvents> {
 }
 
 /** The terminals (`core.panes`): the shells learn what cmd opens from the window types, and their output goes to clients. */
-export function createPanes(core: Pick<CoreContext, "settings" | "windowTypes" | "store" | "broadcast">, backend: TermBackend | PtyFactory, o: Omit<PaneManagerOptions, "settings" | "shellEnv" | "store">): PaneManager {
+export function createPanes(core: Pick<CoreContext, "settings" | "windowTypes" | "store" | "broadcast" | "scheduler">, backend: TermBackend | PtyFactory, o: Omit<PaneManagerOptions, "settings" | "shellEnv" | "store">): PaneManager {
   const panes = new PaneManager(backend, {
     ...o,
     settings: () => core.settings.settings,
     // The shells' `open` learns what cmd can open from the registry.
     shellEnv: () => shellOpenEnv(core.windowTypes, parseOverrides(core.settings.settings["open.handlers"])),
-    store: core.store,
+    store: core.store, pace: core.scheduler,
   });
   core.settings.bind(["shell.openFolders", "shell.openFiles", "shell.openUrls", "open.handlers"], () => {
     try {

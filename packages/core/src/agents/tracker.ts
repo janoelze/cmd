@@ -32,6 +32,7 @@ import type { RawEvent } from "./activity/normalize.ts";
 import { ActivityReducer, addFile, type Reduction } from "./activity/reduce.ts";
 import { drainSpool } from "./activity/spool.ts";
 import type { CoreContext } from "../kernel/context.ts";
+import { inlinePacer, marked, type Pacer } from "../kernel/scheduler.ts";
 import { describeAgent } from "../data/describe.ts";
 import { Workers } from "./workers.ts";
 
@@ -54,6 +55,8 @@ export interface TrackerOptions {
   subagentDoneTtlMs?: number;
   /** When a worker's meta file is tried (workers.ts). */
   workerMetaDelays?: number[];
+  /** Names the timers' work for the watchdog. */
+  pace?: Pick<Pacer, "mark">;
 }
 
 export interface TrackerEvents {
@@ -115,12 +118,13 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
     const ops = { agents: () => this.#agents.values(), get: (id: AgentId) => this.#agents.get(id), remove: (id: AgentId) => this.#remove(id), saveTurn: (t: AgentTurn, last: number | undefined, cwd: string) => this.activity.saveTurn(t, last, cwd) };
     this.workers = new Workers({ ...ops, create: (c) => this.#create({ ...c, paneId: null, source: "claude-subagent" }), update: (a, ch, f) => this.#update(a, ch, f), reducer: (a) => this.#reducers.get(a.id) ?? this.#reducerFor(a) }, { metaDelays: o.workerMetaDelays, doneTtlMs: o.subagentDoneTtlMs });
     if (this.#statusRoot) {
+      const pace = o.pace ?? inlinePacer;
       const w = new StatusWatcher(this.#statusRoot);
-      w.on("changed", (paneId) => this.applyStatus(paneId));
+      w.on("changed", marked(pace, "agent hooks", (paneId: PaneId) => this.applyStatus(paneId)));
       w.start();
       this.#watchers.push(w);
       // FSEvents can drop events; re-read agent panes periodically as a backstop.
-      this.#backstop = setInterval(() => this.tick(), 2000);
+      this.#backstop = setInterval(marked(pace, "agents tick", () => this.tick()), 2000);
       this.#backstop.unref();
     }
     panes.on("foreground", (paneId, fg) => this.#onForeground(paneId, fg));
@@ -701,11 +705,7 @@ export class AgentTracker extends EventEmitter<TrackerEvents> {
 
   /** Drop every agent without a trace (no events, rows kept): their terminals are about to be restored (see PaneManager.replaceBackend). */
   forget(): void {
-    this.#agents.clear();
-    this.#reducers.clear();
-    this.#hooked.clear();
-    this.#nested.clear();
-    this.#started.clear();
+    for (const kept of [this.#agents, this.#reducers, this.#hooked, this.#nested, this.#started]) kept.clear();
   }
 
   markSeen(id: AgentId): void {
@@ -847,7 +847,6 @@ export function sessionIdOf(a: Agent): string | null {
   return a.native.claudeSessionId ?? a.native.codexThreadId ?? null;
 }
 
-
 /** Typed into the user's shell (not exec'd) so aliases and sandbox wrappers still apply. */
 export function launchCommand(
   kind: AgentKind,
@@ -864,8 +863,8 @@ export function launchCommand(
 }
 
 /** The agents (`core.agents`) over the core's terminals, store, settings and transcript sources. */
-export function createAgents(core: Pick<CoreContext, "panes" | "store" | "settings" | "transcripts">, o: Omit<TrackerOptions, "store" | "settings" | "sources">): AgentTracker {
-  return new AgentTracker(core.panes, { ...o, store: core.store, settings: () => core.settings.settings, sources: core.transcripts });
+export function createAgents(core: Pick<CoreContext, "panes" | "store" | "settings" | "transcripts" | "scheduler">, o: Omit<TrackerOptions, "store" | "settings" | "sources">): AgentTracker {
+  return new AgentTracker(core.panes, { ...o, pace: core.scheduler, store: core.store, settings: () => core.settings.settings, sources: core.transcripts });
 }
 
 /**

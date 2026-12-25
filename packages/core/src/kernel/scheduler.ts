@@ -11,7 +11,10 @@
 // The watchdog measures how long the event loop was blocked: a timer that fires
 // late means something ran that long without yielding. A stall over STALL_MS
 // is logged with the activity that was running (a request, a job) so the cause
-// names itself in core.log, and the last few show in core.info.
+// names itself in core.log, and the last few show in core.info. It says how much
+// CPU this thread got meanwhile, too: close to the stall's length, our code ran
+// all along; close to none, the thread waited (the disk, a database lock) or
+// wasn't run at all (a starved machine, sleep).
 //
 // A mark names one synchronous run only: it ends at the next microtask
 // boundary (the first `await`) even if `done()` comes later, because whatever
@@ -46,6 +49,24 @@ export interface Pacer {
 /** A pacer that only gives the next tick: tests, the lab, views built in memory. */
 export const inlinePacer: Pacer = { yield: () => new Promise<void>((r) => setImmediate(r)), mark: () => () => {} };
 
+/** `fn` named for the watchdog while it runs: for timers and event listeners, which have no request or job around them. */
+export const marked =
+  <A extends unknown[], R>(pace: Pick<Pacer, "mark">, activity: string, fn: (...a: A) => R) =>
+  (...a: A): R => {
+    const done = pace.mark(activity);
+    try {
+      return fn(...a);
+    } finally {
+      done();
+    }
+  };
+
+/** CPU time this thread has used, ms. */
+const threadCpuMs = (): number => {
+  const c = process.threadCpuUsage();
+  return (c.user + c.system) / 1000;
+};
+
 /** One mark: `done()` and the steps `yield()` names again share it. */
 interface Token {
   activity: string;
@@ -72,12 +93,12 @@ export class Scheduler extends EventEmitter<{ startup: [StartupStatus]; stall: [
   #open: Run[] = [];
   #flushing = false;
   /**
-   * Activities that ended lately, with how long each ran: a stall's timer fires
-   * only once the thread is free, after the culprit ended, and the one that ran
-   * longest since the stall began is the likely one (a trivial request answered
-   * right after the block isn't).
+   * How long each activity ran since the watchdog's last tick: a stall's timer
+   * fires only once the thread is free, after the culprit ended, and the one that
+   * ran longest is the likely one (a trivial request answered right after the
+   * block isn't). Summed, as a block can be many short runs (a flood of output).
    */
-  #ended: { activity: string; ms: number; at: number }[] = [];
+  #ended = new Map<string, number>();
   #stalls: Stall[] = [];
   #tick: ReturnType<typeof setInterval> | null = null;
   #expected = 0;
@@ -125,9 +146,7 @@ export class Scheduler extends EventEmitter<{ startup: [StartupStatus]; stall: [
   };
 
   #ran(activity: string, since: number): void {
-    const now = performance.now();
-    this.#ended.push({ activity, ms: now - since, at: now });
-    if (this.#ended.length > 64) this.#ended.splice(0, this.#ended.length - 64);
+    this.#ended.set(activity, (this.#ended.get(activity) ?? 0) + performance.now() - since);
   }
 
   /**
@@ -255,20 +274,23 @@ export class Scheduler extends EventEmitter<{ startup: [StartupStatus]; stall: [
 
   #watch(): void {
     this.#expected = performance.now() + TICK_MS;
+    let cpuAt = threadCpuMs();
     this.#tick = setInterval(() => {
       const now = performance.now();
       const late = now - this.#expected;
       this.#expected = now + TICK_MS;
+      const cpu = threadCpuMs() - cpuAt;
+      cpuAt += cpu;
+      const ran = [...this.#ended].sort((a, b) => b[1] - a[1])[0];
+      this.#ended.clear();
       if (late < STALL_MS) return;
       // The block ended before this timer could run, and every mark's run with it: blamed on the run that took longest
-      // among those that ended since the timer came due, if it was a good part of the block, else on nothing marked.
-      const began = now - late;
-      const ended = this.#ended.filter((e) => e.at >= began).sort((a, b) => b.ms - a.ms)[0];
-      const blame = (ended && ended.ms >= late / 4 ? ended.activity : null) ?? "(idle: timers, I/O callbacks)";
-      const stall: Stall = { at: Date.now() - late, ms: Math.round(late), in: blame };
+      // since the last tick, if it was a good part of the block, else on nothing marked.
+      const blame = ran && ran[1] >= late / 4 ? ran[0] : "(idle: timers, I/O callbacks)";
+      const stall: Stall = { at: Date.now() - late, ms: Math.round(late), in: blame, cpu: Math.round(cpu) };
       this.#stalls.push(stall);
       if (this.#stalls.length > STALLS_KEPT) this.#stalls.shift();
-      lag.warn(`${stall.ms} ms in ${blame}`);
+      lag.warn(`${stall.ms} ms in ${blame}`, { cpuMs: stall.cpu });
       this.emit("stall", stall);
     }, TICK_MS);
     this.#tick.unref();

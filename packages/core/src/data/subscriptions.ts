@@ -5,6 +5,7 @@
 
 import type { CoreEvent, DataEvent, DataQuery, SessionInfo, TurnRow, ViewQuery } from "@cmd/protocol";
 import type { Connection } from "../kernel/connection.ts";
+import { marked } from "../kernel/scheduler.ts";
 import type { CoreContext } from "../kernel/context.ts";
 import { matchesQuery } from "./match.ts";
 import { projectIdOf } from "./project.ts";
@@ -14,7 +15,7 @@ import type { ActivityView } from "./views/activity.ts";
 const MAX_CHANGED = 500;
 
 type Row = TurnRow | SessionInfo;
-type SubsCore = Pick<CoreContext, "data" | "sessions" | "agents" | "workspaces" | "server">;
+type SubsCore = Pick<CoreContext, "data" | "sessions" | "agents" | "workspaces" | "server" | "scheduler">;
 
 /** Whether a view row answers a view query. */
 export function viewMatches(q: ViewQuery, r: Row, workspaceOf: (cwd: string | null) => string): boolean {
@@ -94,7 +95,7 @@ export class Subscriptions {
       }
     }
     if (this.#dataPending.size && !this.#dataFlush) {
-      this.#dataFlush = setTimeout(() => {
+      this.#dataFlush = setTimeout(marked(this.#core.scheduler, "live queries", () => {
         this.#dataFlush = null;
         for (const [conn, pending] of this.#dataPending) {
           for (const [id, evs] of pending) {
@@ -107,7 +108,7 @@ export class Subscriptions {
           }
         }
         this.#dataPending.clear();
-      }, 50);
+      }), 50);
       this.#dataFlush.unref?.();
     }
   }
@@ -149,7 +150,7 @@ export class Subscriptions {
       }
     }
     if (this.#viewPending.size && !this.#viewFlush) {
-      this.#viewFlush = setTimeout(() => {
+      this.#viewFlush = setTimeout(marked(this.#core.scheduler, "live queries", () => {
         this.#viewFlush = null;
         for (const [conn, pending] of this.#viewPending) {
           for (const [id, m] of pending) {
@@ -158,7 +159,7 @@ export class Subscriptions {
           }
         }
         this.#viewPending.clear();
-      }, 50);
+      }), 50);
       this.#viewFlush.unref?.();
     }
   }

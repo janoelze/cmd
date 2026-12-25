@@ -54,7 +54,7 @@ import { ALL, createPluginHost, createStats, featureHandlers } from "./features.
 import { sliceHandlers } from "./slices.ts";
 import { IN_CORE, type Call, type Handlers } from "./handlers.ts";
 import { coreHello } from "./hello.ts";
-import { createScheduler, type Scheduler } from "./scheduler.ts";
+import { createScheduler, marked, type Scheduler } from "./scheduler.ts";
 import { createSecrets, type DevKeys, type SecretsService } from "./secrets.ts";
 import { CoreServer, widgetsSocketPath, type ServerOptions } from "./server.ts";
 import { createSettings, type SettingsService } from "./settings.ts";
@@ -207,7 +207,7 @@ export class Core {
     this.server.onClosed((conn) => this.panes.releaseAll(conn));
     // Every event says which cmd recorded it: the app's version, or the checkout's build.
     // A real core opens the log now (an older one is migrated first: data/migrations.ts) and imports and rebuilds views in start(), once it answers.
-    this.data = this.scheduler.unwatched(() => new DataService({ file: state ? path.join(state, "data", "events.sqlite") : null, recordedBy: process.env.CMD_APP_VERSION || (opts.build ? `source+${opts.build.slice(0, 8)}` : "source"), settings: () => this.settings.settings, maintenance: !!state }));
+    this.data = this.scheduler.unwatched(() => new DataService({ file: state ? path.join(state, "data", "events.sqlite") : null, recordedBy: process.env.CMD_APP_VERSION || (opts.build ? `source+${opts.build.slice(0, 8)}` : "source"), settings: () => this.settings.settings, maintenance: !!state, pace: this.scheduler }));
     this.views = new ViewsStore(state ? path.join(state, "data", "views.sqlite") : null);
     const activity = new ActivityView(this.data, this.views, { deferRebuild: !!state, pace: this.scheduler, workspaceOf: (paneId) => this.panes.get(paneId)?.workspaceId ?? null });
     this.sessions = new SessionsView(this.views, this.data, { deferRebuild: !!state, pace: this.scheduler });
@@ -329,7 +329,7 @@ export class Core {
     if (o.stateDir)
       s.startup("workspaces", "Checking workspaces", () => {
         this.workspaces.check();
-        this.#workspacesTimer = setInterval(() => this.workspaces.check(), 30_000);
+        this.#workspacesTimer = setInterval(marked(s, "workspaces check", () => this.workspaces.check()), 30_000);
         this.#workspacesTimer.unref();
       });
     // Last, the jobs that wait for long work (the stats build, the full-text index): retention mustn't queue behind them.
@@ -383,7 +383,8 @@ export class Core {
     backend.onReplaced?.(() => this.panes.backend === backend && !this.#closed && this.#opts.onReplaced?.());
   }
 
-  #hostRestarts = 0;
+  /** When the host was lost, the last ten minutes: a host that keeps dying isn't started forever, one lost now and then over days is. */
+  #hostLosses: number[] = [];
 
   /**
    * The PTY host died, and its terminals with it: start a new one and bring them
@@ -393,11 +394,10 @@ export class Core {
   async #backendLost(lost: TermBackend): Promise<void> {
     if (this.#closed || this.panes.backend !== lost) return;
     const reconnect = this.#opts.reconnectTerminals;
-    if (!reconnect || ++this.#hostRestarts > 5) {
-      log.error(`the PTY host is gone; not starting another (${this.#hostRestarts - 1} restarts so far)`);
-      return;
-    }
-    log.info(`starting a new PTY host (restart ${this.#hostRestarts} of 5) to bring the terminals back`);
+    this.#hostLosses = [...this.#hostLosses.filter((t) => Date.now() - t < 600_000), Date.now()];
+    const n = this.#hostLosses.length;
+    if (!reconnect || n > 5) return log.error(`the PTY host is gone; not starting another (${n - 1} restarts in ten minutes)`);
+    log.info(`connecting to a PTY host again (${n} of 5 in ten minutes) to bring the terminals back`);
     try {
       const next = await reconnect();
       if (this.#closed) return next.dispose();

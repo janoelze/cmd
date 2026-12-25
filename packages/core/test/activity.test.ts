@@ -584,6 +584,27 @@ describe("tracker: spooled events", () => {
     expect(activity.events({ agentId: a.id }).filter((e) => e.kind === "anomaly")).toHaveLength(1);
   });
 
+  it("doesn't search the log for a pane's events again until it gets one", () => {
+    const db = new DataService({ file: null, recordedBy: "test", settings: () => DEFAULT_SETTINGS });
+    const view = new ActivityView(db, new ViewsStore(null));
+    let searches = 0;
+    const prepare = db.store.db.prepare.bind(db.store.db);
+    db.store.db.prepare = ((sql: string) => (sql.startsWith("UPDATE events SET agent_id") && searches++, prepare(sql))) as typeof prepare;
+    const claim = (notBefore = 0) => view.claim("p1", "a1", "claude", notBefore).length;
+    expect([claim(), claim(), claim(5)]).toEqual([0, 0, 0]);
+    expect(searches).toBe(1);
+    const ev = { at: 10, agent: "claude", name: "Stop", payload: { hook_event_name: "Stop" } } as RawEvent;
+    view.insert(ev, "p2", null); // another pane's
+    expect([claim(), searches]).toEqual([0, 1]);
+    view.insert(ev, "p1", null);
+    expect([claim(), searches]).toEqual([1, 2]);
+    // An earlier start than was searched for, or another agent, searches again.
+    view.claim("p3", "a3", "claude", 100);
+    view.claim("p3", "a3", "claude", 50);
+    view.claim("p3", "a4", "claude", 50);
+    expect(searches).toBe(5);
+  });
+
   it("replays turns without the nested run's events an older core gave the agent", () => {
     const { before, codex, after } = nested();
     for (const r of [...before, ...codex, ...after]) activity.insert(r, "p1", "host");

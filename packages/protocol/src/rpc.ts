@@ -62,6 +62,7 @@ export interface Stall {
   at: number;
   ms: number;
   in: string;
+  cpu?: number; // ms the thread ran meanwhile; far below `ms`, it was waiting or starved (absent from older cores)
 }
 
 export interface SettingsSnapshot {
